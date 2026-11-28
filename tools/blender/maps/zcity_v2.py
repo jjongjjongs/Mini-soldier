@@ -269,10 +269,12 @@ for (ox, oy, sx, sy) in [(0, (D / 2 + 6.5) / 2, W, D / 2 - 6.5), (0, -(D / 2 + 5
     box(c + Vector((ox, oy, 4.6)), (sx, sy, 0.35), CONC2, b=0.03)
 box(c + Vector((0, 0, 0.2)), (W - 0.6, D - 0.6, 0.06), mat("mallfloor", (0.6, 0.57, 0.52), 0.25, grime=0.4, scale=0.8), b=0)
 for sx in (-7.6, 7.6): box(c + Vector((sx, 0.5, 5.25)), (0.08, 12.0, 0.95), mat("rail", (0.5, 0.6, 0.62), 0.1, 0, 0, grime=0, alpha=0.4), b=0)
-for sy in (-5.5, 6.5): box(c + Vector((0, sy, 5.25)), (15.0, 0.08, 0.95), mat("rail", (0.5, 0.6, 0.62)), b=0)
-for sx in (-9.2, 9.2):                                                                           # escalators
-    box(c + Vector((sx, -1.0, 2.4)), (1.4, 8.0, 0.4), STEEL, rx=math.radians(32), b=0.05)
-    for e in (-0.8, 0.8): box(c + Vector((sx + e, -1.0, 3.0)), (0.12, 8.0, 0.9), mat("rail", (0.5, 0.6, 0.62)), rx=math.radians(32), b=0)
+box(c + Vector((0, -5.5, 5.25)), (15.0, 0.08, 0.95), mat("rail", (0.5, 0.6, 0.62)), b=0)
+for (x0, x1) in [(-7.5, -7.2), (-5.4, 5.4), (7.2, 7.5)]:                                          # north rail with gaps where the escalators arrive
+    box(c + Vector(((x0 + x1) / 2, 6.5, 5.25)), (x1 - x0, 0.08, 0.95), mat("rail", (0.5, 0.6, 0.62)), b=0)
+for sx in (-6.3, 6.3):                                                                           # escalators: up through the atrium void, landing on the 2F edge
+    box(c + Vector((sx, 3.11, 2.45)), (1.4, 8.0, 0.4), STEEL, rx=math.radians(32), b=0.05)
+    for e in (-0.8, 0.8): box(c + Vector((sx + e, 3.11, 3.05)), (0.12, 8.0, 0.9), mat("rail", (0.5, 0.6, 0.62)), rx=math.radians(32), b=0)
 box(c + Vector((W * 0.3, -D * 0.3, 9.2)), (W * 0.4, D * 0.4, 0.3), CONC2, b=0.04)                   # remaining roof pieces + a slab hanging in
 box(c + Vector((-W * 0.33, D * 0.3, 9.2)), (W * 0.34, D * 0.4, 0.3), CONC2, b=0.04)
 box(c + Vector((2.0, 2.0, 5.6)), (7.0, 5.0, 0.3), CONC2, rx=0.5, ry=0.25, b=0.04)
@@ -314,7 +316,7 @@ box(c + Vector((0, 0, 0.22)), (W - 0.8, D - 0.8, 0.04), TILEF, b=0)
 fc = c + Vector((0, 0.5, 0))                                                                       # dry fountain in the atrium
 cyl(fc + Vector((0, 0, 0.5)), 2.6, 0.6, CONC, v=32); cyl(fc + Vector((0, 0, 0.75)), 2.2, 0.2, mat("fwater", (0.1, 0.14, 0.12), 0.05, grime=0), v=32)
 cyl(fc + Vector((0, 0, 1.6)), 0.4, 2.0, CONC, v=16); cyl(fc + Vector((0, 0, 2.7)), 1.1, 0.25, CONC, v=24)
-for (dx, dy, r) in [(-5, -3, 0), (5, 4, 1.57), (-4.5, 4.5, 0.3), (5.5, -4, 0)]:                    # benches
+for (dx, dy, r) in [(-5, -3, 0), (4.0, 3.0, 1.57), (-4.0, 4.5, 0.3), (5.5, -4, 0)]:                    # benches
     box(fc + Vector((dx, dy, 0.6)), (2.2, 0.6, 0.12), mat("wood", (0.4, 0.3, 0.2)), rz=r, b=0)
     for e in (-0.9, 0.9): box(fc + Vector((dx, dy, 0.35)) + Vector((math.cos(r) * e, math.sin(r) * e, 0)), (0.1, 0.5, 0.5), STEEL, rz=r, b=0)
 for (dx, dy) in [(-3, 3.5), (3.5, -2.5)]:                                                          # kiosks
