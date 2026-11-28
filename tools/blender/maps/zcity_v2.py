@@ -280,6 +280,74 @@ rubble(185, 160, 4.0, 30, 0.2)
 for k in range(6): cyl(c + Vector((random.uniform(-5, 5), random.uniform(-4, 5), 0.6)), 0.6, 1.0, mat("pot", (0.4, 0.3, 0.25)), v=10)
 box(c + Vector((0, -D / 2 - 0.4, 7.6)), (13, 0.25, 1.8), SIGN[0], b=0)                           # neon sign (half dead)
 box(c + Vector((4, -D / 2 - 0.45, 7.6)), (5, 0.27, 1.85), SIGND, b=0)
+# ---- mall interior: shop units on both floors, atrium fountain, kiosks, benches, carts, mannequins, banners, lights
+TILEF = mat("tilef", (0.62, 0.6, 0.56), 0.3, grime=0.45, scale=1.5)
+def shop_unit(o, facing, w=4.4, d=3.6, z0=0.25, h=4.1):
+    """a store opening onto the mall street: side walls, back shelves with goods, glass front (often smashed), lit sign"""
+    f = facing; s_ = Vector((-f.y, f.x, 0))
+    back = o - f * d
+    for sd in (-1, 1): box(o - f * (d / 2) + s_ * sd * w / 2 + Vector((0, 0, z0 + h / 2)), (0.15 if f.y else d, d if f.y else 0.15, h) if False else ((0.15, d, h) if abs(f.y) > 0.5 else (d, 0.15, h)), PLAST[2], b=0)
+    for k in range(3):                                                                           # shelves along the back
+        sh = back + f * 0.5 + Vector((0, 0, z0 + 0.5 + k * 0.7))
+        box(sh, (w * 0.85, 0.5, 0.06) if abs(f.y) > 0.5 else (0.5, w * 0.85, 0.06), STEEL, b=0)
+        for g in range(6):
+            if random.random() < 0.6:
+                gp = sh + s_ * ((g - 2.5) * w * 0.14) + Vector((0, 0, 0.18))
+                box(gp, (0.28, 0.28, 0.3), random.choice(AWN + [PAPER, WHITE]), rz=random.uniform(-.3, .3), b=0)
+    broken = random.random() < 0.6
+    box(o + Vector((0, 0, z0 + 1.6)), (w * 0.92, 0.06, 2.8) if abs(f.y) > 0.5 else (0.06, w * 0.92, 2.8), HOLE if False else (mat("shopglass", (0.4, 0.5, 0.55), 0.05, 0, 0, grime=0, alpha=0.25) if not broken else FRAME), b=0) if not broken else None
+    box(o + Vector((0, 0, z0 + 3.4)), (w, 0.2, 0.7) if abs(f.y) > 0.5 else (0.2, w, 0.7), random.choice(SIGN) if random.random() < 0.4 else SIGND, b=0)
+    if broken:
+        for k in range(8): box(o + f * random.uniform(0.2, 1.8) + s_ * random.uniform(-w / 2, w / 2) + Vector((0, 0, z0 + 0.03)), (random.uniform(.15, .45),) * 2 + (0.02,), mat("shards", (0.6, 0.7, 0.75), 0.05, 0, grime=0), rz=random.uniform(0, 3), b=0)
+    if random.random() < 0.5:                                                                     # a light still on inside
+        L = bpy.data.lights.new("shop", "POINT"); L.energy = random.uniform(80, 250); L.color = (1.0, 0.8, 0.55) if random.random() < 0.6 else (0.6, 0.8, 1.0)
+        lo = bpy.data.objects.new("shop", L); sc.collection.objects.link(lo); lo.location = back + f * 1.2 + Vector((0, 0, z0 + 3.0))
+cx, cy = c.x, c.y
+for z0 in (0.25, 4.8):                                                                            # north + south rows, both floors
+    for k in range(6):
+        x = cx - W / 2 + 2.6 + k * 4.75
+        shop_unit(Vector((x, cy + D / 2 - 4.0, 0)), Vector((0, -1, 0)), z0=z0, h=4.0 if z0 > 1 else 4.1)
+    for k in range(5):
+        x = cx - W / 2 + 4.0 + k * 5.2
+        if abs(x - cx) > 3.0: shop_unit(Vector((x, cy - D / 2 + 4.0, 0)), Vector((0, 1, 0)), z0=z0)
+box(c + Vector((0, 0, 0.22)), (W - 0.8, D - 0.8, 0.04), TILEF, b=0)
+fc = c + Vector((0, 0.5, 0))                                                                       # dry fountain in the atrium
+cyl(fc + Vector((0, 0, 0.5)), 2.6, 0.6, CONC, v=32); cyl(fc + Vector((0, 0, 0.75)), 2.2, 0.2, mat("fwater", (0.1, 0.14, 0.12), 0.05, grime=0), v=32)
+cyl(fc + Vector((0, 0, 1.6)), 0.4, 2.0, CONC, v=16); cyl(fc + Vector((0, 0, 2.7)), 1.1, 0.25, CONC, v=24)
+for (dx, dy, r) in [(-5, -3, 0), (5, 4, 1.57), (-4.5, 4.5, 0.3), (5.5, -4, 0)]:                    # benches
+    box(fc + Vector((dx, dy, 0.6)), (2.2, 0.6, 0.12), mat("wood", (0.4, 0.3, 0.2)), rz=r, b=0)
+    for e in (-0.9, 0.9): box(fc + Vector((dx, dy, 0.35)) + Vector((math.cos(r) * e, math.sin(r) * e, 0)), (0.1, 0.5, 0.5), STEEL, rz=r, b=0)
+for (dx, dy) in [(-3, 3.5), (3.5, -2.5)]:                                                          # kiosks
+    box(fc + Vector((dx, dy, 0.6)), (2.0, 1.2, 1.0), random.choice(AWN), b=0.04); box(fc + Vector((dx, dy, 2.3)), (2.4, 1.6, 0.12), random.choice(AWN), b=0)
+    for e in (-1, 1): cyl(fc + Vector((dx + e * 1.0, dy, 1.6)), 0.04, 1.4, STEEL, v=6)
+def mannequin(p, lying=True, r=0.0):
+    sk = mat("manq", (0.85, 0.82, 0.78), 0.4, grime=0.2)
+    if lying:
+        o = cyl(p + Vector((0, 0, 0.25)), 0.22, 1.3, sk, rot=(0, math.radians(90), r), v=10)
+        sph(p + Vector((math.cos(r) * 0.8, math.sin(r) * 0.8, 0.25)), 0.16, sk)
+    else:
+        cyl(p + Vector((0, 0, 1.0)), 0.2, 1.2, sk, v=10); sph(p + Vector((0, 0, 1.75)), 0.15, sk); cyl(p + Vector((0, 0, 0.2)), 0.25, 0.05, STEEL, v=10)
+for k in range(7): mannequin(fc + Vector((random.uniform(-7, 7), random.uniform(-5, 6), 0.2)), random.random() < 0.7, random.uniform(0, 6))
+for k in range(4):                                                                                 # shopping carts
+    cp = fc + Vector((random.uniform(-6, 6), random.uniform(-5, 5), 0.6))
+    cb = box(cp, (0.9, 0.55, 0.5), mat("cart", (0.7, 0.72, 0.75), 0.3, 0.9, grime=0.1, alpha=0.6), rz=random.uniform(0, 3), rx=(1.4 if k == 0 else 0), b=0)
+for k in range(5):                                                                                 # clothes racks + clothes
+    rp = fc + Vector((random.uniform(-7, 7), random.uniform(-5.5, 6), 0.2))
+    cyl(rp + Vector((0, 0, 0.8)), 0.03, 1.6, STEEL, rot=(0, 0, 0), v=6)
+    for g in range(4): box(rp + Vector((0.2 * g - 0.3, 0, 1.0)), (0.08, 0.5, 0.8), random.choice(AWN), b=0)
+for k in range(30): plane(fc + Vector((random.uniform(-8, 8), random.uniform(-6, 7), 0.26)), random.uniform(.2, .4), random.uniform(.25, .35), PAPER, rz=random.uniform(0, 3))
+for k in range(5):
+    o = cyl(fc + Vector((random.uniform(-7, 7), random.uniform(-5, 6), 0.26)), random.uniform(0.3, 0.8), 0.01, BLOOD, v=10); o.scale.x = random.uniform(1, 2.5)
+for (dx, col) in [(-5.5, 0), (0.0, 1), (5.5, 2)]:                                                  # sale banners hanging from the balcony
+    box(fc + Vector((dx, -5.9, 3.4)), (2.4, 0.04, 2.2), AWN[col], b=0)
+for k in range(10):                                                                                # ceiling lights under the 2nd floor (a few still on)
+    lp = c + Vector((random.uniform(-W / 2 + 2, W / 2 - 2), random.choice([random.uniform(-D / 2 + 1.5, -6.5), random.uniform(7, D / 2 - 1.5)]), 4.35))
+    on = random.random() < 0.4
+    box(lp, (1.2, 0.3, 0.06), mat("clamp", (1, 0.95, 0.85), emit=4.0 if on else 0.0, grime=0) if on else STEEL, b=0)
+for k in range(4): box(c + Vector((random.uniform(-8, 8), random.choice([-8, 9]), 5.5)), (1.6, 0.6, 0.45), mat("wood", (0.4, 0.3, 0.2)), rz=random.uniform(0, 3), rx=random.uniform(0, 1.4), b=0)   # tables on the 2F
+for (dx, dy) in [(-9.2, -5.5), (9.2, -5.5)]:
+    L = bpy.data.lights.new("mall", "POINT"); L.energy = 600; L.color = (1.0, 0.75, 0.5)
+    lo = bpy.data.objects.new("mall", L); sc.collection.objects.link(lo); lo.location = c + Vector((dx, dy, 3.8))
 box(P(185, 340, 0.06), (29, 5, 0.12), ASPH, b=0)                                                # ramp + fallen light pole
 cyl(P(150, 340, 0.35), 0.12, 8.5, STEEL, rot=(math.radians(88), 0, math.radians(30)), v=8)
 
@@ -386,9 +454,10 @@ views = {
     "aerial":   (P(760, 770, 60), P(380, 300, 0), 26),
     "crossing": (P(400, 330, 6.0), P(690, 530, 1.0), 20),
     "plaza":    (P(330, 590, 2.0), P(110, 440, 1.6), 22),
-    "mall":     (Vector((-31.0, 23.0, 6.4)), Vector((-17.0, 11.0, 1.2)), 16),          # inside: 2nd-floor balcony across the atrium
+    "mall":     (P(185, 160) + Vector((10.0, -9.0, 6.6)), P(185, 160) + Vector((-6.0, 5.0, 1.2)), 16),      # inside: 2nd-floor balcony, down across the atrium
+    "mall1":    (P(185, 160) + Vector((-11.0, -9.5, 1.7)), P(185, 160) + Vector((4.0, 5.0, 2.2)), 16),       # inside: ground floor among the shops
     "checkpoint": (P(600, 280, 2.0), P(450, 80, 2.4), 20),                           # from the street over the sandbags to the tents
-    "plaza2":   (P(330, 560, 1.8), P(120, 470, 1.8), 20),                             # subway plaza: bus, metro entrance, pharmacy
+    "plaza2":   (P(22, 478, 2.2), P(250, 470, 2.0), 20),                               # subway plaza: metro entrance, bus, pharmacy
 }
 for k, v in views.items():
     if not which or k in which: shot(k, *v)
