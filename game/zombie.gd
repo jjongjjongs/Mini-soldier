@@ -113,6 +113,15 @@ func _physics_process(delta: float) -> void:
 			velocity.x = dir.x * SPEED * spd_scale * Difficulty.v("z_spd") * slow
 			velocity.z = dir.z * SPEED * spd_scale * Difficulty.v("z_spd") * slow
 			look_at(global_position + Vector3(dir.x, 0, dir.z), Vector3.UP)
+		# the player stands on something low (a canopy, a car roof) right above: leap up after them
+		_leap_cd = maxf(0.0, _leap_cd - delta)
+		var up := player.global_position.y - global_position.y
+		if is_on_floor() and _leap_cd <= 0.0 and up > 0.5 and up < 1.8 and dist < 3.2 \
+				and Vector2(get_real_velocity().x, get_real_velocity().z).length() < 0.6:
+			_leap_cd = 1.6
+			velocity.y = 8.2
+			var lp := to_player.normalized() * 3.2
+			velocity.x = lp.x; velocity.z = lp.z
 		# stuck watchdog: barely moved for a while while chasing -> sidestep, then put back at a spawn
 		_stuck_t += delta
 		if _agent.is_navigation_finished() or dist < 4.0:   # waiting under the player is not "stuck"
@@ -242,13 +251,16 @@ func _die() -> void:
 			c.set_deferred("disabled", true)
 
 ## nothing solid between this zombie's chest and the player's (a fence / an invisible zone wall stops the swipe too)
+var _leap_cd := 0.0
 var _clear_t := 0.0
 var _clear := true
 func _reach_clear() -> bool:
 	_clear_t -= get_physics_process_delta_time()
 	if _clear_t > 0.0: return _clear
 	_clear_t = 0.2
-	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.1, 0), player.global_position + Vector3(0, 1.1, 0))
+	var to: Vector3 = player.global_position                 # level with the zombie's chest: a player on a low roof is still in reach
+	to.y = clampf(to.y + 1.1, global_position.y + 0.6, global_position.y + 1.2)
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.1, 0), to)
 	q.exclude = [get_rid(), player.get_rid()]
 	q.collide_with_areas = false
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
