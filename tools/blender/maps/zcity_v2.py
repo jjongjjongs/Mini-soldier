@@ -192,9 +192,9 @@ for i, (x, y, w, d, h) in enumerate([(850, 130, 11, 14, 9.6), (850, 300, 11, 14,
 for i in range(16):
     for j in range(9): box(P(42 + i * 9.5, 472 + j * 9.5, 0.17), (0.9, 0.9, 0.03), PLAST[i % 3] if (i + j) % 2 else CONC, b=0)
 st = P(115, 515)
-box(st + Vector((0, 0, 1.4)), (7.0, 4.6, 0.25), mat("canopy", (0.2, 0.3, 0.45), 0.4, 0.5), b=0.05)                 # entrance canopy
+box(st + Vector((0, 0, 1.1)), (7.0, 4.6, 0.25), mat("canopy", (0.2, 0.3, 0.45), 0.4, 0.5), b=0.05)                 # entrance canopy (low enough to jump onto)
 for sx in (-3.3, 3.3):
-    for sy in (-2.1, 2.1): cyl(st + Vector((sx, sy, 0.7)), 0.08, 1.4, STEEL, v=8)
+    for sy in (-2.1, 2.1): cyl(st + Vector((sx, sy, 0.55)), 0.08, 1.1, STEEL, v=8)
 box(st + Vector((0, 0, -0.6)), (5.0, 3.6, 1.4), HOLE, b=0)
 for k in range(6): box(st + Vector((-2.2 + k * 0.6, 0, -0.1 - k * 0.15)), (0.6, 3.4, 0.2), CONC, b=0.02)
 box(st + Vector((0, -2.3, 1.95)), (3.5, 0.15, 0.7), mat("metro", (0.15, 0.5, 0.95), 0.4, 0, 4.0, grime=0), b=0)

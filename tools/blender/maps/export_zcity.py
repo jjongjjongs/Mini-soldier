@@ -9,7 +9,7 @@ from mathutils import Vector
 OUT = "/home/user/Reborn/game/assets/maps"
 VIS_MATS = {"paper", "blood", "hole", "glass", "frame", "lit", "grass", "ivy", "line", "zebra", "pud", "signd", "fire", "fire2", "shards",
             "clamp", "scorch", "metro", "cross", "er", "hy", "heli", "flood", "head", "shopglass", "manq", "crk", "fwater", "fence", "tile2", "tilef", "mallfloor"}
-VIS_PREFIX = ("sg", "tlc", "aw")
+VIS_PREFIX = ("sg", "tlc")                # awnings ("aw*") are solid: you can jump onto them
 KEEP_THIN = {"rail", "steel"}            # glass balcony rails / fence posts: thin but solid where it matters (rails only)
 
 def is_vis(o):
