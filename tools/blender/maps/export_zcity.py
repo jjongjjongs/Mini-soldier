@@ -18,7 +18,7 @@ def is_vis(o):
     if o.name.startswith("Block"): return False
     if mn in VIS_MATS or mn.startswith(VIS_PREFIX): return True
     d = sorted(o.dimensions)
-    if d[2] < 0.6: return True                                   # small debris, papers, crates on shelves
+    if d[2] < 0.35 or d[0] < 0.05: return True                   # small debris, papers, decals (anything bigger is solid: you can stand on it)
     if d[1] < 0.15 and mn != "rail": return True                 # thin poles, rebar, posts
     return False
 
@@ -73,10 +73,10 @@ bpy.ops.export_scene.gltf(filepath=OUT + "/zcity.gltf", export_format="GLTF_SEPA
 def G(px, py, y=1.0): return [round(px / 10.0 - 38.0, 2), y, round(py / 10.0 - 30.0, 2)]
 gates = json.load(open("/tmp/zcity/gates.json"))["gates"]
 zones = [
-    {"name": "지하철역 광장", "spawns": [G(60, 560), G(30, 410), G(330, 580), G(150, 400)], "gates": []},
-    {"name": "교차로", "spawns": [G(740, 585), G(745, 320), G(430, 560), G(700, 360)], "gates": []},
-    {"name": "쇼핑몰", "spawns": [G(120, 200), G(250, 200), G(100, 87, 5.2), G(270, 87, 5.2), G(40, 345), G(300, 345)], "gates": []},
-    {"name": "군 검문소 · 병원", "spawns": [G(740, 30), G(380, 30), G(740, 280), G(560, 30)], "gates": []},
+    {"name": "지하철역 광장", "spawns": [G(60, 555), G(45, 410), G(320, 560), G(150, 400)], "gates": []},
+    {"name": "교차로", "spawns": [G(720, 565), G(725, 320), G(430, 560), G(700, 360)], "gates": []},
+    {"name": "쇼핑몰", "spawns": [G(120, 200), G(250, 200), G(100, 87, 5.2), G(270, 87, 5.2), G(55, 345), G(300, 345)], "gates": []},
+    {"name": "군 검문소 · 병원", "spawns": [G(720, 50), G(395, 50), G(720, 275), G(560, 50)], "gates": []},
 ]
 for zi, (nm, segs) in enumerate(gates):
     for (x0, y0, x1, y1) in segs:

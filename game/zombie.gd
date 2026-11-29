@@ -87,7 +87,7 @@ func _physics_process(delta: float) -> void:
 	var dy := absf(to_player.y)
 	to_player.y = 0.0
 	var dist := to_player.length()
-	if dist <= ATTACK_DIST and dy < 1.6:     # not through a roof / from under the canopy
+	if dist <= ATTACK_DIST and dy < 1.6 and _reach_clear():     # not through a roof / a wall / a fence
 		# attack
 		if _atk_cd <= 0.0:
 			_atk_cd = ATTACK_COOL
@@ -239,3 +239,17 @@ func _die() -> void:
 	for c in get_children():
 		if c is CollisionShape3D:
 			c.set_deferred("disabled", true)
+
+## nothing solid between this zombie's chest and the player's (a fence / an invisible zone wall stops the swipe too)
+var _clear_t := 0.0
+var _clear := true
+func _reach_clear() -> bool:
+	_clear_t -= get_physics_process_delta_time()
+	if _clear_t > 0.0: return _clear
+	_clear_t = 0.2
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.1, 0), player.global_position + Vector3(0, 1.1, 0))
+	q.exclude = [get_rid(), player.get_rid()]
+	q.collide_with_areas = false
+	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	_clear = h.is_empty() or not (h.collider is StaticBody3D)
+	return _clear

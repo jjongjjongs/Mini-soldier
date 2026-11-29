@@ -99,15 +99,30 @@ func _spawn_one() -> void:
 	var pos := base
 	for tries in 10:
 		pos = base + Vector3(randf_range(-1.6, 1.6), 0.0, randf_range(-1.6, 1.6))
+		if not _same_side(base, pos): continue   # never pushed through a wall into the street behind it
 		var free := true
 		for o in arena.get_tree().get_nodes_in_group("zombie"):
 			if Vector2((o as Node3D).global_position.x - pos.x, (o as Node3D).global_position.z - pos.z).length() < 1.0:
 				free = false; break
 		if free: break
+	if not _same_side(base, pos): pos = base
 	z.position = pos
 	z.died.connect(_on_zombie_died)
 	arena.add_child(z)
 	_alive += 1
+
+## pos is on the navmesh next to base and walkable from it within a short detour (not behind a wall / fence)
+func _same_side(base: Vector3, pos: Vector3) -> bool:
+	var map := arena.get_world_3d().navigation_map
+	if NavigationServer3D.map_get_iteration_id(map) == 0: return true
+	var nb := NavigationServer3D.map_get_closest_point(map, base)
+	var np := NavigationServer3D.map_get_closest_point(map, pos)
+	if Vector2(np.x - pos.x, np.z - pos.z).length() > 0.5: return false
+	var path := NavigationServer3D.map_get_path(map, nb, np, true)
+	if path.is_empty() or path[path.size() - 1].distance_to(np) > 0.5: return false
+	var L := 0.0
+	for i in range(1, path.size()): L += path[i - 1].distance_to(path[i])
+	return L < nb.distance_to(np) * 1.6 + 1.0
 
 func _on_zombie_died() -> void:
 	_alive -= 1
