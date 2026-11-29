@@ -391,13 +391,31 @@ for (x, y, m, z) in [(420, 228, 0, 0), (488, 238, 1, 0), (422, 228, 2, 1)]:     
 for k in range(10): box(P(452, 207, 0.3 + k * 0.5), (0.05, 0.5, 0.05), STEEL, b=0)
 for s in (-0.25, 0.25): box(P(452, 207, 2.6) + Vector((0, s, 0)), (0.05, 0.05, 5.2), STEEL, b=0)
 
-# ---------------------------------------------------------------- barricades between zones: jersey barriers + stripes + wire
-for (x0, y0, x1, y1) in [(352, 440, 352, 505), (180, 372, 245, 372), (540, 292, 605, 292), (352, 165, 352, 235)]:
-    a, b = P(x0, y0, 0.55), P(x1, y1, 0.55); n = int((b - a).length / 2.0) + 1; yaw = math.atan2((b - a).y, (b - a).x)
+# ---------------------------------------------------------------- zone walls + map edge: jersey barriers with chain-link fence on top,
+# a gap where each wave barricade goes (the game puts the plank gate there); "Block" = invisible 3.2 m collider
+FENCE = mat("fence", (0.55, 0.57, 0.6), 0.4, 0.7, grime=0, alpha=0.35)
+def block(a, b, h=3.2):
+    d = b - a; o = box((a + b) / 2 + Vector((0, 0, h / 2)), (d.length + 0.3, 0.5, h), CONC, rz=math.atan2(d.y, d.x), b=0); o.name = "Block"
+def wall(x0, y0, x1, y1, fence=True):
+    a, b = P(x0, y0, 0.0), P(x1, y1, 0.0); L = (b - a).length; n = max(1, int(L / 2.0)); yaw = math.atan2((b - a).y, (b - a).x)
     for k in range(n):
-        p = a.lerp(b, k / max(n - 1, 1))
-        box(p, (1.95, 0.7, 1.1), CONC, rz=yaw + random.uniform(-.08, .08), b=0.12)
-        box(p + Vector((0, 0, 0.3)), (1.6, 0.72, 0.18), YELLOW if k % 2 else BLK, rz=yaw, b=0)
+        p = a.lerp(b, (k + 0.5) / n) + Vector((0, 0, 0.55))
+        box(p, (L / n - 0.05, 0.7, 1.1), CONC, rz=yaw + random.uniform(-.04, .04), b=0.12)
+        box(p + Vector((0, 0, 0.3)), (L / n * 0.8, 0.72, 0.18), YELLOW if k % 2 else BLK, rz=yaw, b=0)
+        if fence:
+            box(p + Vector((0, 0, 1.25)), (L / n, 0.04, 1.4), FENCE, rz=yaw, b=0)
+            cyl(a.lerp(b, k / n) + Vector((0, 0, 1.45)), 0.04, 2.9, STEEL, v=6)
+    if fence:
+        for k in range(int(L / 1.2)): box(a.lerp(b, (k + 0.5) / max(1, int(L / 1.2))) + Vector((0, 0, 2.6)), (0.05, 0.05, 0.05), STEEL, b=0)
+    block(a, b)
+ZW = [  # zone 1 plaza | 2 crossing (gate y 440-505), 1 | 3 mall (gate x 180-245), 2 | 4 checkpoint (gate x 540-605), 3 | 4 (gate y 165-235)
+    (355, 380, 355, 440), (355, 505, 355, 590),
+    (10, 375, 180, 375), (245, 375, 355, 375),
+    (355, 295, 540, 295), (605, 295, 750, 295),
+    (355, 10, 355, 165), (355, 235, 355, 380)]
+for w_ in ZW: wall(*w_)
+for w_ in [(10, 10, 750, 10), (750, 10, 750, 590), (750, 590, 10, 590), (10, 590, 10, 10)]: wall(*w_, fence=True)
+GATES = [("교차로", [(355, 440, 355, 505)]), ("쇼핑몰", [(180, 375, 245, 375)]), ("군 검문소 · 병원", [(540, 295, 605, 295), (355, 165, 355, 235)])]
 
 # ---------------------------------------------------------------- street furniture
 for (x, y, r, bent) in [(370, 300, 0, False), (730, 300, 0, True), (370, 580, 0, False), (360, 20, 0, True), (20, 375, 0, False), (240, 375, 0, True)]:
@@ -422,6 +440,11 @@ for (x, y) in [(30, 300), (330, 20), (740, 560), (20, 590)]:                    
         br = cyl(p + Vector((0, 0, 2.6 + k * 0.4)), 0.06, 2.0, mat("bark", (0.22, 0.18, 0.14)), v=5); br.rotation_euler = (random.uniform(.6, 1.2), 0, random.uniform(0, 6))
 for (x, y) in [(560, 420), (130, 470), (620, 220), (260, 340)]: rubble(x, y, 1.6, 10)
 
+if "--build" in sys.argv:
+    import json, os
+    os.makedirs("/tmp/zcity", exist_ok=True)
+    json.dump({"gates": GATES}, open("/tmp/zcity/gates.json", "w"))
+    bpy.ops.wm.save_as_mainfile(filepath="/tmp/zcity/zcity.blend"); print("BUILT"); raise SystemExit
 # ---------------------------------------------------------------- smoke columns (volumes) + haze
 for (x, y, h, r) in [(674, 528, 26, 3.0), (170, 70, 20, 2.5), (-90, 440, 34, 3.0), (650, -90, 30, 3.0), (470, -90, 40, 3.0)]:
     base = P(x, y, 2.0)

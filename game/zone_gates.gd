@@ -53,7 +53,30 @@ func setup(plan: String, nav: NavigationRegion3D, bounds: Rect2) -> ZoneGates:
 	layer.add_child(_toast)
 	return self
 
+## Blender maps: zones in world metres - spawns [x, y, z], gates [x0, z0, x1, z1]
+var _world := false
+func setup_world(zs: Array, nav: NavigationRegion3D) -> ZoneGates:
+	_world = true
+	zones = zs; _nav = nav
+	for zi in range(1, zones.size()):
+		var list: Array = []
+		for g in zones[zi]["gates"]: list.append(_gate(g, zi))
+		_gates[zi] = list
+	if _nav and not MapBuilder.backdrop: _nav.bake_navigation_mesh(false)
+	var layer := CanvasLayer.new(); layer.layer = 5; add_child(layer)
+	_toast = Label.new()
+	_toast.add_theme_font_size_override("font_size", 36)
+	_toast.add_theme_color_override("font_color", Color(0.55, 1.0, 0.55))
+	_toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_toast.add_theme_constant_override("outline_size", 8)
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.anchor_left = 0.0; _toast.anchor_right = 1.0; _toast.anchor_top = 0.62; _toast.anchor_bottom = 0.62
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE; _toast.visible = false
+	layer.add_child(_toast)
+	return self
+
 func _cell_world(c: Array) -> Vector3:
+	if _world: return Vector3(float(c[0]), float(c[1]), float(c[2]))
 	return Vector3(float(c[0]) * 2.0 + 1.0 - _hw, 1.0, float(c[1]) * 2.0 + 1.0 - _hh)
 
 ## zombie spawn points of every open zone
@@ -91,6 +114,7 @@ func _process(dt: float) -> void:
 func _gate(g: Array, zi: int) -> Node3D:
 	var x0 := float(g[0]) * 2.0 - _hw; var z0 := float(g[1]) * 2.0 - _hh
 	var x1 := float(g[2]) * 2.0 - _hw; var z1 := float(g[3]) * 2.0 - _hh
+	if _world: x0 = float(g[0]); z0 = float(g[1]); x1 = float(g[2]); z1 = float(g[3])
 	var size := Vector3(x1 - x0, 3.0, z1 - z0)
 	var along_x := size.x >= size.z
 	var thick := 0.35

@@ -21,7 +21,12 @@ func _ready() -> void:
 	wm.player = player
 	if _map.has("zombie"):
 		wm.spawn_points = _map["zombie"]
-	if ZoneGates.has_zones("zombie_reststop") and Controls.sel_map == "reststop":
+	if _map.has("zones"):                         # Blender maps carry their zones in world metres
+		var navs2 := find_children("*", "NavigationRegion3D", true, false)
+		var zg2 := ZoneGates.new(); add_child(zg2)
+		zg2.setup_world(_map["zones"], navs2[0] if navs2.size() > 0 else null)
+		wm.zones = zg2
+	elif ZoneGates.has_zones("zombie_reststop") and Controls.sel_map == "reststop":
 		var navs := find_children("*", "NavigationRegion3D", true, false)
 		var zg := ZoneGates.new(); add_child(zg)
 		zg.setup("zombie_reststop", navs[0] if navs.size() > 0 else null, _map.get("bounds", Rect2()))
@@ -29,7 +34,7 @@ func _ready() -> void:
 	add_child(wm)
 
 func _build_world() -> void:
-	Controls.sel_map = "reststop"            # survival has its own map(s)
+	if not Controls.sel_map in ["reststop", "ruins"]: Controls.sel_map = "reststop"     # survival has its own maps
 	_map = MapBuilder.build(Controls.sel_map, self)
 
 func _add_box(parent: Node, size: Vector3, pos: Vector3, c: Color) -> void:

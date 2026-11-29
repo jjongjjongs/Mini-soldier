@@ -30,6 +30,9 @@ const MAPS := [
 	{"id": "harbor", "plan": "harbor_v3", "name": "컨테이너 항구", "en": "HARBOR", "size": "82×67m · 6–12명", "tag": "창고 실내 · 컨테이너 야적장 · 크레인 부두", "ready": true, "ground": Color("263038")},
 ]
 const ZOMBIE_MAPS := [
+	{"id": "ruins", "name": "폐허 도심", "en": "RUINED DOWNTOWN", "size": "76×60m · 좀비 전용", "tag": "지하철 광장 · 교차로 · 쇼핑몰 · 군 검문소",
+		"rects": [[3, 63, 42, 33, "4a4540"], [47, 50, 50, 46, "2c2d30"], [3, 3, 42, 58, "5b6068"], [47, 3, 50, 45, "4a5a4a"], [60, 85, 12, 8, "ff7a1a"], [9, 6, 38, 40, "6b7280"]],
+		"ready": true, "ground": Color("2b2a2e")},
 	{"id": "reststop", "plan": "zombie_reststop", "name": "폐휴게소", "en": "REST STOP", "size": "64×56m · 좀비 전용", "tag": "편의점 농성 · 주유소 지붕 · 모텔 · 주차장 순환로", "ready": true, "ground": Color("2b2a2e")},
 ]
 const TRAIN_MAPS := [

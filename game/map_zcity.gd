@@ -1,0 +1,88 @@
+class_name MapZCity
+extends MapPlan
+## 폐허 도심 (ruined downtown) zombie map, modelled in Blender (tools/blender/maps/zcity_v2.py --build +
+## export_zcity.py): subway plaza -> crossing -> mall -> military checkpoint / hospital, opened wave by wave.
+## Here: load the model, collisions for every Col_* / Block_* mesh (Block = invisible walls), grime on the flat
+## colours (triplanar noise, bricks on brick walls), the burning tanker + smoke columns, radar map, navmesh.
+
+static var _grime: NoiseTexture2D
+static var _brick: ImageTexture
+
+func build_zcity() -> Dictionary:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/maps/zcity.json"))
+	_hw = 38.0; _hh = 30.0; _bx = _hw; _bz = _hh
+	# dusk: low orange sun, warm haze
+	_env(Color(0.86, 0.6, 0.42), Color(0.62, 0.55, 0.52), 0.9, Vector3(-18, -60, 0), Color(1.0, 0.62, 0.4), 1.35, Color(0.78, 0.55, 0.42), 0.012)
+	for l in root.find_children("*", "DirectionalLight3D", false, false): (l as DirectionalLight3D).directional_shadow_max_distance = 30.0
+	var model: Node3D = (load("res://assets/maps/zcity.gltf") as PackedScene).instantiate()
+	nav.add_child(model)
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		var nm := String(m.name)
+		if nm.begins_with("Col_") or nm.begins_with("Block_"):
+			m.create_trimesh_collision()
+		if nm.begins_with("Block_"): m.visible = false; continue
+		if nm.begins_with("Vis_"): m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for si in m.mesh.get_surface_count():
+			var sm := m.mesh.surface_get_material(si) as StandardMaterial3D
+			if sm == null or sm.emission_enabled or sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: continue
+			var dm := sm.duplicate() as StandardMaterial3D
+			dm.albedo_texture = _brick_tex() if _is_brick(nm) else _grime_tex()
+			dm.uv1_triplanar = true; dm.uv1_world_triplanar = true
+			dm.uv1_scale = Vector3.ONE * (0.25 if _is_brick(nm) else 0.12)
+			m.set_surface_override_material(si, dm)
+	for f in d.get("fire", []): _fire(Vector3(f[0], f[1], f[2]))
+	for s in d.get("smoke", []): _smoke(Vector3(s[0], s[1], s[2]))
+	Radar.overview = load("res://assets/maps/zcity_overview.png")
+	_bake_colliders()
+	var b: Array = d["bounds"]
+	var p: Array = d["player"]
+	var z0: Array[Vector3] = []
+	for s in d["zones"][0]["spawns"]: z0.append(Vector3(s[0], s[1], s[2]))
+	return {"player": Vector3(p[0], p[1], p[2]), "zombie": z0, "ffa": z0, "red": z0, "blue": z0,
+		"bounds": Rect2(b[0], b[1], b[2], b[3]), "zones": d["zones"]}
+
+static func _is_brick(nm: String) -> bool:
+	return nm.contains("brick")
+
+## soft dirty variation: white-ish noise the flat colour is multiplied by
+static func _grime_tex() -> NoiseTexture2D:
+	if _grime == null:
+		var n := FastNoiseLite.new(); n.frequency = 0.012; n.fractal_octaves = 5
+		_grime = NoiseTexture2D.new(); _grime.width = 256; _grime.height = 256; _grime.seamless = true; _grime.noise = n
+		var g := Gradient.new(); g.set_color(0, Color(0.6, 0.58, 0.55)); g.set_color(1, Color(1.0, 1.0, 1.0))
+		_grime.color_ramp = g
+	return _grime
+
+## brick courses with mortar lines (a small tile repeated by the triplanar mapping)
+static func _brick_tex() -> ImageTexture:
+	if _brick == null:
+		var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
+		for y in 64:
+			for x in 64:
+				var row := y / 16; var off := 16 if row % 2 else 0
+				var mortar := y % 16 < 2 or (x + off) % 32 < 2
+				var v := 0.72 if mortar else 0.9 + 0.1 * sin(float((x + off) / 32 * 7 + row * 3))
+				img.set_pixel(x, y, Color(v, v, v))
+		_brick = ImageTexture.create_from_image(img)
+	return _brick
+
+## the burning tanker: rolling flames, embers, a flickering light
+func _fire(at: Vector3) -> void:
+	var f := FxCos.emitter({"n": 40, "life": 0.9, "size": 1.1, "mat": FxCos.glow_mat("glow"), "dir": Vector3.UP, "spread": 20.0,
+		"vel": Vector2(1.5, 3.0), "grav": Vector3(0, 1.5, 0), "box": Vector3(3.0, 0.4, 1.2), "scale": Vector2(0.7, 1.4), "rot": true,
+		"ramp": FxCos.ramp([Color(1, 0.9, 0.5, 0.9), Color(1, 0.5, 0.1, 0.8), Color(0.6, 0.12, 0.04, 0.4), Color(0.1, 0.08, 0.06, 0.0)])})
+	nav.add_child(f); f.global_position = at
+	var e := FxCos.emitter({"n": 16, "life": 1.6, "size": 0.08, "dir": Vector3.UP, "spread": 30.0, "vel": Vector2(2.0, 4.0), "grav": Vector3(0, 0.5, 0),
+		"box": Vector3(3.0, 0.5, 1.2), "ramp": FxCos.ramp([Color(1, 0.8, 0.4, 1), Color(1, 0.4, 0.1, 0)])})
+	nav.add_child(e); e.global_position = at + Vector3(0, 1.0, 0)
+	var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.5, 0.2); l.light_energy = 3.0; l.omni_range = 14.0
+	nav.add_child(l); l.global_position = at + Vector3(0, 2.5, 0)
+	var t := l.create_tween().set_loops(); t.tween_property(l, "light_energy", 2.2, 0.13); t.tween_property(l, "light_energy", 3.3, 0.17)
+
+## a column of dark smoke drifting up and away
+func _smoke(at: Vector3) -> void:
+	var s := FxCos.emitter({"n": 24, "life": 6.0, "size": 3.0, "mat": FxCos.glow_mat("glow", false), "dir": Vector3.UP, "spread": 12.0,
+		"vel": Vector2(2.5, 3.5), "grav": Vector3(0.4, 0.2, 0.2), "scale": Vector2(0.8, 1.6), "rot": true,
+		"curve": FxCos.shrink(0.6, 2.2), "ramp": FxCos.ramp([Color(0.18, 0.16, 0.15, 0.0), Color(0.16, 0.15, 0.14, 0.55), Color(0.3, 0.28, 0.27, 0.3), Color(0.4, 0.38, 0.36, 0.0)])})
+	nav.add_child(s); s.global_position = at
