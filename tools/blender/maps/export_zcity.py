@@ -74,9 +74,9 @@ def G(px, py, y=1.0): return [round(px / 10.0 - 38.0, 2), y, round(py / 10.0 - 3
 gates = json.load(open("/tmp/zcity/gates.json"))["gates"]
 zones = [
     {"name": "지하철역 광장", "spawns": [G(60, 555), G(45, 410), G(320, 560), G(150, 400)], "gates": []},
-    {"name": "교차로", "spawns": [G(720, 565), G(725, 320), G(430, 560), G(700, 360)], "gates": []},
+    {"name": "교차로", "spawns": [G(720, 565), G(725, 320), G(470, 570), G(700, 360)], "gates": []},
     {"name": "쇼핑몰", "spawns": [G(120, 200), G(250, 200), G(100, 87, 5.2), G(270, 87, 5.2), G(55, 345), G(300, 345)], "gates": []},
-    {"name": "군 검문소 · 병원", "spawns": [G(720, 50), G(395, 50), G(720, 275), G(560, 50)], "gates": []},
+    {"name": "군 검문소 · 병원", "spawns": [G(720, 50), G(395, 50), G(720, 275), G(580, 60)], "gates": []},
 ]
 for zi, (nm, segs) in enumerate(gates):
     for (x0, y0, x1, y1) in segs:
