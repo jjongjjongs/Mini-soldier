@@ -24,7 +24,7 @@ func _run() -> void:
 		print("== opened zones 0..%d" % zg.opened)
 		for zi in zg.zones.size():
 			for s in zg.zones[zi]["spawns"]:
-				var t := Vector3(s[0], 0.2, s[2])
+				var t := Vector3(s[0], s[1] - 0.8, s[2])
 				print("  zone %d %s -> %s" % [zi, t, _reach(map, start, t)])
 	# mall upper floor: sample points across the mall and report heights the navmesh has there
 	var hs := {}

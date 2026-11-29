@@ -21,7 +21,7 @@ func build_zcity() -> Dictionary:
 		var nm := String(m.name)
 		if nm.begins_with("Col_") or nm.begins_with("Block_"):
 			m.create_trimesh_collision()
-		if nm.begins_with("Block_"): m.visible = false; continue
+		if nm.begins_with("Block_") or nm.begins_with("Vis_fire"): m.visible = false; continue   # flames: particles instead of the white Blender shells
 		if nm.begins_with("Vis_"): m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for si in m.mesh.get_surface_count():
 			var sm := m.mesh.surface_get_material(si) as StandardMaterial3D
