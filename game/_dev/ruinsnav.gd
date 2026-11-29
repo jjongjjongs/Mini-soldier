@@ -29,10 +29,10 @@ func _run() -> void:
 	# mall upper floor: sample points across the mall and report heights the navmesh has there
 	var hs := {}
 	for x in range(-34, -6, 2):
-		for z in range(-12, 8, 2):
+		for z in range(-26, -2, 2):
 			var q := NavigationServer3D.map_get_closest_point(map, Vector3(x, 6, z))
 			if Vector2(q.x - x, q.z - z).length() < 1.0: hs[snappedf(q.y, 0.5)] = hs.get(snappedf(q.y, 0.5), 0) + 1
 	print("MALL nav heights ", hs)
-	var up := NavigationServer3D.map_get_closest_point(map, Vector3(-20, 6, -8))
+	var up := NavigationServer3D.map_get_closest_point(map, Vector3(-19.5, 6, -10))
 	print("MALL 2F point ", up, " from start: ", _reach(map, start, up))
 	quit()

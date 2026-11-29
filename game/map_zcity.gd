@@ -69,9 +69,9 @@ static func _brick_tex() -> ImageTexture:
 
 ## the burning tanker: rolling flames, embers, a flickering light
 func _fire(at: Vector3) -> void:
-	var f := FxCos.emitter({"n": 40, "life": 0.9, "size": 1.1, "mat": FxCos.glow_mat("glow"), "dir": Vector3.UP, "spread": 20.0,
+	var f := FxCos.emitter({"n": 28, "life": 0.8, "size": 0.9, "mat": FxCos.glow_mat("glow"), "dir": Vector3.UP, "spread": 20.0,
 		"vel": Vector2(1.5, 3.0), "grav": Vector3(0, 1.5, 0), "box": Vector3(3.0, 0.4, 1.2), "scale": Vector2(0.7, 1.4), "rot": true,
-		"ramp": FxCos.ramp([Color(1, 0.9, 0.5, 0.9), Color(1, 0.5, 0.1, 0.8), Color(0.6, 0.12, 0.04, 0.4), Color(0.1, 0.08, 0.06, 0.0)])})
+		"ramp": FxCos.ramp([Color(0.95, 0.55, 0.15, 0.55), Color(0.85, 0.3, 0.06, 0.5), Color(0.4, 0.08, 0.02, 0.25), Color(0.0, 0.0, 0.0, 0.0)])})
 	nav.add_child(f); f.global_position = at
 	var e := FxCos.emitter({"n": 16, "life": 1.6, "size": 0.08, "dir": Vector3.UP, "spread": 30.0, "vel": Vector2(2.0, 4.0), "grav": Vector3(0, 0.5, 0),
 		"box": Vector3(3.0, 0.5, 1.2), "ramp": FxCos.ramp([Color(1, 0.8, 0.4, 1), Color(1, 0.4, 0.1, 0)])})

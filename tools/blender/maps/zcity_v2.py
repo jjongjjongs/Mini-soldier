@@ -258,10 +258,17 @@ o = cyl(tc + Vector((0, 0, -1.38)), 7.0, 0.01, mat("scorch", (0.03, 0.03, 0.03),
 # ---------------------------------------------------------------- zone 3: mall (roof caved in over the atrium)
 mx0, my0, mx1, my1 = 40, 40, 330, 280
 c = P((mx0 + mx1) / 2, (my0 + my1) / 2); W, D = (mx1 - mx0) / 10, (my1 - my0) / 10
+DG0, DG1, DGH = -2.6, 2.4, 3.8                                                                 # main doors on the south face, in line with the mall street
 for sd in (1, -1):
-    box(c + Vector((0, sd * D / 2, 4.6)), (W, 0.45, 9.2), PLAST[1], b=0.06)
+    if sd == 1: box(c + Vector((0, sd * D / 2, 4.6)), (W, 0.45, 9.2), PLAST[1], b=0.06)
+    else:
+        for (x0, x1) in [(-W / 2, DG0), (DG1, W / 2)]: box(c + Vector(((x0 + x1) / 2, -D / 2, 4.6)), (x1 - x0, 0.45, 9.2), PLAST[1], b=0.06)
+        box(c + Vector(((DG0 + DG1) / 2, -D / 2, (DGH + 9.2) / 2)), (DG1 - DG0, 0.45, 9.2 - DGH), PLAST[1], b=0.04)
+        for x in (DG0, DG1): box(c + Vector((x, -D / 2 - 0.3, DGH / 2)), (0.3, 0.3, DGH), FRAME, b=0)
+        box(c + Vector(((DG0 + DG1) / 2, -D / 2 - 0.3, DGH)), (DG1 - DG0 + 0.3, 0.3, 0.25), FRAME, b=0)
     box(c + Vector((sd * W / 2, 0, 4.6)), (0.45, D, 9.2), PLAST[1], b=0.06)
 for k in range(6):                                                                             # storefront glazing on the south face, mostly smashed
+    if k in (2, 3): continue                                                                   # the doors
     box(P(55 + k * 47, 281, 1.8), (4.2, 0.2, 3.2), HOLE if k % 2 else GLASS, b=0)
     box(P(55 + k * 47, 281, 3.6), (4.4, 0.3, 0.3), FRAME, b=0)
 for k in range(30): box(P(random.uniform(45, 320), random.uniform(283, 300), 0.18), (random.uniform(.1, .4),) * 2 + (0.02,), GLASS, rz=random.uniform(0, 3), b=0)
@@ -270,14 +277,14 @@ for (ox, oy, sx, sy) in [(0, (D / 2 + 6.5) / 2, W, D / 2 - 6.5), (0, -(D / 2 + 5
 box(c + Vector((0, 0, 0.2)), (W - 0.6, D - 0.6, 0.06), mat("mallfloor", (0.6, 0.57, 0.52), 0.25, grime=0.4, scale=0.8), b=0)
 for sx in (-7.6, 7.6): box(c + Vector((sx, 0.5, 5.25)), (0.08, 12.0, 0.95), mat("rail", (0.5, 0.6, 0.62), 0.1, 0, 0, grime=0, alpha=0.4), b=0)
 box(c + Vector((0, -5.5, 5.25)), (15.0, 0.08, 0.95), mat("rail", (0.5, 0.6, 0.62)), b=0)
-for (x0, x1) in [(-7.5, -7.2), (-5.4, 5.4), (7.2, 7.5)]:                                          # north rail with gaps where the escalators arrive
+for (x0, x1) in [(-7.5, -7.45), (-5.15, 5.15), (7.45, 7.5)]:                                       # north rail with gaps where the escalators arrive
     box(c + Vector(((x0 + x1) / 2, 6.5, 5.25)), (x1 - x0, 0.08, 0.95), mat("rail", (0.5, 0.6, 0.62)), b=0)
-for sx in (-6.3, 6.3):                                                                           # escalators: up through the atrium void, landing on the 2F edge
-    box(c + Vector((sx, 3.11, 2.45)), (1.4, 8.0, 0.4), STEEL, rx=math.radians(32), b=0.05)
-    for e in (-0.8, 0.8): box(c + Vector((sx + e, 3.11, 3.05)), (0.12, 8.0, 0.9), mat("rail", (0.5, 0.6, 0.62)), rx=math.radians(32), b=0)
+for sx in (-6.3, 6.3):          # escalators: 2 m wide, top surface from the 1F floor (y -0.77) to the 2F edge (y 6.5, z 4.775), no step at either end
+    box(c + Vector((sx, 2.80, 2.227)), (2.0, 8.98, 0.4), STEEL, rx=math.radians(32), b=0)
+    for e in (-1.1, 1.1): box(c + Vector((sx + e, 2.80, 2.83)), (0.12, 8.98, 0.9), mat("rail", (0.5, 0.6, 0.62)), rx=math.radians(32), b=0)
 box(c + Vector((W * 0.3, -D * 0.3, 9.2)), (W * 0.4, D * 0.4, 0.3), CONC2, b=0.04)                   # remaining roof pieces + a slab hanging in
 box(c + Vector((-W * 0.33, D * 0.3, 9.2)), (W * 0.34, D * 0.4, 0.3), CONC2, b=0.04)
-box(c + Vector((2.0, 2.0, 5.6)), (7.0, 5.0, 0.3), CONC2, rx=0.5, ry=0.25, b=0.04)
+box(c + Vector((-0.5, 1.5, 5.6)), (6.0, 4.5, 0.3), CONC2, rx=0.5, ry=0.25, b=0.04)
 rubble(185, 160, 4.0, 30, 0.2)
 for k in range(6): cyl(c + Vector((random.uniform(-5, 5), random.uniform(-4, 5), 0.6)), 0.6, 1.0, mat("pot", (0.4, 0.3, 0.25)), v=10)
 box(c + Vector((0, -D / 2 - 0.4, 7.6)), (13, 0.25, 1.8), SIGN[0], b=0)                           # neon sign (half dead)

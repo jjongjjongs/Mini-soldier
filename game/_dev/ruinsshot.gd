@@ -17,8 +17,8 @@ func _run() -> void:
 	await _shot("start")
 	print("RENDER tris %d calls %d" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 	var cam := Camera3D.new(); sc.add_child(cam); cam.fov = 55; cam.far = 400
-	for v in [["aerial", Vector3(30, 55, 45), Vector3(-2, 0, 0)], ["plaza", Vector3(-35, 2.0, 18), Vector3(-10, 1.5, 25)], ["crossing", Vector3(0, 6, 4), Vector3(28, 0, 22)],
-			["mall", Vector3(-33, 1.7, 0), Vector3(-10, 2.5, -3)], ["mall2f", Vector3(-30, 6.2, -2), Vector3(-12, 4.0, 2)], ["check", Vector3(19, 2.0, 3), Vector3(19, 1.5, -18)]]:
+	for v in [["aerial", Vector3(30, 55, 45), Vector3(-2, 0, 0)], ["plaza", Vector3(-35, 2.0, 18), Vector3(-10, 1.5, 25)], ["crossing", Vector3(0, 6, 4), Vector3(28, 0, 22)], ["fire", Vector3(20, 2.0, 16), Vector3(29.4, 1.5, 22.8)],
+			["mall", Vector3(-30.5, 1.7, -4.5), Vector3(-15.5, 2.2, -19)], ["mall2f", Vector3(-9.5, 6.6, -5), Vector3(-25.5, 1.2, -19)], ["check", Vector3(19, 2.0, 3), Vector3(19, 1.5, -18)]]:
 		cam.global_position = v[1]; cam.look_at(v[2], Vector3.UP); cam.current = true
 		await _shot(v[0])
 	quit()
