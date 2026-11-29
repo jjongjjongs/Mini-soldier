@@ -12,7 +12,7 @@ func build_zcity() -> Dictionary:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/maps/zcity.json"))
 	_hw = 38.0; _hh = 30.0; _bx = _hw; _bz = _hh
 	# dusk: low orange sun, warm haze
-	_env(Color(0.86, 0.6, 0.42), Color(0.62, 0.55, 0.52), 0.9, Vector3(-18, -60, 0), Color(1.0, 0.62, 0.4), 1.35, Color(0.78, 0.55, 0.42), 0.012)
+	_env(Color(0.86, 0.6, 0.42), Color(0.58, 0.56, 0.6), 1.0, Vector3(-22, -60, 0), Color(1.0, 0.7, 0.5), 1.3, Color(0.72, 0.55, 0.45), 0.0035)
 	for l in root.find_children("*", "DirectionalLight3D", false, false): (l as DirectionalLight3D).directional_shadow_max_distance = 30.0
 	var model: Node3D = (load("res://assets/maps/zcity.gltf") as PackedScene).instantiate()
 	nav.add_child(model)
@@ -85,4 +85,6 @@ func _smoke(at: Vector3) -> void:
 	var s := FxCos.emitter({"n": 24, "life": 6.0, "size": 3.0, "mat": FxCos.glow_mat("glow", false), "dir": Vector3.UP, "spread": 12.0,
 		"vel": Vector2(2.5, 3.5), "grav": Vector3(0.4, 0.2, 0.2), "scale": Vector2(0.8, 1.6), "rot": true,
 		"curve": FxCos.shrink(0.6, 2.2), "ramp": FxCos.ramp([Color(0.18, 0.16, 0.15, 0.0), Color(0.16, 0.15, 0.14, 0.55), Color(0.3, 0.28, 0.27, 0.3), Color(0.4, 0.38, 0.36, 0.0)])})
+	s.color = Color(0.2, 0.18, 0.17)
+	(s.material_override as StandardMaterial3D).albedo_color = Color(0.25, 0.23, 0.22, 0.7)
 	nav.add_child(s); s.global_position = at

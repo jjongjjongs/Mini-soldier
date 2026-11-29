@@ -82,7 +82,7 @@ def box(c, s, m, rz=0.0, rx=0.0, ry=0.0, b=0.04):
     bpy.ops.mesh.primitive_cube_add(size=1, location=c, rotation=(rx, ry, rz)); o = bpy.context.active_object
     o.scale = s; o.data.materials.append(m)
     o.data.transform(Matrix.Diagonal((s[0], s[1], s[2], 1.0))); o.scale = (1, 1, 1)   # textures at true size (no stretched bricks); no slow operator
-    if b and min(s) > b * 2.5: bev(o, b)
+    if b and min(s) > max(b * 2.5, 0.45) and max(s) > 1.2: bev(o, b, 1)   # bevel only what reads at a distance, 1 segment (triangle budget)
     return o
 def cyl(c, r, d, m, rot=(0, 0, 0), v=16, r2=None):
     if r2 is None: bpy.ops.mesh.primitive_cylinder_add(vertices=v, radius=r, depth=d, location=c, rotation=rot)

@@ -45,7 +45,10 @@ deps = bpy.context.evaluated_depsgraph_get()
 groups = {}
 for o in list(bpy.data.objects):
     vis = is_vis(o)
-    key = ("Block" if o.name.startswith("Block") else ("Vis" if vis else "Col")) + "_" + (o.data.materials[0].name.split(".")[0] if o.data.materials else "none")
+    c = o.matrix_world.translation                                   # 2 x 2 quadrants + the city outside: off-screen parts get culled
+    inside = abs(c.x) < 38.5 and abs(c.y) < 30.5
+    cell = ("q%d%d" % (int(c.x > 0), int(c.y > 0))) if inside else "out"
+    key = ("Block" if o.name.startswith("Block") else ("Vis" if vis else "Col")) + "_" + (o.data.materials[0].name.split(".")[0] if o.data.materials else "none") + "_" + cell
     groups.setdefault(key, []).append(o)
 tris = 0
 for key, objs in groups.items():
