@@ -49,6 +49,7 @@ func _physics_process(dt: float) -> void:
 	vel.y -= GRAV * dt
 	var to := global_position + vel * dt
 	var q := PhysicsRayQueryParameters3D.create(global_position, to); q.exclude = _ex
+	q.collision_mask = 1   # not the invisible zone walls (layer 2)
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
 	if h:
 		var d := vel.normalized()
@@ -82,6 +83,7 @@ func _explode() -> void:
 		var d := at.distance_to(center)
 		if d > radius + 0.4: continue
 		var ray := PhysicsRayQueryParameters3D.create(at, center); ray.exclude = bodies
+		ray.collision_mask = 1   # not the invisible zone walls (layer 2)
 		if not space.intersect_ray(ray).is_empty(): continue
 		c.hit(int(lerpf(dmg_max, dmg_min, clampf(d / radius, 0.0, 1.0)) * Controls.dmg_mult), false, by)
 		if c.has_method("knock"):

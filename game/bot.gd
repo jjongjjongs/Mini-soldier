@@ -364,6 +364,7 @@ func _ready() -> void:
 	_pick_lane.call_deferred()
 	# never inherit a 'platform' velocity from a body we stood on (e.g. another character that respawned far away)
 	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING
+	set_collision_mask_value(2, true)   # invisible zone walls (layer 2) stop bodies, not shots
 	add_to_group("combatant")
 	_soldier = Soldier.new()
 	add_child(_soldier)

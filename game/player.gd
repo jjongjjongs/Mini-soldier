@@ -56,6 +56,7 @@ var _was_scoped := false   # scoped by holding fire (sniper hold-to-scope); shoo
 func _ready() -> void:
 	# never inherit a 'platform' velocity from a body we stood on (e.g. another character that respawned far away)
 	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING
+	set_collision_mask_value(2, true)   # invisible zone walls (layer 2) stop bodies, not shots
 	add_to_group("combatant")
 	_build()
 	_spawn = global_position
@@ -348,6 +349,7 @@ func _keep_aim(to_scope: bool) -> void:
 	var from := cam.global_position
 	var to := from - cam.global_transform.basis.z * 300.0
 	var q := PhysicsRayQueryParameters3D.create(from, to)
+	q.collision_mask = 1   # not the invisible zone walls (layer 2)
 	q.exclude = [get_rid()]
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
 	var t: Vector3 = h["position"] if h else to
@@ -408,6 +410,7 @@ func _shoot(w: Dictionary) -> void:
 		dir = dir.rotated(cam.global_transform.basis.y, randf_range(-s, s))
 		var to := from + dir * 200.0
 		var q := PhysicsRayQueryParameters3D.create(from, to)
+		q.collision_mask = 1   # not the invisible zone walls (layer 2)
 		q.exclude = [self]
 		var hit := space.intersect_ray(q)
 		var end := to
@@ -547,7 +550,7 @@ func _flame(w: Dictionary) -> void:
 		var c: Vector3 = (z as Node3D).global_position + Vector3(0, 1.0, 0)
 		var to := c - mz; var d := to.length()
 		if d > float(w["range"]) or d < 0.01 or dir.dot(to / d) < cone: continue
-		var q := PhysicsRayQueryParameters3D.create(mz, c); q.exclude = [get_rid(), (z as CollisionObject3D).get_rid()]
+		var q := PhysicsRayQueryParameters3D.create(mz, c); q.exclude = [get_rid(), (z as CollisionObject3D).get_rid()]; q.collision_mask = 1
 		if not space.intersect_ray(q).is_empty(): continue
 		z.hit(int(float(w["dmg"][0]) * Controls.dmg_mult), false, self)
 		if z.has_method("burn"): z.burn(float(w["burn"][0]), float(w["burn"][1]) * Controls.dmg_mult, self)
@@ -574,6 +577,7 @@ func _nail(w: Dictionary) -> void:
 	var left := int(w["pierce"]); var end := from + dir * 60.0; var any := false
 	while true:
 		var q := PhysicsRayQueryParameters3D.create(from, from + dir * 60.0); q.exclude = ex
+		q.collision_mask = 1   # not the invisible zone walls (layer 2)
 		var h := space.intersect_ray(q)
 		if h.is_empty(): break
 		var col = h.collider
@@ -611,6 +615,7 @@ func _bolt(w: Dictionary) -> void:
 	if cam == null: return
 	var fwd := -cam.global_transform.basis.z
 	var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + fwd * 80.0); q.exclude = [get_rid()]
+	q.collision_mask = 1   # not the invisible zone walls (layer 2)
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
 	var aim: Vector3 = h["position"] if h else cam.global_position + fwd * 80.0
 	var mz: Vector3 = ViewModel.muzzle if (Controls.view_fp and ViewModel.active and scope_k < 0.5) else _muzzle.global_position
@@ -646,7 +651,7 @@ func _tesla(w: Dictionary) -> void:
 		if d > rng or d < 0.1: continue
 		var dot := fwd.dot(to / d)
 		if dot < best: continue
-		var q := PhysicsRayQueryParameters3D.create(mz, c); q.exclude = [get_rid(), (z as CollisionObject3D).get_rid()]
+		var q := PhysicsRayQueryParameters3D.create(mz, c); q.exclude = [get_rid(), (z as CollisionObject3D).get_rid()]; q.collision_mask = 1
 		if not space.intersect_ray(q).is_empty(): continue
 		best = dot; first = z
 	if first == null:

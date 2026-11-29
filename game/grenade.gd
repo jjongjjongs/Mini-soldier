@@ -90,6 +90,7 @@ func _explode() -> void:
 			continue
 		# cover: the first thing between the blast and the target must be the target
 		var ray := PhysicsRayQueryParameters3D.create(at, center)
+		ray.collision_mask = 1   # not the invisible zone walls (layer 2)
 		ray.exclude = [get_rid()]
 		var h := space.intersect_ray(ray)
 		if h and h["collider"] != c:
@@ -149,6 +150,7 @@ static func simulate(space: PhysicsDirectSpaceState3D, origin: Vector3, vel: Vec
 		var np := p + v * dt
 		v.y -= G * dt
 		var ray := PhysicsRayQueryParameters3D.create(p, np)
+		ray.collision_mask = 1   # not the invisible zone walls (layer 2)
 		ray.exclude = exclude
 		var h := space.intersect_ray(ray)
 		if h:
