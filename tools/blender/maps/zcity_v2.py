@@ -3,7 +3,7 @@
 # broken / lit glass, ledges, shopfronts with awnings and shutters, AC units, water tanks), detailed cars / bus /
 # tanker, street furniture, military checkpoint gear, rubble piles, weeds, blood, papers, volumetric haze + smoke.
 import bpy, math, random, sys
-from mathutils import Vector
+from mathutils import Vector, Matrix
 random.seed(11)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -81,7 +81,7 @@ def bev(o, w=0.04, seg=2):
 def box(c, s, m, rz=0.0, rx=0.0, ry=0.0, b=0.04):
     bpy.ops.mesh.primitive_cube_add(size=1, location=c, rotation=(rx, ry, rz)); o = bpy.context.active_object
     o.scale = s; o.data.materials.append(m)
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)     # textures at true size (no stretched bricks)
+    o.data.transform(Matrix.Diagonal((s[0], s[1], s[2], 1.0))); o.scale = (1, 1, 1)   # textures at true size (no stretched bricks); no slow operator
     if b and min(s) > b * 2.5: bev(o, b)
     return o
 def cyl(c, r, d, m, rot=(0, 0, 0), v=16, r2=None):
