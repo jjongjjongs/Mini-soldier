@@ -25,6 +25,7 @@ var ws_id := ""
 var _d := {}
 var _sel := -1
 var _tool := "move"
+var _snap := true                 # 회전 도구: turn in 15° steps (off: whole degrees)
 var _paint := "add"               # 직접 그리기: add / erase / off
 var _brush := 3                   # brush width in cells (2 m each)
 var _cells := PackedByteArray()   # the cells while painting
@@ -129,7 +130,7 @@ func _refresh_obj(i: int, remake := false) -> void:
 		_nodes[i] = MapKit.make(o, true); _objs_root.add_child(_nodes[i])
 	else:
 		var n: Node3D = _nodes[i]
-		n.position = Vector3(float(o[1]), float(o[2]), float(o[3])); n.rotation_degrees.y = float(o[4]); n.scale = Vector3.ONE * float(o[5])
+		n.position = Vector3(float(o[1]), float(o[2]), float(o[3])); n.rotation_degrees = Vector3(float(o[10]) if o.size() > 10 else 0.0, float(o[4]), float(o[11]) if o.size() > 11 else 0.0); n.scale = Vector3.ONE * float(o[5])
 	_update_sel()
 
 func _obb(i: int) -> Array:              # [centre, basis (scaled), half size]
@@ -137,9 +138,9 @@ func _obb(i: int) -> Array:              # [centre, basis (scaled), half size]
 	var inf := MapKit.info(String(o[0]))
 	var s: Array = inf.get("size", [1, 1, 1]); var off: Array = inf.get("off", [0, 0])
 	var k := float(o[5])
-	var b := Basis(Vector3.UP, deg_to_rad(float(o[4])))
+	var b := MapKit.basis_of(o)
 	var h := Vector3(float(s[0]), maxf(float(s[1]), 0.3), float(s[2])) * 0.5 * k
-	var c := Vector3(float(o[1]), float(o[2]), float(o[3])) + b * (Vector3(float(off[0]), 0, float(off[1])) * k) + Vector3(0, h.y, 0)
+	var c := Vector3(float(o[1]), float(o[2]), float(o[3])) + b * (Vector3(float(off[0]), float(inf.get("ymin", 0.0)) * k + h.y, float(off[1]) * k))
 	return [c, b, h]
 
 var _wires: Node3D
@@ -274,7 +275,7 @@ func _drag(p: Vector2, rel: Vector2) -> void:
 		var o: Array = _d["objs"][_press_obj]
 		if _tool == "rotate":
 			var a := _drag_start_yaw - (p.x - _press_pos.x) * 0.6
-			o[4] = fposmod(round(a / 15.0) * 15.0, 360.0)
+			o[4] = fposmod(round(a / 15.0) * 15.0 if _snap else round(a), 360.0)   # (15° 맞춤 off: any whole degree)
 		else:
 			var h = _ground_hit(p, _drag_start_obj.y)
 			if h != null:
@@ -336,7 +337,7 @@ func _setv(k: int, v, remake := false) -> void:
 	if _sel < 0: return
 	_push_undo()
 	var o: Array = _d["objs"][_sel]
-	while o.size() <= k: o.append(0.0 if o.size() == 8 else (o[8] if o.size() == 9 else 0.0))   # (door opening: added on first use)
+	while o.size() <= k: o.append(o[8] if o.size() == 9 else 0.0)   # (door opening / tilt: added on first use)
 	o[k] = v
 	_refresh_obj(_sel, remake)
 
@@ -459,10 +460,22 @@ func _panel_right() -> void:
 			_small(h, "－", func() -> void: _setv(k, maxf(-50.0, float(o[k]) - step)))
 			var v := WorkshopScreen.label("%.1f m" % float(o[k]), 16, FG); v.custom_minimum_size = Vector2(84, 0); v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(v)
 			_small(h, "＋", func() -> void: _setv(k, minf(50.0, float(o[k]) + step)))
-		var hr := _row("회전")
-		_small(hr, "↺15", func() -> void: _setv(4, fposmod(float(o[4]) + 15.0, 360.0)), 56)
-		var rv := WorkshopScreen.label("%d°" % int(float(o[4])), 16, FG); rv.custom_minimum_size = Vector2(48, 0); rv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hr.add_child(rv)
-		_small(hr, "↻15", func() -> void: _setv(4, fposmod(float(o[4]) - 15.0, 360.0)), 56)
+		var tilts := [["회전", 4, 0.0, 360.0]]
+		if MapKit.can_tilt(String(o[0])): tilts += [["앞뒤↕", 10, -90.0, 90.0], ["좌우↔", 11, -90.0, 90.0]]   # (기울기)
+		for tr in tilts:                                   # -15 / -1 / value / +1 / +15
+			var hr := _row(String(tr[0]))
+			var k: int = tr[1]; var lo: float = tr[2]; var hi: float = tr[3]
+			var cur := float(o[k]) if o.size() > k else 0.0
+			var setr := func(v: float) -> void: _setv(k, fposmod(v, 360.0) if k == 4 else clampf(v, lo, hi))
+			_small(hr, "-15", func() -> void: setr.call(cur - 15.0), 36); _small(hr, "-1", func() -> void: setr.call(cur - 1.0), 30)
+			var rv := WorkshopScreen.label("%d°" % int(round(cur)), 15, FG); rv.custom_minimum_size = Vector2(38, 0); rv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hr.add_child(rv)
+			_small(hr, "+1", func() -> void: setr.call(cur + 1.0), 30); _small(hr, "+15", func() -> void: setr.call(cur + 15.0), 36)
+		var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 6); _right.add_child(hb)
+		var sn := WorkshopScreen.button("끌 때 15° 맞춤 " + ("켬" if _snap else "끔"), _snap, 13); sn.custom_minimum_size = Vector2(130, 34); hb.add_child(sn)
+		sn.pressed.connect(func() -> void: Sfx.play("ui"); _snap = not _snap; _panel_right())
+		if MapKit.can_tilt(String(o[0])):
+			var gb := WorkshopScreen.button("바닥에 붙이기", false, 13); gb.custom_minimum_size = Vector2(106, 34); hb.add_child(gb)
+			gb.pressed.connect(func() -> void: Sfx.play("ui"); _setv(2, snappedf(-MapKit.lowest(o), 0.01)))   # lowest corner onto the ground
 		var is_site := String(o[0]).begins_with("site_")
 		var hs := _row("설치 구역" if is_site else "크기")
 		var hi := 2.5 if is_site else 2.0
@@ -591,7 +604,7 @@ func check() -> Dictionary:
 	for o in _d["objs"]:
 		if MapKit.is_marker(String(o[0])): pts.append([String(MapKit.info(String(o[0]))["name"]), Vector3(float(o[1]), float(o[2]), float(o[3]))])
 	if pts.size() < 2:
-		if _check_lbl: _check_lbl.text = "스폰을 2곳 이상 놓으면 점검할 수 있어요"
+		if is_instance_valid(_check_lbl): _check_lbl.text = "스폰을 2곳 이상 놓으면 점검할 수 있어요"
 		return {"ok": false, "bad": []}
 	var nm := NavigationMesh.new()
 	nm.cell_size = 0.25; nm.cell_height = 0.25; nm.agent_radius = 0.5; nm.agent_height = 1.8; nm.agent_max_climb = 0.25; nm.agent_max_slope = 40.0
@@ -608,7 +621,7 @@ func check() -> Dictionary:
 			var path := NavigationServer3D.map_get_path(map, a, b, true)
 			if path.is_empty() or Vector2(path[path.size() - 1].x - b.x, path[path.size() - 1].z - b.z).length() > 1.5 or a.distance_to(pts[i][1]) > 1.5:
 				bad.append("%s ↔ %s" % [pts[i][0], pts[j][0]])
-	if _check_lbl:
+	if is_instance_valid(_check_lbl):
 		if bad.is_empty():
 			_check_lbl.text = "● 모든 스폰·사이트가 서로 이어져요 (봇이 다닐 수 있어요)"
 			_check_lbl.add_theme_color_override("font_color", OK)

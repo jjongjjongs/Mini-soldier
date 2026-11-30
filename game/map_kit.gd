@@ -38,7 +38,7 @@ static func make(o: Array, editor := false) -> Node3D:
 	var id := String(o[0])
 	var root := Node3D.new(); root.name = "Obj"
 	root.position = Vector3(float(o[1]), float(o[2]), float(o[3]))
-	root.rotation_degrees.y = float(o[4])
+	root.rotation_degrees = Vector3(float(o[10]) if o.size() > 10 else 0.0, float(o[4]), float(o[11]) if o.size() > 11 else 0.0)   # yaw, then tilt (앞뒤 / 좌우)
 	root.scale = Vector3.ONE * float(o[5])
 	var col := Color.from_string(String(o[6]), Color(0, 0, 0, 0)) if String(o[6]) != "" else Color(0, 0, 0, 0)
 	var mode := int(o[7]) if o.size() > 7 else 1          # 0 decoration, 1 solid, 2 chain-link (stops bodies, not shots)
@@ -76,6 +76,26 @@ static func make(o: Array, editor := false) -> Node3D:
 
 ## stairs walk as a smooth slope: an invisible wedge through the front edge of every step (from mapkit.json, Blender
 ## coords: start x, y, ground z, direction rz, run, rise, width) - no stepping jitter, and the navmesh goes over it
+## can it lean over? (not stairs / doors / decks / ramps / markers: their walking slopes and hinges assume upright)
+static func can_tilt(id: String) -> bool:
+	var inf := info(id)
+	return not (is_marker(id) or id == "ramp" or inf.has("slopes") or inf.has("door") or id.begins_with("deck_") or id.begins_with("floor"))
+
+## the transform of a placed object (yaw, then tilt), and the lowest point of its box (to sit it on the ground)
+static func basis_of(o: Array) -> Basis:
+	return Basis.from_euler(Vector3(deg_to_rad(float(o[10]) if o.size() > 10 else 0.0), deg_to_rad(float(o[4])), deg_to_rad(float(o[11]) if o.size() > 11 else 0.0)))
+
+static func lowest(o: Array) -> float:
+	var inf := info(String(o[0])); var s: Array = inf.get("size", [1, 1, 1]); var off: Array = inf.get("off", [0, 0])
+	var y0 := float(inf.get("ymin", 0.0)); var k := float(o[5]); var b := basis_of(o)
+	var lo := 1e9
+	for cx in [-0.5, 0.5]:
+		for cy in [0.0, 1.0]:
+			for cz in [-0.5, 0.5]:
+				var p := Vector3(float(off[0]) + cx * float(s[0]), y0 + cy * float(s[1]), float(off[1]) + cz * float(s[2])) * k
+				lo = minf(lo, (b * p).y)
+	return lo
+
 ## the property a new object starts with (catalogue default: bushes are decoration, the chain-link fence is a fence)
 static func default_mode(id: String) -> int:
 	if is_marker(id): return 0
@@ -88,7 +108,8 @@ const WIRE_REACH := 30.0
 static func wires(objs: Array, nodes: Array) -> Node3D:
 	var poles := []
 	for i in objs.size():
-		if String(objs[i][0]) == "utility_pole": poles.append(i)
+		var o: Array = objs[i]
+		if String(o[0]) == "utility_pole" and (o.size() <= 10 or absf(float(o[10])) < 5.0) and (o.size() <= 11 or absf(float(o[11])) < 5.0): poles.append(i)   # (a fallen pole carries no wires)
 	var root := Node3D.new(); root.name = "Wires"
 	if poles.size() < 2: return root
 	var P := func(i: int) -> Vector3: return Vector3(float(objs[i][1]), float(objs[i][2]), float(objs[i][3]))
