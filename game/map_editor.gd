@@ -100,14 +100,17 @@ func _build_world() -> void:
 	_sel_lbl.pixel_size = 0.0015; _sel_lbl.font_size = 30; _sel_lbl.outline_size = 8; _sel_lbl.modulate = ACCENT; _world.add_child(_sel_lbl)
 
 func _make_ground() -> void:
-	if is_instance_valid(_ground): _ground.queue_free()
+	if is_instance_valid(_ground): _ground.get_parent().remove_child(_ground); _ground.queue_free()   # out of the tree now (점검 may bake this frame)
 	if is_instance_valid(_edge): _edge.queue_free()
 	_ground = MapGround.build(_d, true, _grid)       # size / shape / floor from the map settings
 	_objs_root.add_child(_ground)
 
 ## everything from _d (after undo / size change); single edits use _refresh_obj
 func _rebuild() -> void:
-	for n in _nodes: if is_instance_valid(n): n.queue_free()
+	for n in _nodes:
+		if is_instance_valid(n):
+			if n.get_parent(): n.get_parent().remove_child(n)
+			n.queue_free()
 	_nodes = []
 	_make_ground()
 	for o in _d["objs"]:
@@ -118,7 +121,7 @@ func _rebuild() -> void:
 func _refresh_obj(i: int, remake := false) -> void:
 	var o: Array = _d["objs"][i]
 	if remake:
-		_nodes[i].queue_free()
+		_objs_root.remove_child(_nodes[i]); _nodes[i].queue_free()
 		_nodes[i] = MapKit.make(o, true); _objs_root.add_child(_nodes[i])
 	else:
 		var n: Node3D = _nodes[i]
@@ -311,7 +314,7 @@ func _dup() -> void:
 func _del() -> void:
 	if _sel < 0: return
 	_push_undo()
-	_d["objs"].remove_at(_sel); _nodes[_sel].queue_free(); _nodes.remove_at(_sel)
+	_d["objs"].remove_at(_sel); _objs_root.remove_child(_nodes[_sel]); _nodes[_sel].queue_free(); _nodes.remove_at(_sel)
 	_sel = -1; _update_sel()
 
 func _setv(k: int, v, remake := false) -> void:
