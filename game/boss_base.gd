@@ -66,6 +66,7 @@ func _physics_process(delta: float) -> void:
 	if _burn > 0.0: _burning(delta)
 	if _dead: return
 	for k in cd.keys(): cd[k] = maxf(0.0, float(cd[k]) - delta)
+	_retarget(delta)
 	if player == null: return
 	if global_position.y < -8.0 and not respawn_pts.is_empty():
 		global_position = _free_spawn(); velocity = Vector3.ZERO
@@ -117,6 +118,21 @@ func _walk(delta: float, to_p: Vector3, dist: float, dy: float) -> void:
 		_face(to_p)
 
 func _stop_dist() -> float: return 1.6
+
+## every player an area attack can reach (co-op: all who are up; solo: the player)
+func _all_targets() -> Array:
+	if Net.game: return Net.game.targets()
+	return [player] if player else []
+
+## on the ground at that spot (not jumping / standing on a car): local player or a teammate's report
+static func grounded(p: Node) -> bool:
+	if p is RemotePlayer: return (p as RemotePlayer).net_floor
+	return (p as CharacterBody3D).is_on_floor() if p is CharacterBody3D else true
+
+## the attack wind-up animation, mirrored on co-op clients
+func _anim_throw() -> void:
+	_body.throw()
+	if Net.game: Net.game.zombie_event(self, "throw")
 
 func _face(to_p: Vector3) -> void:
 	if Vector2(to_p.x, to_p.z).length() > 0.2: look_at(global_position + Vector3(to_p.x, 0, to_p.z), Vector3.UP)

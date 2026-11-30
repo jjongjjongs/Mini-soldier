@@ -1,0 +1,264 @@
+extends Node
+## Autoload "Net": LAN co-op survival (2..6 players on the same Wi-Fi / hotspot, no internet).
+## ENet, host-authoritative: the host runs the waves, zombies and bosses; every player moves and aims its own
+## soldier and reports where it is; shots on a zombie are sent to the host, damage to a player is sent to it.
+## Discovery: the host broadcasts a small UDP beacon on the LAN every second; a 4-letter room code
+## (the host's address) is the fallback when a router / phone filters broadcasts.
+## In a match the scene's NetGame node does the per-frame work; RPCs live here (same path on every peer).
+
+const PORT := 27460
+const BEACON_PORT := 27461
+const MAX_PLAYERS := 6
+const CODE_CHARS := "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+
+signal lobby_changed
+signal rooms_changed
+signal failed(msg: String)
+signal left(msg: String)
+
+var mode := "off"                 # off | host | client
+var lobby := {}                   # peer id -> {"name", "ready", "load": [primary, secondary, melee], "body", "skin"}
+var settings := {"map": "ruins", "diff": "reg", "waves": 10}
+var rooms := {}                   # host ip -> {"name", "map", "diff", "waves", "count", "playing", "t"}
+var playing := false
+var game: Node = null             # NetGame of the running match
+var _beacon: PacketPeerUDP
+var _listen: PacketPeerUDP
+var _beacon_t := 0.0
+
+func active() -> bool: return mode != "off"
+func is_host() -> bool: return mode == "host"
+func me() -> int: return multiplayer.get_unique_id() if active() else 1
+func count() -> int: return maxi(1, lobby.size()) if active() else 1
+
+func _ready() -> void:
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	multiplayer.connected_to_server.connect(_on_connected)
+	multiplayer.connection_failed.connect(func() -> void: _reset(); failed.emit("방에 연결하지 못했어요"))
+	multiplayer.server_disconnected.connect(func() -> void:
+		var was_playing := playing
+		_reset(); left.emit("방장과 연결이 끊어졌어요")
+		if was_playing: get_tree().change_scene_to_file("res://Menu.tscn"))
+
+static func _zload() -> Array:
+	return (Controls.loadout if Controls.zmode else Controls.zloadout).duplicate()
+
+func _my_entry() -> Dictionary:
+	return {"name": Profile.nick(), "ready": false, "load": _zload(),
+		"body": Profile.equipped("body").substr(5), "skin": Profile.equipped("skin")}
+
+# ------------------------------------------------------------------ room lifecycle
+func host_room() -> bool:
+	_reset()
+	var peer := ENetMultiplayerPeer.new()
+	if peer.create_server(PORT, MAX_PLAYERS - 1) != OK:
+		failed.emit("방을 만들 수 없어요 (네트워크 확인)"); return false
+	multiplayer.multiplayer_peer = peer
+	mode = "host"
+	lobby = {1: _my_entry()}
+	lobby[1]["ready"] = true
+	settings = {"map": Controls.sel_map if Controls.sel_map in ["ruins", "reststop"] else "ruins", "diff": Controls.bot_diff, "waves": Controls.wave_mode}
+	_beacon = PacketPeerUDP.new(); _beacon.set_broadcast_enabled(true)
+	_beacon.set_dest_address("255.255.255.255", BEACON_PORT)
+	lobby_changed.emit()
+	return true
+
+func join(ip: String) -> void:
+	browse_stop()
+	_reset()
+	var peer := ENetMultiplayerPeer.new()
+	if peer.create_client(ip, PORT) != OK:
+		failed.emit("방에 연결하지 못했어요"); return
+	multiplayer.multiplayer_peer = peer
+	mode = "client"
+
+## room code: the last two bytes of the host's LAN address (the first two are the joiner's own)
+func room_code() -> String:
+	var ip := lan_ip()
+	if ip == "": return "----"
+	var p := ip.split(".")
+	var v := int(p[2]) * 256 + int(p[3])
+	var s := ""
+	for i in 4:
+		s = CODE_CHARS[v % 32] + s; v /= 32
+	return s
+
+func join_code(code: String) -> bool:
+	code = code.strip_edges().to_upper()
+	if code.length() != 4: return false
+	var v := 0
+	for ch in code:
+		var k := CODE_CHARS.find(ch)
+		if k < 0: return false
+		v = v * 32 + k
+	var mine := lan_ip()
+	if mine == "" or v > 65535: return false
+	var p := mine.split(".")
+	join("%s.%s.%d.%d" % [p[0], p[1], v / 256, v % 256])
+	return true
+
+static func lan_ip() -> String:
+	var best := ""
+	for a in IP.get_local_addresses():
+		if a.count(".") != 3 or a.begins_with("127.") or a.begins_with("169.254."): continue
+		if a.begins_with("192.168.") or a.begins_with("10.") or a.begins_with("172."): return a
+		if best == "": best = a
+	return best
+
+func leave() -> void:
+	_reset()
+	left.emit("")
+
+func _reset() -> void:
+	if multiplayer.multiplayer_peer:
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	mode = "off"; lobby = {}; playing = false; game = null
+	if _beacon: _beacon.close(); _beacon = null
+
+# ------------------------------------------------------------------ discovery
+func browse_start() -> void:
+	browse_stop()
+	_listen = PacketPeerUDP.new()
+	if _listen.bind(BEACON_PORT) != OK: _listen = null
+	rooms = {}
+
+func browse_stop() -> void:
+	if _listen: _listen.close(); _listen = null
+
+func _process(dt: float) -> void:
+	if _beacon and mode == "host":
+		_beacon_t -= dt
+		if _beacon_t <= 0.0:
+			_beacon_t = 1.0
+			var info := {"g": "minisoldier", "v": 1, "name": "%s 의 방" % Profile.nick(), "map": settings["map"], "diff": settings["diff"],
+				"waves": settings["waves"], "count": lobby.size(), "playing": playing}
+			_beacon.put_packet(JSON.stringify(info).to_utf8_buffer())
+	if _listen:
+		var changed := false
+		while _listen.get_available_packet_count() > 0:
+			var pkt := _listen.get_packet()
+			var ip := _listen.get_packet_ip()
+			var d = JSON.parse_string(pkt.get_string_from_utf8())
+			if d is Dictionary and d.get("g", "") == "minisoldier":
+				d["t"] = Time.get_ticks_msec(); rooms[ip] = d; changed = true
+		for ip in rooms.keys():
+			if Time.get_ticks_msec() - int(rooms[ip]["t"]) > 3500: rooms.erase(ip); changed = true
+		if changed: rooms_changed.emit()
+
+# ------------------------------------------------------------------ lobby
+func _on_connected() -> void:
+	_hello.rpc_id(1, _my_entry())
+
+func _on_peer_connected(_id: int) -> void:
+	pass
+
+func _on_peer_disconnected(id: int) -> void:
+	if mode != "host": return
+	lobby.erase(id)
+	_sync_lobby.rpc(lobby, settings)
+	if game: game.peer_left(id)
+
+@rpc("any_peer", "reliable")
+func _hello(entry: Dictionary) -> void:
+	if mode != "host": return
+	var id := multiplayer.get_remote_sender_id()
+	if playing or lobby.size() >= MAX_PLAYERS:
+		_kicked.rpc_id(id, "게임이 이미 시작됐어요" if playing else "방이 가득 찼어요")
+		return
+	entry["ready"] = false
+	lobby[id] = entry
+	_sync_lobby.rpc(lobby, settings)
+
+@rpc("authority", "reliable")
+func _kicked(msg: String) -> void:
+	_reset(); failed.emit(msg)
+
+@rpc("authority", "reliable", "call_local")
+func _sync_lobby(l: Dictionary, s: Dictionary) -> void:
+	lobby = l; settings = s
+	lobby_changed.emit()
+
+## a player changed its ready flag / loadout
+func set_ready(r: bool) -> void:
+	if mode == "host": lobby[1]["ready"] = true; return
+	_ready_changed.rpc_id(1, r, _zload())
+
+@rpc("any_peer", "reliable")
+func _ready_changed(r: bool, load: Array) -> void:
+	if mode != "host": return
+	var id := multiplayer.get_remote_sender_id()
+	if not lobby.has(id): return
+	lobby[id]["ready"] = r; lobby[id]["load"] = load
+	_sync_lobby.rpc(lobby, settings)
+
+func set_settings(map: String, diff: String, waves: int) -> void:
+	if mode != "host": return
+	settings = {"map": map, "diff": diff, "waves": waves}
+	lobby[1]["load"] = _zload()
+	_sync_lobby.rpc(lobby, settings)
+
+func all_ready() -> bool:
+	for id in lobby:
+		if not lobby[id]["ready"]: return false
+	return true
+
+## host: everyone into the match
+func start_match() -> void:
+	if mode != "host" or not all_ready(): return
+	lobby[1]["load"] = _zload()
+	_go.rpc(lobby, settings)
+
+@rpc("authority", "reliable", "call_local")
+func _go(l: Dictionary, s: Dictionary) -> void:
+	lobby = l; settings = s
+	playing = true
+	browse_stop()
+	Controls.reset()
+	Controls.set_zmode(true)
+	Controls.sel_map = s["map"]; Controls.bot_diff = s["diff"]; Controls.wave_mode = int(s["waves"])
+	get_tree().change_scene_to_file("res://Main.tscn")
+
+## after a match: back to the room (the peer stays connected)
+func back_to_room() -> void:
+	playing = false; game = null
+	for id in lobby: lobby[id]["ready"] = id == 1
+	get_tree().change_scene_to_file("res://Menu.tscn")
+
+# ------------------------------------------------------------------ in-match relays (NetGame does the work)
+@rpc("any_peer", "unreliable_ordered")
+func p_state(d: PackedFloat32Array, w: String) -> void:
+	if game: game.on_player_state(multiplayer.get_remote_sender_id(), d, w)
+
+@rpc("any_peer", "reliable")
+func p_event(kind: String, a: Array) -> void:
+	if game: game.on_player_event(multiplayer.get_remote_sender_id(), kind, a)
+
+@rpc("authority", "unreliable_ordered")
+func z_snap(d: PackedFloat32Array) -> void:
+	if game: game.on_zsnap(d)
+
+@rpc("authority", "reliable")
+func z_spawn(id: int, body: String, scale: float, pos: Vector3, title: String) -> void:
+	if game: game.on_zspawn(id, body, scale, pos, title)
+
+@rpc("authority", "reliable")
+func z_event(id: int, kind: String, a: Array) -> void:
+	if game: game.on_zevent(id, kind, a)
+
+@rpc("any_peer", "reliable")
+func z_hit(id: int, kind: String, a: Array) -> void:
+	if game and mode == "host": game.on_zhit(multiplayer.get_remote_sender_id(), id, kind, a)
+
+@rpc("authority", "unreliable_ordered")
+func w_state(d: Array) -> void:
+	if game: game.on_wstate(d)
+
+@rpc("authority", "reliable")
+func h_event(kind: String, a: Array) -> void:
+	if game: game.on_hevent(kind, a)
+
+@rpc("authority", "reliable")
+func damage(dmg: int, shove: Vector3) -> void:
+	if game: game.on_damage(dmg, shove)

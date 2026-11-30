@@ -37,7 +37,7 @@ var _boss_due := 0
 var _boss_cd := 0.0
 var _bar: BossBar
 
-const MAX_ALIVE := 26          # long waves trickle in: never more than this many at once (phones)
+const MAX_ALIVE := 28          # long waves trickle in: never more than this many at once (phones)
 
 ## wave n (0-based): the hand-made five, then more / tougher / faster each wave
 static func wave_def(n: int) -> Dictionary:
@@ -69,7 +69,7 @@ func _start_wave() -> void:
 	Controls.wave = _wave + 1
 	Controls.prep_left = -1.0
 	var cur: Dictionary = wave_def(_wave)
-	_to_spawn = int(cur["count"])
+	_to_spawn = int(round(float(cur["count"]) * squad()[0]))
 	_spawn_cd = 0.3
 	if (_wave + 1) % 5 == 0:
 		_boss_due = 2 if (Controls.wave_mode == 0 and _wave + 1 >= 20) else 1
@@ -102,12 +102,13 @@ func _process(dt: float) -> void:
 			Controls.zombies_left = _alive + _to_spawn + _boss_due
 			if _alive <= 0 and _boss_due <= 0:
 				Controls.points += CLEAR_BONUS
+				if Net.game: Net.game.earn(CLEAR_BONUS)
 				_start_prep()
 
 func _spawn_one() -> void:
 	var cur: Dictionary = wave_def(_wave)
 	var z := Zombie.new()
-	z.hp_scale = float(cur["hp_mul"])
+	z.hp_scale = float(cur["hp_mul"]) * squad()[1]
 	z.spd_scale = float(cur["spd_mul"])
 	z.player = player
 	z.respawn_pts = spawn_points
@@ -147,7 +148,7 @@ func _spawn_boss() -> void:
 	var id: String = _bag.pop_back()
 	var b: BossBase = make_boss(id)
 	b.summon = _summon
-	b.hp_scale = 1.0 + 0.3 * float((_wave + 1) / 5 - 1)
+	b.hp_scale = (1.0 + 0.3 * float((_wave + 1) / 5 - 1)) * squad()[2]
 	b.player = player
 	b.respawn_pts = spawn_points
 	var far: Array = spawn_points.filter(func(p: Vector3) -> bool: return p.distance_to(player.global_position) > 12.0)
@@ -159,6 +160,12 @@ func _spawn_boss() -> void:
 	if _bar == null:
 		_bar = BossBar.new(); arena.add_child(_bar)
 	_bar.add_boss(b, BOSSES[id])
+
+## co-op head-count scaling: [zombie count, zombie hp, boss hp] (CoopScreen.SCALE shows the same table)
+static func squad() -> Array:
+	var n := Net.count()
+	var t: Array = CoopScreen.SCALE[clampi(n, 1, 6)]
+	return [t[0], t[1], 1.0 + 0.4 * float(n - 1)]
 
 static func make_boss(id: String) -> BossBase:
 	match id:

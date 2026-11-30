@@ -27,7 +27,7 @@ func _damage_mul(attacker, is_head: bool) -> float:
 
 func _pick(to_p: Vector3, dist: float, dy: float, clear: bool) -> bool:
 	if dist < 2.2 and dy < 0.8 and dy > -1.6 and ready_cd("claw") and clear:
-		state = "claw"; _t = 0.5; cd["claw"] = 1.2; _done = false; _body.throw(); return true
+		state = "claw"; _t = 0.5; cd["claw"] = 1.2; _done = false; _anim_throw(); return true
 	if dist < 30.0 and ready_cd("scream"):
 		state = "scream_wind"; _t = 0.9; return true
 	return false
@@ -55,6 +55,7 @@ func _act(_delta: float, to_p: Vector3, dist: float, dy: float) -> void:
 
 func _scream() -> void:
 	Sfx.play_at("scream", global_position, 4.0)
+	NetFx.send(self, ["scream"])
 	Controls.shake = maxf(Controls.shake, 0.35)
 	var head := global_position + Vector3(0, 2.4, 0) - global_transform.basis.z * 0.3
 	FxCos.shock(get_parent(), head, Color(1.0, 0.45, 0.35), 5.0, 0.6, true)

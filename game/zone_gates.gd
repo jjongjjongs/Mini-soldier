@@ -91,6 +91,7 @@ func open_for_wave(wave: int) -> void:
 	var zi := wave - 1
 	if zi <= opened or zi >= zones.size(): return
 	opened = zi
+	if Net.game: Net.game.zone_opened(wave)
 	for g in _gates.get(zi, []):
 		var n := g as Node3D
 		for c in n.find_children("*", "CollisionShape3D", true, false): (c as CollisionShape3D).disabled = true

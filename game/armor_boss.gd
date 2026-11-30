@@ -18,8 +18,11 @@ func _init() -> void:
 
 func _ready() -> void:
 	super._ready()
-	# riot shield: held upright in front of the chest, a little to his left (a node, not skinned to the arm: stays vertical)
-	var sh := Node3D.new(); _body.add_child(sh); sh.position = Vector3(0.12, 1.28, -0.55)
+	add_shield(_body)
+
+## riot shield: held upright in front of the chest, a little to his left (a node, not skinned to the arm: stays vertical)
+static func add_shield(body: Node3D) -> void:
+	var sh := Node3D.new(); body.add_child(sh); sh.position = Vector3(0.12, 1.28, -0.55)
 	var glass := StandardMaterial3D.new(); glass.albedo_color = Color(0.55, 0.68, 0.76, 0.85); glass.roughness = 0.12; glass.metallic = 0.2
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var dark := StandardMaterial3D.new(); dark.albedo_color = Color(0.07, 0.07, 0.08)
@@ -42,7 +45,7 @@ func _pick(to_p: Vector3, dist: float, dy: float, clear: bool) -> bool:
 	if dist < 2.6 and dy < 0.8 and dy > -1.6 and ready_cd("bash") and clear:
 		state = "bash"; _t = 0.55; cd["bash"] = 1.8; _done = false; return true
 	if dist > 4.0 and dist < 22.0 and ready_cd("nade"):
-		state = "nade"; _t = 0.7; cd["nade"] = 5.5 if _unreach < 3.0 else 4.0; _done = false; _body.throw(); return true
+		state = "nade"; _t = 0.7; cd["nade"] = 5.5 if _unreach < 3.0 else 4.0; _done = false; _anim_throw(); return true
 	return false
 
 func _stop_dist() -> float: return 2.0
@@ -75,4 +78,5 @@ func _throw_nade() -> void:
 	var v := Vector3(d.x / t, (d.y + 0.5 * g * t * t) / t, d.z / t)
 	var gr := Grenade.spawn(get_parent(), from, v, self)
 	gr.dmg_k = 0.4
+	NetFx.world(["nade", from, v])
 	Sfx.play_at("throw", global_position)

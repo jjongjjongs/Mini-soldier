@@ -20,11 +20,12 @@ func _ready() -> void:
 
 func _physics_process(dt: float) -> void:
 	life -= dt
-	if life <= 0.0 or not is_instance_valid(target): return
+	if life <= 0.0 or dps <= 0.0: return
 	_tick -= dt
 	if _tick > 0.0: return
 	_tick = 0.25
-	var d: Vector3 = target.global_position - global_position
-	var grounded: bool = (target as CharacterBody3D).is_on_floor() if target is CharacterBody3D else true
-	if Vector2(d.x, d.z).length() < radius and absf(d.y) < 0.45 and grounded and target.has_method("take_damage"):
-		target.take_damage(int(ceil(dps * 0.25 * Difficulty.v("z_dmg"))))
+	var who: Array = Net.game.targets() if Net.game else ([target] if is_instance_valid(target) else [])
+	for t in who:
+		var d: Vector3 = (t as Node3D).global_position - global_position
+		if Vector2(d.x, d.z).length() < radius and absf(d.y) < 0.45 and BossBase.grounded(t) and t.has_method("take_damage"):
+			t.take_damage(int(ceil(dps * 0.25 * Difficulty.v("z_dmg"))))

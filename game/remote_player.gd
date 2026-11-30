@@ -1,0 +1,92 @@
+class_name RemotePlayer
+extends CharacterBody3D
+## Co-op: a teammate's soldier as seen on this phone. Follows the teammate's reports (pose, stance, weapon,
+## shots, downed / dead), shows a name tag + health bar. On the host it is also a zombie target: damage a
+## zombie deals to it is sent to that teammate's phone. No collider: bullets pass through teammates.
+
+var peer := 0
+var pname := "?"
+var color := Color.WHITE
+var alive := true
+var downed := false
+var net_floor := true
+var hp := 100
+var shove := Vector3.ZERO:
+	set(v):
+		if v.length() > 0.01 and Net.is_host(): Net.damage.rpc_id(peer, 0, v)
+var _body: Soldier
+var _from := Transform3D()
+var _to := Transform3D()
+var _lerp := 1.0
+var _loco := 0.0
+var _crouch := false
+var _firing := false
+var _fire_t := 0.0
+var _weapon := ""
+var _tag: Label3D
+var _bar: Label3D
+
+func setup(id: int, entry: Dictionary, col: Color) -> RemotePlayer:
+	peer = id; pname = String(entry.get("name", "?")); color = col
+	_body = Soldier.new()
+	_body.body = String(entry.get("body", "rookie"))
+	_body.skin = Profile.skin_mats(String(entry.get("skin", "")))
+	add_child(_body)
+	_body.setup(Color(0.22, 0.37, 0.75))
+	var load: Array = entry.get("load", ["m4"])
+	_set_weapon(String(load[0]) if load.size() else "m4")
+	_tag = Label3D.new(); _tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _tag.no_depth_test = true; _tag.fixed_size = true
+	_tag.pixel_size = 0.0012; _tag.font_size = 28; _tag.outline_size = 8; _tag.modulate = col; _tag.text = pname
+	_tag.position = Vector3(0, 2.75, 0); add_child(_tag)
+	_bar = Label3D.new(); _bar.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _bar.no_depth_test = true; _bar.fixed_size = true
+	_bar.pixel_size = 0.0012; _bar.font_size = 22; _bar.outline_size = 6; _bar.position = Vector3(0, 2.55, 0); add_child(_bar)
+	return self
+
+func _ready() -> void:
+	add_to_group("teammate")
+	_from = global_transform; _to = global_transform
+
+func _set_weapon(w: String) -> void:
+	if w == _weapon or w == "": return
+	_weapon = w
+	_body.set_weapon(w)
+
+## d: x, y, z, yaw, pitch, loco, flags (1 crouch, 2 firing, 4 downed, 8 dead, 16 on floor), hp
+func state(d: PackedFloat32Array, w: String) -> void:
+	if d.size() < 8: return
+	_from = global_transform
+	_to = Transform3D(Basis(Vector3.UP, d[3]), Vector3(d[0], d[1], d[2]))
+	_lerp = 0.0
+	_loco = d[5]
+	var f := int(d[6])
+	_crouch = f & 1 != 0; _firing = f & 2 != 0
+	var was_down := downed
+	downed = f & 4 != 0; alive = f & 8 == 0 and not downed
+	net_floor = f & 16 != 0
+	hp = int(d[7])
+	_set_weapon(w)
+	if downed != was_down or f & 8 != 0:
+		_body.set_dead(downed or f & 8 != 0)
+	_bar.text = ("쓰러짐" if downed else ("사망" if f & 8 != 0 else "▮".repeat(clampi(int(ceil(hp / 10.0)), 0, 10))))
+	_bar.modulate = Color(1, 0.4, 0.35) if downed or hp < 35 else Color(0.5, 1, 0.55)
+
+func _physics_process(dt: float) -> void:
+	_lerp = minf(1.0, _lerp + dt * 12.0)
+	global_transform = _from.interpolate_with(_to, _lerp)
+	if not downed:
+		_body.set_crouch(_crouch)
+		_body.drive(_loco, true)
+	if _firing and alive:
+		_fire_t -= dt
+		if _fire_t <= 0.0:
+			var w := Weapons.get_w(_weapon)
+			_fire_t = 60.0 / maxf(30.0, float(w.get("rpm", 300)))
+			var snd := "shot_" + _weapon if Sfx.has("shot_" + _weapon) else "shot"
+			Sfx.play_at(snd, global_position, -4.0)
+			if _body.has_method("shoot"): _body.shoot()
+
+## zombies on the host hurt teammates through this (the hit lands on the teammate's own phone)
+func take_damage(dmg: int) -> void:
+	if alive and Net.is_host(): Net.damage.rpc_id(peer, dmg, Vector3.ZERO)
+func hit(_dmg: int, _is_head := false, _attacker = null) -> void:
+	pass                                            # no friendly fire

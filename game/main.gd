@@ -16,6 +16,7 @@ func _ready() -> void:
 	_build_camera()
 	_build_hud()
 	Pause.arm()
+	var coop_client := Net.active() and not Net.is_host()
 	var wm := WaveManager.new()
 	wm.arena = self
 	wm.player = player
@@ -31,7 +32,9 @@ func _ready() -> void:
 		var zg := ZoneGates.new(); add_child(zg)
 		zg.setup("zombie_reststop", navs[0] if navs.size() > 0 else null, _map.get("bounds", Rect2()))
 		wm.zones = zg
-	add_child(wm)
+	if not coop_client: add_child(wm)
+	if Net.active():
+		add_child(NetGame.new().setup(self, player, wm.zones))
 
 func _build_world() -> void:
 	if not Controls.sel_map in ["reststop", "ruins"]: Controls.sel_map = "reststop"     # survival has its own maps
@@ -52,7 +55,9 @@ func _add_box(parent: Node, size: Vector3, pos: Vector3, c: Color) -> void:
 func _build_player() -> void:
 	player = PlayerBody.new()
 	player.position = _map.get("player", Vector3(0, 1.5, 0))
-	player.died.connect(func(_a): Controls.end_run(false))
+	player.died.connect(func(_a):
+		if Net.active() and Net.game: Net.game.player_fell()      # co-op: down, waiting for a teammate
+		else: Controls.end_run(false))
 	add_child(player)
 
 func _build_camera() -> void:

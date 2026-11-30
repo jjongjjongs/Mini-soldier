@@ -73,6 +73,17 @@ func _physics_process(dt: float) -> void:
 
 func _explode() -> void:
 	var at := global_position + Vector3(0, 0.15, 0)
+	if has_meta("fake"):
+		_fx(at); queue_free(); return
+	if thrower is BossBase and Net.game:
+		for t in Net.game.targets():
+			if t is RemotePlayer:
+				var c: Vector3 = (t as Node3D).global_position + Vector3(0, 0.9, 0)
+				var dd := at.distance_to(c)
+				if dd > RADIUS: continue
+				var rq := PhysicsRayQueryParameters3D.create(at, c); rq.collision_mask = 1; rq.exclude = [get_rid()]
+				if not get_world_3d().direct_space_state.intersect_ray(rq).is_empty(): continue
+				t.take_damage(int(lerpf(DMG_MAX, DMG_MIN, clampf(dd / RADIUS, 0.0, 1.0)) * dmg_k))
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsShapeQueryParameters3D.new()
 	var sh := SphereShape3D.new(); sh.radius = RADIUS

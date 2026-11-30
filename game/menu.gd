@@ -23,6 +23,7 @@ func _on_update_checked(has_update: bool, latest: int) -> void:
 		_upd_btn.add_theme_color_override("font_color", MUTED)
 
 func _ready() -> void:
+	if Net.active(): call_deferred("add_child", CoopScreen.new())      # after a co-op match: back to the room
 	Controls.set_zmode(false)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
@@ -174,42 +175,44 @@ func _card_panel() -> PanelContainer:
 
 # ---- mode stack (right) ----
 func _mode_stack() -> void:
-	_mode("웨이브 서바이벌", "PvE · 좀비 방어", "res://Main.tscn", 150, true, "survival")
-	_mode("데스매치", "개인전 · 최대 12명", "res://Deathmatch.tscn", 230, false, "dm")
-	_mode("팀 데스매치", "최대 6 vs 6 · 봇", "res://TeamDeathmatch.tscn", 310, false, "team")
-	_mode("폭파미션", "최대 6 vs 6 · 폭탄 설치/해체", "res://BombMode.tscn", 390, false, "bomb")
-	_mode("훈련", "훈련장 · 표적 사격", "res://Training.tscn", 470, false, "training")
-	_mode("미니게임", "점프맵 · 기록 도전", "res://JumpMap.tscn", 550, false, "minigame")
+	_mode("웨이브 서바이벌", "PvE · 좀비 방어 · 혼자", "res://Main.tscn", 116, true, "survival")
+	_mode("협동 서바이벌", "2~6명 · 같은 와이파이 / 핫스팟", "coop", 184, false, "survival")
+	_mode("데스매치", "개인전 · 최대 12명", "res://Deathmatch.tscn", 252, false, "dm")
+	_mode("팀 데스매치", "최대 6 vs 6 · 봇", "res://TeamDeathmatch.tscn", 320, false, "team")
+	_mode("폭파미션", "최대 6 vs 6 · 폭탄 설치/해체", "res://BombMode.tscn", 388, false, "bomb")
+	_mode("훈련", "훈련장 · 표적 사격", "res://Training.tscn", 456, false, "training")
+	_mode("미니게임", "점프맵 · 기록 도전", "res://JumpMap.tscn", 524, false, "minigame")
 
 func _mode(title: String, subtitle: String, scene: String, y: float, primary: bool, kind: String) -> void:
 	var p := Control.new()
 	p.anchor_left = 1.0; p.anchor_right = 1.0
 	p.offset_left = -600; p.offset_right = -40
-	p.offset_top = y; p.offset_bottom = y + 72
+	p.offset_top = y; p.offset_bottom = y + 62
 	add_child(p)
 	var bgp := Panel.new()
 	bgp.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bgp.add_theme_stylebox_override("panel", _sb(PANEL if not primary else Color(0.16, 0.11, 0.05), ACCENT if primary else LINE, 2 if primary else 1, 12))
 	p.add_child(bgp)
-	var ic := _panel(Vector2(16, 12), Vector2(52, 52), Color(0.07, 0.09, 0.11), ACCENT if primary else LINE, 1, 9)
+	var ic := _panel(Vector2(14, 8), Vector2(46, 46), Color(0.07, 0.09, 0.11), ACCENT if primary else LINE, 1, 9)
 	p.add_child(ic)
 	var icon := ModeIcon.new()
 	icon.kind = kind
 	icon.col = ACCENT if primary else Color(0.85, 0.90, 0.95)
 	icon.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ic.add_child(icon)
-	var t := _label(title, 28, FG, false); t.position = Vector2(86, 10); p.add_child(t)
-	var s := _label(subtitle, 18, DIM, false); s.position = Vector2(88, 44); p.add_child(s)
+	var t := _label(title, 25, FG, false); t.position = Vector2(78, 4); p.add_child(t)
+	var s := _label(subtitle, 16, DIM, false); s.position = Vector2(80, 36); p.add_child(s)
 	var arr := _label("›", 34, ACCENT, true)
 	arr.anchor_left = 1.0; arr.anchor_right = 1.0; arr.position = Vector2(0, 0)
-	arr.offset_left = -48; arr.offset_right = -18; arr.offset_top = 16
+	arr.offset_left = -48; arr.offset_right = -18; arr.offset_top = 10
 	p.add_child(arr)
 	var btn := Button.new()
 	btn.flat = true; btn.focus_mode = Control.FOCUS_NONE
 	btn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	btn.pressed.connect(func() -> void:
 		Sfx.play("ui")
-		add_child(SortieScreen.new().setup(title, subtitle, scene, kind)))
+		if scene == "coop": add_child(CoopScreen.new())
+		else: add_child(SortieScreen.new().setup(title, subtitle, scene, kind)))
 	p.add_child(btn)
 
 # ---- bottom nav ----

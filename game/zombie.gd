@@ -18,6 +18,9 @@ var cap_r := 0.4
 var cap_h := 2.1
 var max_hp := MAX_HP
 var kill_points := 10
+var net_id := 0                   # co-op: id in the host's zombie list
+var _last_by: Node = null          # who landed the last hit (kill credit)
+var _tgt_t := 0.0
 var haste := 0.0                   # screamer buff: seconds left at +50% speed
 var reach_pose := true             # arms reaching forward (zombie); bosses swing their arms
 var spd_scale := 1.0
@@ -68,6 +71,7 @@ func _ready() -> void:
 	_agent.target_desired_distance = ATTACK_DIST * 0.8
 	_agent.link_reached.connect(_on_link)
 	add_child(_agent)
+	if Net.is_host() and Net.game: Net.game.reg_zombie(self)
 
 func _physics_process(delta: float) -> void:
 	if _dead:
@@ -89,6 +93,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_atk_cd = maxf(0.0, _atk_cd - delta)
 	haste = maxf(0.0, haste - delta)
+	_retarget(delta)
 	_warmup = maxf(0.0, _warmup - delta)
 	if player == null:
 		return
@@ -103,6 +108,7 @@ func _physics_process(delta: float) -> void:
 		if _atk_cd <= 0.0:
 			_atk_cd = ATTACK_COOL
 			_body.throw()                  # overhead swipe
+			if Net.game: Net.game.zombie_event(self, "throw")
 			if player.has_method("take_damage"):
 				player.take_damage(int(ATTACK_DMG * Difficulty.v("z_dmg")))
 		velocity.x = 0.0; velocity.z = 0.0
@@ -223,6 +229,7 @@ func hit(dmg: int, is_head: bool = false, _attacker = null) -> void:
 	if _dead:
 		return
 	_last_head = is_head
+	if _attacker is Node: _last_by = _attacker
 	hp -= dmg
 	_flash = 1.0
 	if hp <= 0.0:
@@ -267,15 +274,18 @@ func _die() -> void:
 	_dead = true
 	if _fire: _fire.emitting = false
 	if _zap: _zap.emitting = false
-	FxCos.my_kill(self)
+	var mine := not (_last_by is RemotePlayer)        # co-op: a teammate's kill is credited on their phone
+	if mine: FxCos.my_kill(self)
 	_climbing = false
 	if _climb_tw and _climb_tw.is_valid(): _climb_tw.kill()
-	Controls.kills += 1
-	Missions.add("kill"); if Controls.weapon_id == "knife": Missions.add("knife_kill")
-	Controls.points += kill_points
-	if _last_head:
-		Controls.points += 5
-		Controls.headshots += 1
+	if mine:
+		Controls.kills += 1
+		Missions.add("kill"); if Controls.weapon_id == "knife": Missions.add("knife_kill")
+		if _last_head: Controls.headshots += 1
+	Controls.points += kill_points + (5 if _last_head else 0)       # shared: everyone earns it
+	if Net.game:
+		Net.game.earn(kill_points + (5 if _last_head else 0)); Net.game.credit(_last_by, _last_head)
+		Net.game.zombie_event(self, "die")
 	Sfx.play_at("die", global_position)
 	died.emit()
 	# death animation, then sink into the floor
@@ -327,3 +337,11 @@ func _free_near(base: Vector3) -> Vector3:
 				free = false; break
 		if free: return p
 	return base
+
+## co-op host: go for the nearest player who is up (re-checked twice a second)
+func _retarget(delta: float) -> void:
+	if not (Net.is_host() and Net.game): return
+	_tgt_t -= delta
+	if _tgt_t > 0.0: return
+	_tgt_t = 0.5
+	player = Net.game.nearest(global_position)

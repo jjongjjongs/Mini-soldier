@@ -32,13 +32,13 @@ func _damage_mul(attacker, _is_head: bool) -> float:
 
 func _pick(to_p: Vector3, dist: float, dy: float, clear: bool) -> bool:
 	if dist <= SWING_DIST and dy < 0.8 and dy > -1.6 and ready_cd("swing") and clear:
-		state = "swing"; _t = 0.75; cd["swing"] = 2.2; _done = false; _body.throw(); return true
+		state = "swing"; _t = 0.75; cd["swing"] = 2.2; _done = false; _anim_throw(); return true
 	if dist < 5.5 and dist > 1.5 and ready_cd("slam") and absf(dy) < 0.5:
 		state = "slam_wind"; _t = 0.8; Sfx.play_at("roar", global_position, -2.0); return true
 	if dist > 6.5 and dist < 20.0 and ready_cd("charge") and absf(dy) < 0.8 and _line_clear():
 		state = "charge_wind"; _t = 0.9; cd["charge"] = 3.0; Sfx.play_at("roar", global_position, 2.0); return true
 	if _unreach > 6.0 and ready_cd("debris") and dist < 26.0:
-		state = "throw"; _t = 0.7; cd["debris"] = 4.5; _done = false; _body.throw(); return true
+		state = "throw"; _t = 0.7; cd["debris"] = 4.5; _done = false; _anim_throw(); return true
 	return false
 
 func _act(_delta: float, to_p: Vector3, dist: float, dy: float) -> void:
@@ -56,6 +56,7 @@ func _act(_delta: float, to_p: Vector3, dist: float, dy: float) -> void:
 			_body.rotation.x = 0.25
 			if _t <= 0.0:
 				_charge_dir = to_p.normalized(); state = "charge"; _t = 1.7; _done = false; _body.rotation.x = 0.0
+				NetFx.send(self, ["roar"])
 		"charge":
 			velocity.x = _charge_dir.x * 9.5; velocity.z = _charge_dir.z * 9.5
 			_body.drive(0.9, false)
@@ -101,6 +102,7 @@ func _after_move(pre: float) -> void:
 func _crash() -> void:
 	state = "stunned"; _t = 2.2; cd["charge"] = 7.0
 	velocity = Vector3.ZERO
+	NetFx.send(self, ["crash"])
 	Sfx.play_at("slam", global_position, -4.0); Controls.shake = maxf(Controls.shake, 0.4)
 	FxCos.burst(get_parent(), global_position + Vector3(0, 1.4, 0) + _charge_dir * 0.8,
 		{"n": 18, "life": 0.7, "size": 0.35, "vel": Vector2(1.5, 4), "grav": Vector3(0, -6, 0), "mat": FxCos.glow_mat("glow", false),
@@ -119,13 +121,16 @@ func _slam() -> void:
 	FxCos.burst(get_parent(), global_position + Vector3(0, 0.3, 0),
 		{"n": 26, "life": 0.9, "size": 0.6, "vel": Vector2(3, 7), "dir": Vector3.UP, "spread": 80.0, "grav": Vector3(0, -3, 0),
 		 "mat": FxCos.glow_mat("glow", false), "ramp": FxCos.ramp([Color(0.62, 0.55, 0.45, 0.8), Color(0.5, 0.45, 0.4, 0.0)])})
-	var to_p: Vector3 = player.global_position - global_position
-	var flat := Vector2(to_p.x, to_p.z).length()
-	var grounded: bool = player.is_on_floor() if player is CharacterBody3D else true
-	if flat <= SLAM_R and grounded and absf(to_p.y) < 0.5:
-		var k := clampf(1.0 - flat / SLAM_R, 0.35, 1.0)
-		_hurt(int(SLAM_DMG * k), Vector3(to_p.x, 0, to_p.z).normalized() * 9.0)
-		_unreach = 0.0
+	NetFx.world(["slam", global_position, SLAM_R])
+	var keep := player
+	for t in _all_targets():
+		var to_p: Vector3 = (t as Node3D).global_position - global_position
+		var flat := Vector2(to_p.x, to_p.z).length()
+		if flat <= SLAM_R and grounded(t) and absf(to_p.y) < 0.5:
+			var k := clampf(1.0 - flat / SLAM_R, 0.35, 1.0)
+			player = t; _hurt(int(SLAM_DMG * k), Vector3(to_p.x, 0, to_p.z).normalized() * 9.0)
+			_unreach = 0.0
+	player = keep
 
 ## a chunk of concrete lobbed at a player out of reach - a real rock, cover stops it
 func _throw_debris() -> void:
@@ -134,6 +139,7 @@ func _throw_debris() -> void:
 	get_parent().add_child(rock)
 	var from := global_position + Vector3(0, 3.2, 0) - global_transform.basis.z * 0.6
 	rock.launch(from, player.global_position + Vector3(0, 0.9, 0), [get_rid()])
+	NetFx.world(["rock", from, player.global_position + Vector3(0, 0.9, 0)])
 	Sfx.play_at("throw", global_position)
 
 func _die() -> void:

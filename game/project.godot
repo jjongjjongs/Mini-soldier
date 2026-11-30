@@ -20,6 +20,7 @@ Fx="*res://fx.gd"
 Pause="*res://pause.gd"
 Settings="*res://settings.gd"
 Updater="*res://updater.gd"
+Net="*res://net.gd"
 
 [display]
 

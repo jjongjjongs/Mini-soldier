@@ -35,7 +35,7 @@ func _ready() -> void:
 	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 8); _box.add_child(gap)
 
 	_btn = Button.new()
-	_btn.text = "다시 시작"
+	_btn.text = "대기실로" if Net.active() else "다시 시작"
 	_btn.add_theme_font_size_override("font_size", 30)
 	_btn.custom_minimum_size = Vector2(300, 62)
 	_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -50,7 +50,9 @@ func _ready() -> void:
 	_menu_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_menu_btn.process_mode = Node.PROCESS_MODE_ALWAYS
 	_menu_btn.pressed.connect(func() -> void:
-		Controls.reset(); get_tree().paused = false; get_tree().change_scene_to_file("res://Menu.tscn"))
+		Controls.reset(); get_tree().paused = false
+		if Net.active(): Net.leave()
+		get_tree().change_scene_to_file("res://Menu.tscn"))
 	_box.add_child(_menu_btn)
 
 	visible = false
@@ -83,4 +85,5 @@ func _process(_dt: float) -> void:
 func _restart() -> void:
 	Controls.reset()
 	get_tree().paused = false
+	if Net.active(): Net.back_to_room(); return
 	get_tree().reload_current_scene()

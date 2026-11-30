@@ -70,8 +70,9 @@ func _open() -> void:
 	if get_tree().paused:
 		return   # already paused by something else (e.g. result/shop)
 	Sfx.play("ui")
-	get_tree().paused = true
-	_paused_by_us = true
+	if not Net.active():                 # co-op: the match keeps running for everyone
+		get_tree().paused = true
+		_paused_by_us = true
 	_overlay.visible = true
 
 func _resume() -> void:
@@ -87,6 +88,7 @@ func _to_menu() -> void:
 	_overlay.visible = false
 	disarm()
 	Controls.reset()
+	if Net.active(): Net.leave()
 	get_tree().change_scene_to_file("res://Menu.tscn")
 
 # ---- Android back button (quit_on_go_back is off) ----
