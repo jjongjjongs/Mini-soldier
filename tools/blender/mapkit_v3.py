@@ -1,0 +1,183 @@
+# 제작 · 맵 objects, 3rd batch: the rest of the list - cover pieces, a bus stop / fuel canopy, chain-link fence,
+# broken wall, wide ramp / road marks / manhole, street props, trees / bushes / rocks. Same style as the zcity builders.
+#   mockup: blender -b --python tools/blender/mapkit_v2.py -- render v3 [ids]   (-> /tmp/mk2/<id>.png)
+import bpy, math, random
+from mathutils import Vector as V
+
+CAM = {}
+def define(g):
+    box, cyl, sph, mat = g["box"], g["cyl"], g["sph"], g["mat"]
+    CONC, CONC2, STEEL, BLK, GLASS, BRICK, YEL = g["CONC"], g["CONC2"], g["STEEL"], g["BLK"], g["GLASS"], g["BRICK"], g["YELLOW"]
+    SAND, OLIVE, TYRE, WHITE, AWN, SIGN, RUST = g["SAND"], g["OLIVE"], g["TYRE"], g["WHITE"], g["AWN"], g["SIGN"], g["RUST"]
+    RED = mat("redw", (0.75, 0.12, 0.1), 0.5, grime=0.3)
+    WOOD = mat("pallet", (0.62, 0.48, 0.3), grime=0.45)
+    LEAF = mat("leaf", (0.24, 0.42, 0.16), grime=0.35, scale=5); LEAF2 = mat("leaf2", (0.32, 0.5, 0.2), grime=0.35, scale=5)
+    BARK = mat("bark", (0.22, 0.18, 0.14)); ROCK = mat("rock", (0.46, 0.45, 0.42), grime=0.5, scale=2)
+    FENCE = mat("chain", (0.6, 0.62, 0.65), 0.4, 0.7, grime=0, alpha=0.35)
+    O = {}
+
+    def sandbag_run(a, b_, rows=3):
+        d = b_ - a; L = d.length; yaw = math.atan2(d.y, d.x); f = d.normalized(); n = max(1, int(L / 0.85))
+        for r in range(rows):
+            for k in range(n):
+                p = a + f * ((k + 0.5 + 0.5 * (r % 2)) * (L / n)) + V((0, 0, 0.2 + r * 0.33))
+                if (k + 0.5 + 0.5 * (r % 2)) * (L / n) > L: continue
+                sph(p, 0.45, SAND, (1.0, 0.55, 0.38), 1).rotation_euler.z = yaw
+    def rail(a, b_, h=1.0, post=1.5):
+        m = mat("rail", (0.55, 0.56, 0.58), 0.35, 0.8, grime=0.3); d = b_ - a; L = d.length; yaw = math.atan2(d.y, d.x)
+        box((a + b_) / 2 + V((0, 0, h)), (L, 0.05, 0.05), m, rz=yaw, b=0)
+        n = max(1, int(L / post))
+        for k in range(n + 1): box(a + d * (k / n) + V((0, 0, h / 2)), (0.05, 0.05, h), m, b=0)
+
+    # ---------------------------------------------------------------- 엄폐물
+    def sandbag_corner(): sandbag_run(V((-2.0, 0, 0)), V((1.6, 0, 0))); sandbag_run(V((1.8, 0.2, 0)), V((1.8, 3.2, 0)))
+    O["sandbag_corner"] = ("모래주머니 ㄱ자", "엄폐물", "sand", sandbag_corner)
+    def sandbag_ring():
+        n = 12
+        for k in range(n):
+            if k in (0, 1): continue                                                          # an opening to get in
+            a0 = k / n * math.tau; a1 = (k + 1) / n * math.tau
+            sandbag_run(V((math.cos(a0) * 2.2, math.sin(a0) * 2.2, 0)), V((math.cos(a1) * 2.2, math.sin(a1) * 2.2, 0)))
+    O["sandbag_ring"] = ("모래주머니 원형 진지", "엄폐물", "sand", sandbag_ring)
+    def barrier_arm():
+        box(V((-2.6, 0, 0.5)), (0.5, 0.5, 1.0), CONC, b=0.05); box(V((-2.6, 0, 1.05)), (0.3, 0.3, 0.1), BLK, b=0)
+        for k in range(10): box(V((-2.2 + k * 0.45 + 0.22, 0, 0.95)), (0.45, 0.1, 0.1), RED if k % 2 else WHITE, b=0)   # the striped arm
+        box(V((2.4, 0, 0.45)), (0.12, 0.12, 0.9), STEEL, b=0)
+        box(V((-2.6, 0.45, 0.6)), (0.6, 0.4, 1.2), mat("booth", (0.3, 0.33, 0.22)), b=0.03)
+    O["barrier_arm"] = ("차단봉", "엄폐물", "conc", barrier_arm)
+    def hedgehog():
+        for k in range(3):
+            o = box(V((0, 0, 0.62)), (1.8, 0.14, 0.14), RUST, b=0)
+            o.rotation_euler = (0, math.radians(35), k * math.tau / 3)
+    O["hedgehog"] = ("철제 X자 장애물", "엄폐물", "rust", hedgehog)
+    def pallets():
+        for i, (x, y, h) in enumerate([(0, 0, 6), (1.25, 0.1, 4), (0.4, 1.1, 2)]):
+            for k in range(h):
+                z = 0.075 + k * 0.15
+                box(V((x, y, z)), (1.2, 0.8, 0.03), WOOD, rz=0.05 * (k % 3), b=0)
+                for s in (-0.35, 0, 0.35): box(V((x, y + s, z - 0.05)), (1.2, 0.1, 0.07), WOOD, rz=0.05 * (k % 3), b=0)
+    O["pallets"] = ("팔레트 더미", "엄폐물", "pallet", pallets)
+    def dumpster():
+        G2 = mat("dump", (0.18, 0.36, 0.26), 0.6, 0.3)
+        box(V((0, 0, 0.7)), (2.0, 1.2, 1.1), G2, b=0.05)
+        box(V((0, 0.1, 1.3)), (2.04, 1.3, 0.08), G2, rx=-0.12, b=0)
+        for x in (-0.7, 0.7): cyl(V((x, -0.5, 0.12)), 0.12, 0.08, TYRE, rot=(math.radians(90), 0, 0), v=12); cyl(V((x, 0.5, 0.12)), 0.12, 0.08, TYRE, rot=(math.radians(90), 0, 0), v=12)
+        box(V((0, -0.61, 0.75)), (1.8, 0.04, 0.08), YEL, b=0)
+    O["dumpster"] = ("대형 쓰레기통", "엄폐물", "dump", dumpster)
+    # ---------------------------------------------------------------- 건물
+    def bus_stop():
+        for x in (-1.9, 1.9): box(V((x, 0.6, 1.3)), (0.1, 0.1, 2.6), STEEL, b=0)
+        box(V((0, 0.9, 1.4)), (4.0, 0.06, 2.4), GLASS, b=0)                                   # glass back
+        box(V((-2.0, 0.2, 1.4)), (0.06, 1.4, 2.4), GLASS, b=0)
+        box(V((0, 0.2, 2.65)), (4.4, 1.8, 0.12), mat("bsroof", (0.2, 0.3, 0.45), 0.4, 0.5), b=0)
+        box(V((0.2, 0.55, 0.45)), (2.6, 0.45, 0.08), mat("wood", (0.4, 0.3, 0.2)), b=0)
+        box(V((1.6, 0.86, 1.6)), (1.1, 0.05, 1.6), SIGN[1], b=0)                              # lit ad panel
+        box(V((-2.5, -0.5, 1.4)), (0.08, 0.08, 2.8), STEEL, b=0); box(V((-2.5, -0.5, 2.6)), (0.5, 0.05, 0.5), YEL, b=0)
+    O["bus_stop"] = ("버스 정류장", "건물", "bsroof", bus_stop)
+    def fuel_canopy():
+        for x in (-4, 4):
+            for y in (-2.5, 2.5): box(V((x, y, 2.4)), (0.4, 0.4, 4.8), WHITE, b=0.03)
+        box(V((0, 0, 5.0)), (11, 7, 0.5), WHITE, b=0.06)
+        box(V((0, -3.52, 5.0)), (11, 0.06, 0.35), RED, b=0); box(V((0, 3.52, 5.0)), (11, 0.06, 0.35), RED, b=0)
+        for x in (-2, 2):                                                                      # pump islands
+            box(V((x, 0, 0.1)), (1.2, 3.6, 0.2), CONC, b=0.03)
+            for y in (-0.9, 0.9): box(V((x, y, 0.9)), (0.6, 0.45, 1.4), mat("pump", (0.85, 0.85, 0.82)), b=0.04); box(V((x, y - 0.23, 1.2)), (0.4, 0.02, 0.3), BLK, b=0)
+    O["fuel_canopy"] = ("주유소 지붕", "건물", "white", fuel_canopy)
+    CAM["fuel_canopy"] = (0.9, -1.0)
+    # ---------------------------------------------------------------- 벽 · 담
+    def chain_fence():
+        for k in range(3): box(V((-2.0 + k * 2.0, 0, 1.2)), (0.06, 0.06, 2.4), STEEL, b=0)
+        box(V((0, 0, 1.2)), (4.0, 0.02, 2.3), FENCE, b=0)
+        box(V((0, 0, 2.38)), (4.0, 0.05, 0.05), STEEL, b=0)
+        for k in range(10):                                                                    # razor wire on top
+            bpy.ops.mesh.primitive_torus_add(major_radius=0.2, minor_radius=0.012, location=(-1.8 + k * 0.4, 0, 2.6), rotation=(0, math.radians(90), 0))
+            bpy.context.active_object.data.materials.append(STEEL)
+    O["chain_fence"] = ("철망 펜스", "벽·담", "chain", chain_fence)
+    def wall_broken():
+        random.seed(12)
+        heights = [3.0, 2.9, 2.6, 2.0, 1.3, 0.9, 1.1, 1.6]
+        for k, h in enumerate(heights): box(V((-1.75 + k * 0.5, 0, h / 2)), (0.5, 0.3, h), BRICK, b=0)
+        for k in range(10):
+            s = random.uniform(0.15, 0.4)
+            box(V((random.uniform(0.0, 2.4), random.uniform(-0.8, 0.8), s * 0.3)), (s, s * 0.8, s * 0.5), random.choice([BRICK, CONC2]), rz=random.uniform(0, 3), b=0)
+        for k in range(3): box(V((0.6 + k * 0.4, 0, 1.6)), (0.04, 0.04, 1.4), RUST, rx=random.uniform(-.4, .4), b=0)
+    O["wall_broken"] = ("무너진 벽", "벽·담", "brick", wall_broken)
+    # ---------------------------------------------------------------- 바닥 · 도로
+    def ramp_wide():
+        me = bpy.data.meshes.new("rw"); W, L, H = 6.0, 7.0, 1.6
+        vs = [(-L / 2, -W / 2, 0), (L / 2, -W / 2, 0), (L / 2, W / 2, 0), (-L / 2, W / 2, 0), (L / 2, -W / 2, H), (L / 2, W / 2, H)]
+        fs = [(0, 3, 2, 1), (0, 1, 4), (3, 5, 2), (1, 2, 5, 4), (0, 4, 5, 3)]
+        me.from_pydata(vs, [], fs); o = bpy.data.objects.new("rw", me); bpy.context.scene.collection.objects.link(o); o.data.materials.append(CONC)
+        for k in range(8): box(V((-L / 2 + 0.5 + k * 0.85, 0, (0.5 + k * 0.85) / L * H + 0.01)), (0.08, W - 0.4, 0.02), YEL, ry=-math.atan2(H, L), b=0)
+    O["ramp_wide"] = ("넓은 경사로", "바닥·도로", "conc", ramp_wide)
+    def road_marks():
+        box(V((0, 0, -0.04)), (10, 8, 0.08), g["ASPH"], b=0)
+        for k in range(4): box(V((-3.75 + k * 2.5, 0, 0.005)), (1.5, 0.15, 0.01), YEL, b=0)
+        for y in (-3.6, 3.6): box(V((0, y, 0.005)), (10, 0.12, 0.01), mat("whl", (0.9, 0.9, 0.88), grime=0.4), b=0)
+        for k in range(6): box(V((3.8, -2.5 + k * 1.0, 0.005)), (1.6, 0.5, 0.01), mat("zebra", (0.8, 0.8, 0.78), grime=0.5), b=0)
+    O["road_marks"] = ("도로 (차선·횡단보도)", "바닥·도로", "asph", road_marks)
+    def manhole():
+        cyl(V((0, 0, 0.01)), 0.45, 0.02, mat("mh", (0.25, 0.25, 0.26), 0.5, 0.7), v=24)
+        for k in range(4): box(V((-0.24 + k * 0.16, 0, 0.022)), (0.04, 0.6, 0.006), BLK, b=0)
+    O["manhole"] = ("맨홀", "바닥·도로", "mh", manhole)
+    # ---------------------------------------------------------------- 소품
+    def vending():
+        box(V((0, 0, 0.95)), (1.0, 0.8, 1.9), RED, b=0.04)
+        box(V((-0.15, -0.41, 1.15)), (0.6, 0.02, 1.2), mat("vglass", (0.7, 0.85, 1.0), 0.1, 0, 2.0, grime=0), b=0)
+        for r in range(4):
+            for c in range(4): box(V((-0.37 + c * 0.15, -0.42, 0.7 + r * 0.28)), (0.08, 0.02, 0.18), random.choice(AWN + [WHITE]), b=0)
+        box(V((0.33, -0.41, 1.1)), (0.2, 0.02, 0.4), BLK, b=0)
+    O["vending"] = ("자판기", "소품", "redw", vending)
+    def utility_pole():
+        cyl(V((0, 0, 4.5)), 0.14, 9.0, mat("pole", (0.42, 0.4, 0.38), grime=0.4), v=10)
+        box(V((0, 0, 8.4)), (2.4, 0.12, 0.12), mat("pole", (0.42, 0.4, 0.38)), b=0)
+        for x in (-1.0, 0, 1.0): cyl(V((x, 0, 8.55)), 0.04, 0.18, WHITE, v=8)
+        cyl(V((0.35, 0, 7.4)), 0.3, 0.7, mat("trafo", (0.5, 0.52, 0.54), 0.5, 0.6), v=14)
+        for x in (-1.0, 0, 1.0): box(V((x, 4.0, 8.4)), (0.02, 8.0, 0.02), BLK, rx=0.02, b=0)    # wires running off one way
+    O["utility_pole"] = ("전봇대", "소품", "pole", utility_pole)
+    def traffic_light():
+        cyl(V((0, 0, 2.2)), 0.09, 4.4, mat("tl", (0.15, 0.15, 0.15)), v=8)
+        box(V((1.2, 0, 4.4)), (2.4, 0.1, 0.1), mat("tl", (0.15, 0.15, 0.15)), b=0)
+        box(V((2.2, 0, 4.0)), (0.35, 0.3, 1.0), BLK, b=0.04)
+        for k, col in enumerate([(0.9, 0.1, 0.08), (0.3, 0.25, 0.05), (0.05, 0.25, 0.08)]):
+            cyl(V((2.2, -0.16, 4.32 - k * 0.32)), 0.1, 0.04, mat("tl%d" % k, col, emit=(4.0 if k == 0 else 0.0), grime=0), rot=(math.radians(90), 0, 0), v=12)
+    O["traffic_light"] = ("신호등", "소품", "tl", traffic_light)
+    def billboard():
+        for x in (-1.6, 1.6): box(V((x, 0, 2.0)), (0.15, 0.15, 4.0), STEEL, b=0)
+        box(V((0, 0, 4.4)), (4.4, 0.15, 2.0), mat("billb", (0.95, 0.75, 0.2), 0.4, 0, 1.5, grime=0.2), b=0)
+        box(V((0, -0.09, 4.4)), (3.8, 0.02, 1.4), mat("billc", (0.2, 0.5, 0.9), 0.4, 0, 1.0, grime=0.2), b=0)
+    O["billboard"] = ("간판", "소품", "billb", billboard)
+    def mailbox():
+        box(V((0, 0, 0.55)), (0.5, 0.45, 1.1), RED, b=0.05); cyl(V((0, 0, 1.1)), 0.25, 0.45, RED, rot=(math.radians(90), 0, 0), v=16)
+        box(V((0, -0.23, 0.85)), (0.3, 0.02, 0.05), BLK, b=0)
+    O["mailbox"] = ("우체통", "소품", "redw", mailbox)
+    def scaffold():
+        P = mat("scaf", (0.6, 0.62, 0.64), 0.4, 0.7, grime=0.2)
+        for x in (-2, 0, 2):
+            for y in (-0.6, 0.6): cyl(V((x, y, 3.0)), 0.04, 6.0, P, v=8)
+        for z in (0.1, 3.0, 6.0):
+            box(V((0, 0, z)), (4.2, 1.3, 0.06), WOOD, b=0)                                       # plank floors (walk on at 3 m and 6 m)
+            for y in (-0.6, 0.6): box(V((0, y, z + 1.0)), (4.1, 0.04, 0.04), YEL, b=0)
+        for x in (-1, 1): box(V((x, 0.63, 1.5)), (2.0, 0.03, 0.03), P, ry=0.95, b=0)        # diagonal braces
+        box(V((0, -0.66, 1.5)), (4.0, 0.02, 3.0), mat("mesh", (0.2, 0.6, 0.3), alpha=0.4, grime=0), b=0)   # green safety net
+    O["scaffold"] = ("공사장 비계", "소품", "scaf", scaffold)
+    # ---------------------------------------------------------------- 자연
+    def tree_leafy():
+        random.seed(21)
+        cyl(V((0, 0, 1.6)), 0.22, 3.2, BARK, v=8)
+        for k in range(9):
+            a = random.uniform(0, math.tau); r = random.uniform(0.3, 1.3)
+            sph(V((math.cos(a) * r, math.sin(a) * r, random.uniform(3.2, 4.8))), random.uniform(0.9, 1.4), random.choice([LEAF, LEAF2]), (1, 1, 0.8), 2)
+    O["tree_leafy"] = ("잎 있는 나무", "자연", "leaf", tree_leafy)
+    def bush():
+        random.seed(22)
+        for k in range(7): sph(V((random.uniform(-0.9, 0.9), random.uniform(-0.6, 0.6), random.uniform(0.35, 0.7))), random.uniform(0.45, 0.7), random.choice([LEAF, LEAF2]), (1, 1, 0.75), 2)
+    O["bush"] = ("덤불", "자연", "leaf", bush)
+    def rocks():
+        random.seed(23)
+        for (x, y, s) in [(0, 0, 1.0), (1.2, 0.4, 0.6), (-0.9, 0.6, 0.45)]:
+            o = sph(V((x, y, s * 0.55)), s, ROCK, (1.2, 1.0, 0.75), 2)
+            for v in o.data.vertices: v.co *= random.uniform(0.85, 1.12)
+            for p in o.data.polygons: p.use_smooth = False
+    O["rocks"] = ("바위", "자연", "rock", rocks)
+    return O

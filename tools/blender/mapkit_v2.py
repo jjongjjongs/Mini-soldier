@@ -238,13 +238,16 @@ if __name__ == "__main__" and "render" in sys.argv:
         m = re.search(r"^def %s\(.*?(?=^\S)" % fn, SRC, re.S | re.M); exec(m.group(0), G)
     random.seed(4)
     O = define(G)
+    if "v3" in sys.argv:                                  # the 3rd batch's mockup
+        sys.path.insert(0, HERE); import mapkit_v3
+        O = mapkit_v3.define(G); CAM.update(mapkit_v3.CAM)
     os.makedirs("/tmp/mk2", exist_ok=True)
     sc = bpy.context.scene
     sc.render.engine = "BLENDER_EEVEE"; sc.render.resolution_x = 900; sc.render.resolution_y = 640
     sc.view_settings.view_transform = "Filmic"; sc.view_settings.look = "Medium High Contrast"
     sc.eevee.use_gtao = True; sc.eevee.taa_render_samples = 32; sc.eevee.use_soft_shadows = True
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (0.55, 0.62, 0.72, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 0.9
-    which = [a for a in sys.argv[sys.argv.index("--") + 1:] if a not in ("render", "alt")] or list(O.keys())
+    which = [a for a in sys.argv[sys.argv.index("--") + 1:] if a not in ("render", "alt", "v3")] or list(O.keys())
     FIG = G["mat"]("fig", (0.95, 0.5, 0.15), grime=0)
     for oid in which:
         for o in list(bpy.data.objects): bpy.data.objects.remove(o)
