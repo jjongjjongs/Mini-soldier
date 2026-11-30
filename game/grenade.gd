@@ -14,6 +14,7 @@ const SPEED := 14.0          # player throw speed (m/s)
 const G := 9.8
 
 var thrower: Node = null
+var dmg_k := 1.0                 # boss grenades hit softer
 var team := -1
 var _t := 0.0
 var _done := false
@@ -96,6 +97,9 @@ func _explode() -> void:
 		if h and h["collider"] != c:
 			continue
 		var dmg := lerpf(DMG_MAX, DMG_MIN, clampf(d / RADIUS, 0.0, 1.0))
+		if thrower is BossBase and c.is_in_group("zombie"):
+			continue                                         # a boss's grenade spares the horde (and itself)
+		dmg *= dmg_k
 		if c == thrower:
 			c.hit(int(dmg * SELF_MULT), false, null)        # self damage, no kill credit
 		elif team != -1 and "team" in c and int(c.team) == team:

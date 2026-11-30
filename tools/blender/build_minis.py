@@ -10,7 +10,7 @@ from mathutils import Vector, Matrix
 
 SWAT = "/home/user/Reborn/game/assets/soldier/Swat.glb"
 STYLE = globals().get("STYLE", "soldier")      # soldier / swat / zombie / brute (boss: 철근 거한, scaled up in game)
-OUT = "/home/user/Reborn/game/assets/soldier/%s.glb" % {"soldier": "MiniV3", "swat": "MiniSwat", "zombie": "MiniZombie", "brute": "MiniBrute"}[STYLE]
+OUT = "/home/user/Reborn/game/assets/soldier/%s.glb" % {"soldier": "MiniV3", "swat": "MiniSwat", "zombie": "MiniZombie", "brute": "MiniBrute", "fire": "MiniFire", "armor": "MiniArmor", "scream": "MiniScream"}[STYLE]
 
 for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
 for m in list(bpy.data.meshes): bpy.data.meshes.remove(m)
@@ -166,7 +166,7 @@ MOUTH = mat("Mouth", (0.18, 0.04, 0.04, 1))
 HC = 1.80                       # head centre
 HR = (0.290, 0.278, 0.302)      # head radii
 FY = -0.0135                    # head centre y
-if STYLE in ("zombie", "brute"):
+if STYLE in ("zombie", "brute", "fire", "armor", "scream"):
     SKIN = mat("ZSkin", (0.25, 0.42, 0.18, 1))
     UNIFORM = mat("ZShirt", (0.05, 0.20, 0.08, 1))
     PANTS = mat("ZPants", (0.20, 0.12, 0.06, 1))
@@ -238,7 +238,7 @@ def zombie_face():
     for (px, pz, r) in ((0.17, HC - 0.06, 0.05), (-0.20, HC + 0.08, 0.04), (0.05, HC + 0.2, 0.035)):
         ellipsoid((px, surf_y(px, pz) + 0.012, pz), (r, 0.015, r * 0.8), PATCH, "Head")
     BRAIN = mat("Brain", (0.80, 0.32, 0.42, 1), 0.5)
-    if STYLE == "brute": return                     # under the hard hat
+    if STYLE in ("brute", "fire", "armor"): return  # under the helmet
     for (bx, by, bz, r) in ((0.06, 0.02, HC + 0.275, 0.085), (0.13, 0.04, HC + 0.25, 0.065), (0.02, 0.08, HC + 0.26, 0.06)):
         ellipsoid((bx, by, bz), (r, r * 0.9, r * 0.7), BRAIN, "Head")
 
@@ -413,6 +413,138 @@ elif STYLE == "brute":
         cyl((0.72, -0.10 + dy, 1.43 + dz), 0.016, L_, REBAR, "Hand.L", rot=(rx, 0.4, rz), verts=8)
     for (px, pz, r) in ((0.40, 1.47, 0.04), (-0.47, 1.40, 0.035)):
         ellipsoid((px, -0.17, pz), (r, 0.015, r * 0.8), mat("ZPatch2", (0.14, 0.28, 0.10, 1)), "LowerArm.L" if px > 0 else "LowerArm.R")
+elif STYLE in ("fire", "armor", "scream"):
+    def emit(m, c, k):
+        b_ = m.node_tree.nodes["Principled BSDF"]; b_.inputs["Emission Color"].default_value = c; b_.inputs["Emission Strength"].default_value = k; return m
+    SP = [(0, -0.05, 0.894), (0, -0.045, 0.999), (0, -0.045, 1.161), (0, -0.04, 1.377), (0, -0.04, 1.511)]
+    def torso(m, ell, z=(0.88, 0.98, 1.15, 1.34, 1.5)):
+        o = tube([(0, -0.04, z[0]), (0, -0.04, z[1]), (0, -0.035, z[2]), (0, -0.03, z[3]), (0, -0.03, z[4])], None, m, ell=ell, segs=28, cap0=0.3)
+        soft.append((o, SP, ["Hips", "Abdomen", "Torso", "Chest"]))
+    def arms(sleeve, skin_from, radii, hand_m, hand_r=0.09, sleeve_r=None):
+        for s_ in (1, -1):
+            L = "L" if s_ > 0 else "R"
+            apts = [(0.0, -0.06, 1.42), (0.15 * s_, -0.06, 1.42), (0.334 * s_, -0.056, 1.432), (0.568 * s_, -0.086, 1.432)]
+            o = tube([(0.13 * s_, -0.05, 1.43), (0.334 * s_, -0.056, 1.432), (0.55 * s_, -0.08, 1.432)], radii, SKIN, segs=18)
+            soft.append((o, apts, ["Chest", "UpperArm." + L, "LowerArm." + L]))
+            if sleeve is not None:
+                o = tube([(0.13 * s_, -0.05, 1.43), (skin_from * s_, -0.07, 1.432)], sleeve_r or [r + 0.025 for r in radii[:2]], sleeve, segs=18, cap1=0.25)
+                soft.append((o, apts, ["Chest", "UpperArm." + L, "LowerArm." + L]))
+            ellipsoid((0.625 * s_, -0.095, 1.43), (hand_r, hand_r * 0.8, hand_r * 0.75), hand_m, "Hand." + L, seg=18, rings=10)
+            ellipsoid((0.598 * s_, -0.158, 1.422), (0.036, 0.04, 0.034), hand_m, "Hand." + L)
+    def legs(m, radii, boot_m, boot=(0.2, 0.36, 0.17)):
+        for s_ in (1, -1):
+            L = "L" if s_ > 0 else "R"
+            lpts = [(0.121 * s_, -0.045, 1.05), (0.121 * s_, -0.045, 0.964), (0.121 * s_, -0.087, 0.533), (0.121 * s_, -0.062, 0.023)]
+            o = tube([(0.121 * s_, -0.045, 0.96), (0.121 * s_, -0.087, 0.533), (0.121 * s_, -0.07, 0.18)], radii, m, segs=18, cap0=0.5)
+            soft.append((o, lpts, ["Hips", "UpperLeg." + L, "LowerLeg." + L]))
+            if boot_m is not None:
+                rbox((0.121 * s_, -0.11, 0.085), boot, boot_m, "Foot." + L, bevel=0.07)
+                ring((0.121 * s_, -0.075, 0.2), radii[2] + 0.012, radii[2] + 0.012, 0.028, boot_m, "LowerLeg." + L)
+    if STYLE == "fire":
+        # 소방관 좀비: turnout coat with yellow / silver bands, red helmet (long back brim, badge), respirator,
+        # twin O2 tanks on the back (valve = weak point), hose to the nozzle in the right hand
+        COAT = mat("FCoat", (0.40, 0.30, 0.13, 1), 0.85); BAND = mat("FBand", (0.85, 0.65, 0.02, 1), 0.5); REFL = mat("BReflect", (0.75, 0.78, 0.75, 1), 0.25)
+        HELM = mat("FHelm", (0.55, 0.03, 0.02, 1), 0.3); TANK = mat("FTank", (0.60, 0.03, 0.02, 1), 0.35); STEEL = mat("FSteel", (0.55, 0.56, 0.58, 1), 0.3)
+        GLOVE = mat("FGlove", (0.05, 0.05, 0.05, 1), 0.7); MASK = mat("FMask", (0.06, 0.07, 0.08, 1), 0.5)
+        VALVE = emit(mat("FValve", (1.0, 0.45, 0.05, 1), 0.3), (1.0, 0.5, 0.05, 1), 4.0)
+        head("zombie")
+        torso(COAT, [(0.25, 0.19), (0.27, 0.21), (0.27, 0.205), (0.255, 0.19), (0.17, 0.13)])
+        o = tube([(0, -0.04, 0.72), (0, -0.04, 0.92)], None, COAT, ell=[(0.30, 0.235), (0.265, 0.2)], segs=24, cap0=0.05, cap1=0.2)   # coat skirt
+        soft.append((o, [(0, -0.05, 0.6), (0, -0.05, 0.98)], ["Hips"]))
+        for (z, bn, rx, ry) in ((0.78, "Hips", 0.302, 0.238), (1.12, "Torso", 0.274, 0.21), (1.3, "Chest", 0.262, 0.198)):
+            ring((0, -0.04, z), rx, ry, 0.026, BAND, bn)
+            ring((0, -0.04, z), rx + 0.004, ry + 0.004, 0.011, REFL, bn)
+        rbox((0, -0.255, 1.2), (0.04, 0.03, 0.5), mat("FClasp", (0.2, 0.2, 0.2, 1)), "Torso", bevel=0.01)     # coat closure
+        arms(COAT, 0.56, [0.1, 0.09, 0.088], GLOVE, 0.095, [0.11, 0.1])
+        for s_ in (1, -1): cyl((0.45 * s_, -0.075, 1.432), 0.104, 0.05, BAND, "LowerArm." + ("L" if s_ > 0 else "R"), rot=(0, math.pi / 2, 0), verts=20)
+        legs(COAT, [0.11, 0.1, 0.095], GLOVE, (0.2, 0.36, 0.2))
+        for s_ in (1, -1): ring((0.121 * s_, -0.08, 0.42), 0.1, 0.1, 0.022, BAND, "LowerLeg." + ("L" if s_ > 0 else "R"))
+        # helmet: dome + long back brim (a squashed disc shifted back) + badge; respirator under the chin
+        dome((0, 0.0, HC + 0.06), (0.33, 0.35, 0.29), HC + 0.04, HELM, "Head", "Mini_Body")
+        ellipsoid((0, 0.06, HC + 0.045), (0.40, 0.46, 0.025), HELM, "Head", seg=32, rings=8)
+        rbox((0, -0.33, HC + 0.17), (0.12, 0.03, 0.14), mat("FBadge", (0.85, 0.6, 0.15, 1), 0.3), "Head", bevel=0.02)
+        ellipsoid((0, -0.22, HC - 0.2), (0.12, 0.08, 0.08), MASK, "Head")
+        cyl((0, -0.3, HC - 0.21), 0.05, 0.06, MASK, "Head", rot=(math.pi / 2, 0, 0), verts=16)
+        # O2 tanks + harness + valve
+        for s_ in (1, -1):
+            cyl((0.09 * s_, 0.24, 1.22), 0.085, 0.5, TANK, "Torso", verts=20)
+            ellipsoid((0.09 * s_, 0.24, 1.47), (0.085, 0.085, 0.05), TANK, "Chest")
+            ellipsoid((0.09 * s_, 0.24, 0.97), (0.085, 0.085, 0.04), TANK, "Torso")
+            rbox((0.13 * s_, -0.06, 1.28), (0.05, 0.5, 0.05), GLOVE, "Torso", bevel=0.015)        # harness straps
+        cyl((0.09, 0.24, 1.53), 0.03, 0.06, STEEL, "Chest", verts=12)
+        cyl((0.09, 0.24, 1.575), 0.045, 0.03, VALVE, "Chest", verts=16)
+        # hose: tank -> hip -> right hand, nozzle
+        HOSE = mat("FHose", (0.07, 0.07, 0.07, 1), 0.6)
+        o = tube([(-0.09, 0.24, 1.0), (-0.2, 0.18, 0.92), (-0.28, 0.0, 1.0)], [0.03, 0.03, 0.03], HOSE, segs=10)
+        soft.append((o, [(0, -0.045, 0.999), (0, -0.045, 1.161)], ["Torso"]))
+        cyl((-0.66, -0.1, 1.43), 0.035, 0.32, STEEL, "Hand.R", rot=(0, math.pi / 2, 0), verts=12)
+        cyl((-0.84, -0.1, 1.43), 0.05, 0.06, mat("FNozzle", (0.2, 0.2, 0.2, 1)), "Hand.R", rot=(0, math.pi / 2, 0), verts=14)
+    elif STYLE == "armor":
+        # 검문소 군인: olive fatigues, heavy plate carrier, pauldrons, helmet + goggles (one red eye), knee pads,
+        # grenades on the belt (the riot shield is a separate node in game: ArmorBoss)
+        OLIVE = mat("AOlive", (0.14, 0.16, 0.07, 1), 0.85); PLATE = mat("APlate", (0.07, 0.08, 0.05, 1), 0.5)
+        HELM = mat("AHelm", (0.11, 0.13, 0.06, 1), 0.6); GOG = mat("AGoggle", (0.05, 0.3, 0.33, 1), 0.1); DARK = mat("ADark", (0.02, 0.02, 0.025, 1), 0.5)
+        SHIELD = mat("AShield", (0.33, 0.45, 0.52, 1), 0.15); NADE = mat("ANade", (0.09, 0.12, 0.05, 1), 0.5)
+        RED = emit(mat("ARedEye", (1.0, 0.1, 0.05, 1), 0.3), (1.0, 0.1, 0.05, 1), 5.0)
+        head("zombie")
+        torso(OLIVE, [(0.22, 0.165), (0.235, 0.175), (0.24, 0.18), (0.235, 0.17), (0.17, 0.12)])
+        o = tube([(0, -0.04, 1.0), (0, -0.035, 1.16), (0, -0.03, 1.34), (0, -0.03, 1.47)], None, PLATE, ell=[(0.27, 0.21), (0.29, 0.235), (0.29, 0.235), (0.24, 0.19)], segs=8)
+        soft.append((o, SP[1:], ["Abdomen", "Torso", "Chest"]))
+        for (y, bn) in ((-0.27, "Torso"), (0.2, "Torso")): rbox((0, y, 1.22), (0.36, 0.06, 0.4), PLATE, bn, bevel=0.04)
+        for s_ in (1, -1):
+            rbox((0.24 * s_, -0.04, 1.5), (0.2, 0.3, 0.1), PLATE, "Chest", bevel=0.04)                            # pauldrons
+            ellipsoid((0.3 * s_, -0.04, 1.47), (0.1, 0.15, 0.08), PLATE, "UpperArm." + ("L" if s_ > 0 else "R"))
+        for k in range(4): cyl((-0.15 + k * 0.1, -0.29, 0.98), 0.04, 0.08, NADE, "Hips", verts=12)
+        ring((0, -0.04, 0.95), 0.245, 0.19, 0.03, DARK, "Hips")
+        arms(OLIVE, 0.5, [0.095, 0.085, 0.08], OLIVE, 0.09, [0.11, 0.1])
+        legs(OLIVE, [0.11, 0.1, 0.095], mat("ABoot", (0.05, 0.04, 0.03, 1)), (0.2, 0.35, 0.18))
+        for s_ in (1, -1): rbox((0.121 * s_, -0.19, 0.53), (0.13, 0.07, 0.15), PLATE, "LowerLeg." + ("L" if s_ > 0 else "R"), bevel=0.035)
+        dome((0, 0.005, HC + 0.07), (0.34, 0.35, 0.3), HC + 0.04, HELM, "Head", "Mini_Body")
+        ring((0, 0.005, HC + 0.045), 0.35, 0.36, 0.03, HELM, "Head")
+        ring((0, 0.005, HC + 0.15), 0.322, 0.332, 0.014, DARK, "Head")
+        for s_ in (1, -1):
+            cyl((0.09 * s_, -0.32, HC + 0.155), 0.06, 0.05, DARK, "Head", rot=(math.pi / 2, 0, 0), verts=20)
+            cyl((0.09 * s_, -0.346, HC + 0.155), 0.047, 0.012, GOG, "Head", rot=(math.pi / 2, 0, 0), verts=20)
+        ellipsoid((0.10, surf_y(0.10, HC + 0.005) - 0.003, HC + 0.005), (0.03, 0.012, 0.03), RED, "Head")
+    else:
+        # 비명꾼: tall gaunt patient - hospital gown, pale grey-green skin, thin long limbs, jaw dropped open over a glowing throat
+        PALE = mat("SPale", (0.32, 0.42, 0.28, 1), 0.6); GOWN = mat("SGown", (0.32, 0.5, 0.6, 1), 0.85); GOWND = mat("SGownD", (0.2, 0.33, 0.42, 1), 0.85)
+        SKIN = PALE
+        THROAT = emit(mat("SThroat", (1.0, 0.35, 0.25, 1), 0.4), (1.0, 0.3, 0.2, 1), 4.0)
+        MOUTH2 = mat("SMouth", (0.12, 0.01, 0.02, 1), 0.5)
+        ellipsoid((0, FY - 0.03, HC + 0.01), (HR[0] * 0.85, HR[1] * 0.95, HR[2] * 1.08), SKIN, "Head", seg=32, rings=18)    # narrow long skull
+        cyl((0, -0.035, 1.555), 0.07, 0.14, SKIN, "Neck")
+        zm = HC - 0.1
+        ellipsoid((0, surf_y(0, zm) - 0.01, zm), (0.13, 0.05, 0.16), MOUTH2, "Head", seg=24, rings=12)               # gaping mouth
+        ellipsoid((0, surf_y(0, zm) + 0.015, zm - 0.01), (0.08, 0.03, 0.1), THROAT, "Head")
+        ellipsoid((0, surf_y(0, zm - 0.2) - 0.02, zm - 0.2), (0.15, 0.1, 0.07), SKIN, "Head")                          # dropped jaw
+        for k in range(6):
+            xt = -0.1 + k * 0.04
+            rbox((xt, surf_y(xt, zm + 0.13) - 0.03, zm + 0.13), (0.022, 0.02, 0.05), WHITE, "Head", bevel=0.004)
+            rbox((xt, surf_y(xt, zm - 0.14) - 0.035, zm - 0.14), (0.022, 0.02, 0.045), WHITE, "Head", bevel=0.004)
+        for (x, r) in ((0.1, 0.05), (-0.1, 0.038)):
+            ellipsoid((x, surf_y(x, HC + 0.1) + 0.006, HC + 0.1), (r, 0.018, r), WHITE, "Head")
+            ellipsoid((x, surf_y(x, HC + 0.1) - 0.006, HC + 0.1), (r * 0.35, 0.01, r * 0.35), EYE, "Head")
+        for k in range(6):
+            cyl((-0.1 + k * 0.04, FY + 0.02 * k, HC + 0.29), 0.006, 0.16, BROW, "Head", rot=(0.5 + 0.12 * k, (k - 2.5) * 0.2, 0), verts=5)
+        torso(GOWN, [(0.19, 0.14), (0.18, 0.135), (0.175, 0.13), (0.18, 0.13), (0.14, 0.1)])
+        o = tube([(0, -0.04, 0.66), (0, -0.04, 0.92)], None, GOWN, ell=[(0.24, 0.19), (0.2, 0.15)], segs=24, cap0=0.05, cap1=0.2)    # gown skirt
+        soft.append((o, [(0, -0.05, 0.6), (0, -0.05, 0.98)], ["Hips"]))
+        for k in range(8):
+            a_ = k * math.pi / 4
+            rbox((math.cos(a_) * 0.22, -0.04 + math.sin(a_) * 0.17, 0.64 - (k % 2) * 0.04), (0.08, 0.06, 0.1), GOWND, "Hips", bevel=0.02)
+        rbox((0, 0.13, 1.2), (0.02, 0.02, 0.5), GOWND, "Torso", bevel=0.003)                                         # gown ties at the back
+        arms(GOWN, 0.27, [0.06, 0.05, 0.045], PALE, 0.06, [0.085, 0.075])
+        for s_ in (1, -1):                                                                                         # long thin fingers
+            for k in range(4):
+                cyl(((0.70 + 0.03 * (k % 2)) * s_, -0.13 + k * 0.03, 1.42 - 0.008 * k), 0.012, 0.16, PALE, "Hand." + ("L" if s_ > 0 else "R"), rot=(0, math.pi / 2, 0), verts=6)
+            ellipsoid((0.34 * s_, -0.056, 1.432), (0.05, 0.05, 0.05), PALE, "LowerArm." + ("L" if s_ > 0 else "R"))  # bony elbow
+        rbox((-0.5, -0.08, 1.432), (0.04, 0.1, 0.1), WHITE, "LowerArm.R", bevel=0.01)                                # wristband
+        legs(PALE, [0.07, 0.06, 0.055], None)
+        for s_ in (1, -1):
+            L = "L" if s_ > 0 else "R"
+            ellipsoid((0.121 * s_, -0.095, 0.533), (0.07, 0.07, 0.07), PALE, "LowerLeg." + L)
+            ellipsoid((0.121 * s_, -0.1, 0.05), (0.08, 0.15, 0.05), PALE, "Foot." + L)
 else:
     head("zombie")
     body(vest=False, backpack=False)

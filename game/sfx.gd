@@ -38,6 +38,7 @@ func _ready() -> void:
 	_bank["twang"] = _make_twang()
 	_bank["zap"] = _make_zap()
 	_bank["roar"] = _make_roar()
+	_bank["scream"] = _make_scream()
 	_bank["slam"] = _make_boom()
 	# every gun its own report + its own reload (shot_<id>, rel_<id>; anything without one falls back)
 	for id in GUN:
@@ -63,7 +64,7 @@ func play(name: String, vol_db: float = 0.0) -> void:
 ## (gunshots carry far, footsteps only nearby, the bomb beeps across a site)
 const RANGE := {"shot": [9.0, 90.0], "boom": [14.0, 120.0], "step": [2.2, 24.0], "step2": [2.2, 24.0],
 	"jump": [2.5, 24.0], "land": [2.5, 26.0], "key": [2.0, 30.0], "beep": [4.0, 70.0], "armed": [5.0, 80.0],
-	"defuse": [2.0, 26.0], "defused": [5.0, 70.0], "ding": [8.0, 80.0], "roar": [10.0, 90.0], "slam": [12.0, 100.0]}
+	"defuse": [2.0, 26.0], "defused": [5.0, 70.0], "ding": [8.0, 80.0], "roar": [10.0, 90.0], "scream": [16.0, 120.0], "slam": [12.0, 100.0]}
 func play_at(name: String, pos: Vector3, vol_db: float = 0.0) -> void:
 	if not Controls.sfx_on or not _bank.has(name):
 		return
@@ -341,6 +342,20 @@ func _make_roar() -> AudioStreamWAV:
 		lp = lp + (noise - lp) * 0.18; lp2 = lp2 + (lp - lp2) * 0.3
 		var buzz := signf(sin(t * TAU * f)) * 0.35 + sin(t * TAU * f * 2.0) * 0.25
 		s[i] = clampf((lp2 * 2.6 * (0.6 + 0.4 * sin(t * TAU * f)) + buzz * 0.5) * env, -1.0, 1.0)
+	return _wav(s)
+
+## screamer boss: a shrill wavering shriek over hiss, rising then cracking down
+func _make_scream() -> AudioStreamWAV:
+	var n := _n(1.4)
+	var s := PackedFloat32Array(); s.resize(n)
+	var ph := 0.0; var lp := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var env := minf(1.0, t * 10.0) * exp(-maxf(0.0, t - 0.8) * 4.0)
+		var f := 620.0 + 380.0 * minf(t * 2.0, 1.0) - 300.0 * maxf(0.0, t - 0.9) + 60.0 * sin(t * TAU * 9.0)
+		ph += f / RATE
+		var noise := randf_range(-1.0, 1.0); lp = lp + (noise - lp) * 0.5
+		s[i] = clampf((sin(ph * TAU) * 0.45 + sin(ph * TAU * 2.01) * 0.2 + lp * 0.45) * env, -1.0, 1.0)
 	return _wav(s)
 
 func _make_ui() -> AudioStreamWAV:

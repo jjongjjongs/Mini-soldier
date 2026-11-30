@@ -31,7 +31,7 @@ var zones: ZoneGates           # survival maps that open up area by area
 
 ## bosses: one every 5th wave (endless: two from wave 20), drawn from a shuffled bag so each appears
 ## once before any repeats
-const BOSSES := {"brute": "철근 거한"}
+const BOSSES := {"brute": "철근 거한", "fire": "소방관 좀비", "armor": "검문소 군인", "scream": "비명꾼"}
 var _bag: Array = []
 var _boss_due := 0
 var _boss_cd := 0.0
@@ -145,7 +145,8 @@ func _spawn_boss() -> void:
 	if _bag.is_empty():
 		_bag = BOSSES.keys(); _bag.shuffle()
 	var id: String = _bag.pop_back()
-	var b: Zombie = BruteBoss.new()        # (more boss kinds go here by id)
+	var b: BossBase = make_boss(id)
+	b.summon = _summon
 	b.hp_scale = 1.0 + 0.3 * float((_wave + 1) / 5 - 1)
 	b.player = player
 	b.respawn_pts = spawn_points
@@ -158,6 +159,31 @@ func _spawn_boss() -> void:
 	if _bar == null:
 		_bar = BossBar.new(); arena.add_child(_bar)
 	_bar.add_boss(b, BOSSES[id])
+
+static func make_boss(id: String) -> BossBase:
+	match id:
+		"fire": return FireBoss.new()
+		"armor": return ArmorBoss.new()
+		"scream": return ScreamBoss.new()
+	return BruteBoss.new()
+
+## a zombie called up by a boss (screamer): this wave's stats, counted like the others
+func _summon(at: Vector3) -> Zombie:
+	if _alive >= MAX_ALIVE + 6: return null
+	var cur: Dictionary = wave_def(_wave)
+	var z := Zombie.new()
+	z.hp_scale = float(cur["hp_mul"]); z.spd_scale = float(cur["spd_mul"])
+	z.player = player; z.respawn_pts = spawn_points
+	var map := arena.get_world_3d().navigation_map
+	var q := NavigationServer3D.map_get_closest_point(map, at)
+	z.position = (q if q.distance_to(at) < 2.5 else at) + Vector3(0, 0.2, 0)
+	z.died.connect(_on_zombie_died)
+	arena.add_child(z)
+	z.haste = 6.0
+	_alive += 1
+	FxCos.burst(arena, z.position + Vector3(0, 0.3, 0), {"n": 12, "life": 0.6, "size": 0.4, "vel": Vector2(1, 3), "mat": FxCos.glow_mat("glow", false),
+		"ramp": FxCos.ramp([Color(0.25, 0.2, 0.15, 0.8), Color(0.2, 0.18, 0.15, 0.0)])})
+	return z
 
 func _on_zombie_died() -> void:
 	_alive -= 1

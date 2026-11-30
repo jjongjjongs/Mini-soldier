@@ -18,6 +18,7 @@ var cap_r := 0.4
 var cap_h := 2.1
 var max_hp := MAX_HP
 var kill_points := 10
+var haste := 0.0                   # screamer buff: seconds left at +50% speed
 var reach_pose := true             # arms reaching forward (zombie); bosses swing their arms
 var spd_scale := 1.0
 var hp := MAX_HP
@@ -87,6 +88,7 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 	_atk_cd = maxf(0.0, _atk_cd - delta)
+	haste = maxf(0.0, haste - delta)
 	_warmup = maxf(0.0, _warmup - delta)
 	if player == null:
 		return
@@ -117,7 +119,7 @@ func _physics_process(delta: float) -> void:
 			dir = to_player
 		if dir.length() > 0.05:
 			dir = dir.normalized()
-			var slow := 0.6 if _burn > 0.0 else 1.0
+			var slow := (0.6 if _burn > 0.0 else 1.0) * (1.5 if haste > 0.0 else 1.0)
 			velocity.x = dir.x * SPEED * spd_scale * Difficulty.v("z_spd") * slow
 			velocity.z = dir.z * SPEED * spd_scale * Difficulty.v("z_spd") * slow
 			look_at(global_position + Vector3(dir.x, 0, dir.z), Vector3.UP)

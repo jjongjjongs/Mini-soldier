@@ -17,11 +17,14 @@ var _unreach := 0.0
 var _max := 1.0
 var _done := false               # one-shot flag inside an attack state (the blow / throw happened)
 var walk_speed := 1.9
+var alive := true                # (radar / kill feed read this on attackers)
 var title := "보스"
+var aim_pose := false            # arms held forward (shield / reaching) instead of swinging with the walk
+var summon: Callable             # WaveManager: spawn a zombie at a point (counted in the wave)
 
 func _ready() -> void:
 	super._ready()
-	_body.hold_ready = false                         # arms swing with the walk (no weapon-ready pose)
+	if not reach_pose: _body.hold_ready = false      # arms swing with the walk (no weapon-ready pose)
 	_max = hp
 	add_to_group("boss")
 	_agent.target_desired_distance = 1.6
@@ -73,7 +76,7 @@ func _physics_process(delta: float) -> void:
 	_t -= delta
 	if state == "walk": _walk(delta, to_p, dist, dy)
 	else: _act(delta, to_p, dist, dy)
-	if state != "dead" and _moving_anim(): _body.drive(clampf(Vector2(velocity.x, velocity.z).length() / 4.0, 0.0, 0.55), false)
+	if state != "dead" and _moving_anim(): _body.drive(clampf(Vector2(velocity.x, velocity.z).length() / 4.0, 0.0, 0.55), aim_pose)
 	if not is_on_floor(): velocity.y -= GRAVITY * delta
 	var pre := Vector2(velocity.x, velocity.z).length()
 	var want := Vector3(velocity.x, 0, velocity.z) * delta
@@ -170,6 +173,7 @@ func _unstick(delta: float) -> void:
 	_st_t = 0.0; _st_from = global_position
 
 func _die() -> void:
+	alive = false
 	state = "dead"
 	hp_changed.emit(0.0)
 	super._die()

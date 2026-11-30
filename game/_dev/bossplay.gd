@@ -19,6 +19,8 @@ func _run() -> void:
 	for n in sc.find_children("*", "Node", true, false):
 		if n is WaveManager: wm = n
 	wm._wave = 3; wm._prep = 0.2                    # next wave = 5 -> boss wave
+	var forced: String = args[2] if args.size() > 2 else "brute"
+	wm._bag = [forced]
 	for i in 30: await physics_frame
 	for z in sc.get_tree().get_nodes_in_group("zombie"):
 		if not z.is_in_group("boss"): z.queue_free()
@@ -29,6 +31,7 @@ func _run() -> void:
 		var bs = sc.get_tree().get_nodes_in_group("boss")
 		if bs.size(): boss = bs[0]; break
 	if boss == null: print("NO BOSS"); quit(); return
+	print("KIND ", boss.title)
 	# weak point: the same 100-damage hit from the front and from behind
 	var fwd: Vector3 = -boss.global_transform.basis.z
 	var keep: Vector3 = pl.global_position
@@ -46,8 +49,9 @@ func _run() -> void:
 		pl.invuln_t = 0.0
 		if C.hp < 60: C.hp = 100; last_hp = 100
 		# stop the other zombies from crowding the test
-		for z in sc.get_tree().get_nodes_in_group("zombie"):
-			if not z.is_in_group("boss"): z.queue_free()
+		if forced != "scream":
+			for z in sc.get_tree().get_nodes_in_group("zombie"):
+				if not z.is_in_group("boss"): z.queue_free()
 		wm._to_spawn = 0
 		if mode == "open": pl.global_position = Vector3(-22, 0.3, 17); pl.velocity = Vector3.ZERO
 		if mode == "charge":
@@ -65,7 +69,12 @@ func _run() -> void:
 		if C.hp < last_hp:
 			hits.append([f / 60.0, boss.state, last_hp - C.hp]); print("  HIT player -%d during %s" % [last_hp - C.hp, boss.state])
 		last_hp = C.hp
-		if f in [40, 140, 300, 700]: await _shot(("fp_" if C.view_fp else "") + "near%d" % f)
+		if f in [40, 140, 300, 700]: await _shot(forced + "_" + ("fp_" if C.view_fp else "") + "near%d" % f)
 		if f % 120 == 0: print("   pos %s vel %s next %s fin %s floor %s" % [boss.global_position.snapped(Vector3.ONE * 0.1), boss.velocity.snapped(Vector3.ONE * 0.1), boss._agent.get_next_path_position().snapped(Vector3.ONE * 0.1), boss._agent.is_navigation_finished(), boss.is_on_floor()])
-	print("HITS ", hits.size(), " boss hp ", boss.hp)
+	var nz := 0; var hz := 0
+	for z in sc.get_tree().get_nodes_in_group("zombie"):
+		if not z.is_in_group("boss"):
+			nz += 1
+			if z.haste > 0.0: hz += 1
+	print("HITS ", hits.size(), " total dmg ", hits.reduce(func(a, h): return a + h[2], 0), " boss hp ", boss.hp, " zombies alive ", nz, " hasted ", hz)
 	quit()
