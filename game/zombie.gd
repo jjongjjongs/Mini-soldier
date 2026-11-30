@@ -83,7 +83,7 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 	if global_position.y < -8.0 and not respawn_pts.is_empty():   # fell out of the world: back to a spawn
-		global_position = respawn_pts[randi() % respawn_pts.size()]; velocity = Vector3.ZERO
+		global_position = _free_spawn(); velocity = Vector3.ZERO
 	var to_player := player.global_position - global_position
 	var dy := absf(to_player.y)
 	to_player.y = 0.0
@@ -113,6 +113,24 @@ func _physics_process(delta: float) -> void:
 			velocity.x = dir.x * SPEED * spd_scale * Difficulty.v("z_spd") * slow
 			velocity.z = dir.z * SPEED * spd_scale * Difficulty.v("z_spd") * slow
 			look_at(global_position + Vector3(dir.x, 0, dir.z), Vector3.UP)
+		# wedged into geometry / up on a sill (off the walkable mesh) for a while: back onto the nearest walkable spot
+		_offnav_chk -= delta
+		if _offnav_chk <= 0.0:
+			_offnav_chk = 0.5
+			var map := get_world_3d().navigation_map
+			var np := NavigationServer3D.map_get_closest_point(map, global_position)
+			if NavigationServer3D.map_get_iteration_id(map) > 0 and np.distance_to(global_position) > 0.9 and not _climbing:
+				_offnav_t += 0.5
+				if _offnav_t >= 1.5:                      # never up onto some roof: ground below us, else the nearest spawn
+					var g := NavigationServer3D.map_get_closest_point(map, Vector3(global_position.x, minf(global_position.y, np.y) - 0.5, global_position.z))
+					if g.y > global_position.y + 0.5 or g.distance_to(global_position) > 3.0:
+						g = global_position
+						var best := INF
+						for r in respawn_pts:
+							if r.distance_to(global_position) < best: best = r.distance_to(global_position); g = r
+						g = _free_near(g)
+					global_position = g + Vector3(0, 0.1, 0); velocity = Vector3.ZERO; _offnav_t = 0.0
+			else: _offnav_t = 0.0
 		# the player stands on something low (a canopy, a car roof) right above: leap up after them
 		_leap_cd = maxf(0.0, _leap_cd - delta)
 		var up := player.global_position.y - global_position.y
@@ -131,11 +149,12 @@ func _physics_process(delta: float) -> void:
 			if moved < 0.4:
 				_stuck_hits += 1
 				if _stuck_hits >= 3 and not respawn_pts.is_empty():
-					global_position = respawn_pts[randi() % respawn_pts.size()]
+					global_position = _free_spawn()
 					velocity = Vector3.ZERO; _stuck_hits = 0
 				else:
-					var side := Vector3(-dir.z, 0, dir.x) * (1.0 if randf() < 0.5 else -1.0)
-					global_position += side * 0.35 + Vector3(0, 0.05, 0)
+					var side := Vector3(-dir.z, 0, dir.x) * (1.0 if randf() < 0.5 else -1.0) * 0.35
+					if test_move(global_transform, side): side = -side            # never shoved into a wall / corner
+					if not test_move(global_transform, side): global_position += side + Vector3(0, 0.05, 0)
 			else:
 				_stuck_hits = 0
 			_stuck_t = 0.0; _stuck_from = global_position
@@ -146,6 +165,17 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	var want := Vector3(velocity.x, 0, velocity.z) * delta
 	move_and_slide()
+	# landed on another zombie's head: slide off instead of stacking up (a tower of zombies climbs walls / floats by windows)
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		if c.get_collider() is CharacterBody3D and c.get_normal().y > 0.5:
+			var off := global_position - (c.get_collider() as Node3D).global_position
+			off.y = 0.0
+			if off.length() < 0.05: off = Vector3(randf() - 0.5, 0, randf() - 0.5)
+			off = off.normalized() * 0.08
+			if not test_move(global_transform, off): global_position += off
+			velocity.y = minf(velocity.y, 0.0)
+			break
 	# step up low ledges (stair sides, kerbs) instead of walking into them
 	if is_on_wall() and is_on_floor() and want.length() > 0.001:
 		var up := Vector3(0, 0.32, 0)
@@ -252,6 +282,8 @@ func _die() -> void:
 
 ## nothing solid between this zombie's chest and the player's (a fence / an invisible zone wall stops the swipe too)
 var _leap_cd := 0.0
+var _offnav_chk := 0.0
+var _offnav_t := 0.0
 var _clear_t := 0.0
 var _clear := true
 func _reach_clear() -> bool:
@@ -266,3 +298,22 @@ func _reach_clear() -> bool:
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
 	_clear = h.is_empty() or not (h.collider is StaticBody3D)
 	return _clear
+
+## a spawn point with room around it (respawning on the exact point stacks zombies on top of each other)
+func _free_spawn() -> Vector3:
+	return _free_near(respawn_pts[randi() % respawn_pts.size()])
+
+func _free_near(base: Vector3) -> Vector3:
+	var map := get_world_3d().navigation_map
+	for tries in 12:
+		var p := base + Vector3(randf_range(-1.8, 1.8), 0.0, randf_range(-1.8, 1.8))
+		if NavigationServer3D.map_get_iteration_id(map) > 0:
+			var q := NavigationServer3D.map_get_closest_point(map, p)
+			if Vector2(q.x - p.x, q.z - p.z).length() > 0.4 or absf(q.y - base.y) > 1.5: continue
+			p = q + Vector3(0, 0.15, 0)
+		var free := true
+		for o in get_tree().get_nodes_in_group("zombie"):
+			if o != self and Vector2((o as Node3D).global_position.x - p.x, (o as Node3D).global_position.z - p.z).length() < 0.9:
+				free = false; break
+		if free: return p
+	return base
