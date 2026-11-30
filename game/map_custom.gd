@@ -37,8 +37,10 @@ func build_custom(id: String) -> Dictionary:
 	var w := _hw + 1.0
 	solid(-w, -w, w, -_hh, 30); solid(-w, _hh, w, w, 30); solid(-w, -_hh, -_hw, _hh, 30); solid(_hw, -_hh, w, _hh, 30)
 	var pts := {"sp_red": [], "sp_blue": [], "sp_ffa": [], "site_a": [], "site_b": []}
+	var sites := {}                                  # site -> [centre, side length, yaw°] (the marker's size % / turn in the editor)
 	for o in d.get("objs", []):
 		var k := String(o[0])
+		if k.begins_with("site_") and not sites.has(k): sites[k] = [Vector3(float(o[1]), float(o[2]), float(o[3])), SITE * float(o[5]), float(o[4])]
 		if pts.has(k): pts[k].append(Vector3(float(o[1]), float(o[2]), float(o[3]))); continue
 		nav.add_child(MapKit.make(o))
 	# plan-style lists in plan coordinates (0..S) for _auto_routes' "not next to a spawn" check
@@ -48,7 +50,7 @@ func build_custom(id: String) -> Dictionary:
 	var sa: Vector3 = pts["site_a"][0] if bomb else Vector3.ZERO
 	var sb: Vector3 = pts["site_b"][0] if bomb else Vector3.ZERO
 	if bomb:
-		_site_mark("A", sa + Vector3(0, 0.06, 0), Vector2(8, 8)); _site_mark("B", sb + Vector3(0, 0.06, 0), Vector2(8, 8))
+		_site_mark_rot("A", sites["site_a"]); _site_mark_rot("B", sites["site_b"])
 	_bake_colliders()
 	if not MapBuilder.backdrop: MapIntel.analyze(nav.get_world_3d(), Rect2(-_hw, -_hh, _hw * 2.0, _hh * 2.0))
 	Radar.overview = overview(d)
@@ -65,8 +67,8 @@ func build_custom(id: String) -> Dictionary:
 	var out := {"att": red, "def": blue, "red": red, "blue": blue, "ffa": ffa, "zombie": ffa, "player": ffa[0],
 		"bounds": Rect2(-_hw, -_hh, _hw * 2.0, _hh * 2.0), "mid": Vector3(0, 0.5, 0)}
 	if bomb:
-		out["site_a"] = Rect2(sa.x - 4, sa.z - 4, 8, 8); out["site_b"] = Rect2(sb.x - 4, sb.z - 4, 8, 8)
-		out["site_a_poly"] = _sq(sa); out["site_b_poly"] = _sq(sb)
+		out["site_a_poly"] = site_poly(sites["site_a"]); out["site_b_poly"] = site_poly(sites["site_b"])
+		out["site_a"] = _bbox(out["site_a_poly"]); out["site_b"] = _bbox(out["site_b_poly"])
 		out["mid"] = (sa + sb) * 0.5 + Vector3(0, 0.5, 0)
 	return out
 
@@ -101,8 +103,36 @@ func _open_spots(n: int, have: Array[Vector3]) -> Array[Vector3]:
 func _pc(a: Array) -> Array:
 	return a.map(func(p: Vector3) -> Array: return [p.x + _hw, p.z + _hh])
 
-static func _sq(c: Vector3) -> PackedVector2Array:
-	return PackedVector2Array([Vector2(c.x - 4, c.z - 4), Vector2(c.x + 4, c.z - 4), Vector2(c.x + 4, c.z + 4), Vector2(c.x - 4, c.z + 4)])
+const SITE := 8.0                 # a bomb site marker at 100 % is 8 x 8 m (50 % = 4 m ... 250 % = 20 m)
+
+## the planting area: a square of side s around c, turned like the marker (yaw° about +Y, as Node3D.rotation)
+static func site_poly(st: Array) -> PackedVector2Array:
+	var c: Vector3 = st[0]; var h := float(st[1]) * 0.5; var a := deg_to_rad(float(st[2]))
+	var out := PackedVector2Array()
+	for q in [Vector2(-h, -h), Vector2(h, -h), Vector2(h, h), Vector2(-h, h)]:
+		var x: float = q.x * cos(a) + q.y * sin(a); var z: float = -q.x * sin(a) + q.y * cos(a)
+		out.append(Vector2(c.x + x, c.z + z))
+	return out
+
+static func _bbox(p: PackedVector2Array) -> Rect2:
+	var r := Rect2(p[0], Vector2.ZERO)
+	for q in p: r = r.expand(q)
+	return r
+
+## the site outline on the ground (turned with the area) + its big letter
+func _site_mark_rot(letter: String, st: Array) -> void:
+	var col := Color(1.0, 0.55, 0.15) if letter == "A" else Color(0.98, 0.78, 0.25)
+	var c: Vector3 = st[0] + Vector3(0, 0.06, 0); var s := float(st[1]); var yaw := float(st[2]); var t := 0.25
+	var b := Basis(Vector3.UP, deg_to_rad(yaw))
+	for e in [[Vector3(0, 0, -s * 0.5), Vector3(s, 0.01, t)], [Vector3(0, 0, s * 0.5), Vector3(s, 0.01, t)],
+			[Vector3(-s * 0.5, 0, 0), Vector3(t, 0.01, s)], [Vector3(s * 0.5, 0, 0), Vector3(t, 0.01, s)]]:
+		box(c + b * (e[0] as Vector3), e[1], col, yaw, false, false)
+	var lb := Label3D.new()
+	lb.text = letter; lb.font_size = 512; lb.pixel_size = 0.01 * clampf(s / 8.0, 0.6, 1.8)
+	lb.modulate = Color(col.r, col.g, col.b, 0.55); lb.outline_size = 0
+	lb.rotation_degrees = Vector3(-90, yaw, 0)
+	lb.position = c + Vector3(0, 0.03, 0)
+	nav.add_child(lb)
 
 func _ground(S: float) -> void:
 	var sb := StaticBody3D.new()

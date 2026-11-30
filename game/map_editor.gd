@@ -451,10 +451,12 @@ func _panel_right() -> void:
 		_small(hr, "↺15", func() -> void: _setv(4, fposmod(float(o[4]) + 15.0, 360.0)), 56)
 		var rv := WorkshopScreen.label("%d°" % int(float(o[4])), 16, FG); rv.custom_minimum_size = Vector2(48, 0); rv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hr.add_child(rv)
 		_small(hr, "↻15", func() -> void: _setv(4, fposmod(float(o[4]) - 15.0, 360.0)), 56)
-		var hs := _row("크기")
-		_small(hs, "－", func() -> void: _setv(5, maxf(0.5, snappedf(float(o[5]) - 0.1, 0.1))))
-		var sv := WorkshopScreen.label("%d%%" % int(round(float(o[5]) * 100.0)), 16, FG); sv.custom_minimum_size = Vector2(84, 0); sv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hs.add_child(sv)
-		_small(hs, "＋", func() -> void: _setv(5, minf(2.0, snappedf(float(o[5]) + 0.1, 0.1))))
+		var is_site := String(o[0]).begins_with("site_")
+		var hs := _row("설치 구역" if is_site else "크기")
+		var hi := 2.5 if is_site else 2.0
+		_small(hs, "－", func() -> void: _setv(5, maxf(0.5, snappedf(float(o[5]) - (0.125 if is_site else 0.1), 0.005))))
+		var sv := WorkshopScreen.label(("%.0f×%.0fm" % [MapCustom.SITE * float(o[5]), MapCustom.SITE * float(o[5])]) if is_site else "%d%%" % int(round(float(o[5]) * 100.0)), 16, FG); sv.custom_minimum_size = Vector2(84, 0); sv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hs.add_child(sv)
+		_small(hs, "＋", func() -> void: _setv(5, minf(hi, snappedf(float(o[5]) + (0.125 if is_site else 0.1), 0.005))))
 		if not MapKit.is_marker(String(o[0])):
 			_right.add_child(WorkshopScreen.label("색  (첫 칸 = 원래 색)", 14, MUTED))
 			var g := GridContainer.new(); g.columns = 5; g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6)
@@ -477,7 +479,8 @@ func _panel_right() -> void:
 				b.pressed.connect(func() -> void: Sfx.play("ui"); _setv(7, val, true))
 				hp.add_child(b)
 		else:
-			_right.add_child(WorkshopScreen.label("게임용 표시 · 경기에서는 안 보여요", 13, MUTED))
+			var note := WorkshopScreen.label("폭탄은 이 사각형 안에서 설치돼요.\n4~20m · 회전한 방향 그대로" if is_site else "게임용 표시 · 경기에서는 안 보여요", 13, MUTED)
+			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; note.custom_minimum_size = Vector2(240, 0); _right.add_child(note)
 		return
 	# nothing selected: the map itself
 	_right.add_child(WorkshopScreen.label("맵 설정", 18, FG))
