@@ -329,6 +329,14 @@ func p_state(d: PackedFloat32Array, w: String) -> void:
 func p_shot(a: Vector3, b: Vector3) -> void:
 	if game: game.on_player_shot(multiplayer.get_remote_sender_id(), a, b)
 
+## co-op AI squad mates (host -> clients)
+@rpc("authority", "unreliable_ordered")
+func a_state(id: int, d: PackedFloat32Array, w: String) -> void:
+	if game: game.on_player_state(-id, d, w)
+@rpc("authority", "unreliable")
+func a_shot(id: int, a: Vector3, b: Vector3) -> void:
+	if game: game.on_player_shot(-id, a, b)
+
 @rpc("any_peer", "reliable")
 func p_event(kind: String, a: Array) -> void:
 	if game: game.on_player_event(multiplayer.get_remote_sender_id(), kind, a)

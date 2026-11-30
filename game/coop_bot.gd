@@ -1,0 +1,173 @@
+class_name CoopBot
+extends CharacterBody3D
+## Co-op survival: an AI squad mate the host added in the room (runs on the host only; clients see a RemotePlayer
+## puppet fed by NetGame). Sticks with the players, shoots the nearest zombie it can see, backs off from ones that
+## get too close, goes down at 0 HP like a player (a teammate standing next to it for 2.5 s gets it back up).
+## Zombies and bosses treat it like a player (take_damage / shove / net_floor).
+
+const SPEED := 4.2
+const GRAVITY := 20.0
+const SIGHT := 26.0
+const SPREAD := {"rookie": 6.0, "reg": 4.0, "vet": 2.6, "elite": 1.6}
+const REACT := {"rookie": 0.7, "reg": 0.45, "vet": 0.3, "elite": 0.2}
+
+var ai_id := 1
+var bot_name := "AI"
+var diff := "reg"
+var alive := true
+var downed := false
+var dead := false
+var net_floor := true
+var hp := 100
+var shove := Vector3.ZERO
+var wid := "m4"
+var _body: Soldier
+var _agent: NavigationAgent3D
+var _target: Node3D
+var _seek_t := 0.0
+var _react := 0.0
+var _shot_t := 0.0
+var _ammo := 30
+var _reload := 0.0
+var _bleed := 0.0
+var _revive := 0.0
+var _path_t := 0.0
+var _firing := false
+var _muzzle: Node3D
+var on_shot: Callable                 # NetGame: mirror the shot to clients
+
+func _ready() -> void:
+	add_to_group("coop_ai")
+	collision_layer = 0; collision_mask = 1
+	set_collision_mask_value(2, true)
+	_body = Soldier.new()
+	_body.body = ["rookie", "scout", "tech", "sniper", "heavy"][(ai_id - 1) % 5]
+	add_child(_body)
+	_body.setup(Color(0.55, 0.6, 0.65))
+	_body.set_weapon(wid)
+	_muzzle = Node3D.new(); _muzzle.position = Vector3(0.22, 1.3, -0.6); add_child(_muzzle)
+	var col := CollisionShape3D.new(); var cs := CapsuleShape3D.new(); cs.radius = 0.35; cs.height = 1.9
+	col.shape = cs; col.position = Vector3(0, 0.95, 0); add_child(col)
+	_agent = NavigationAgent3D.new(); _agent.path_desired_distance = 0.6; _agent.target_desired_distance = 1.0; add_child(_agent)
+	_ammo = int(Weapons.get_w(wid)["mag"])
+
+func take_damage(dmg: int) -> void:
+	if not alive: return
+	hp -= dmg
+	if hp <= 0:
+		hp = 0; alive = false; downed = true; _bleed = 30.0; _revive = 0.0
+		_body.set_dead(true); _firing = false
+		Sfx.play_at("die", global_position)
+
+func hit(_dmg: int, _is_head := false, _attacker = null) -> void:
+	pass                                            # no friendly fire
+
+func _physics_process(dt: float) -> void:
+	net_floor = is_on_floor()
+	if not is_on_floor(): velocity.y -= GRAVITY * dt
+	if dead:
+		velocity.x = 0.0; velocity.z = 0.0; move_and_slide(); return
+	if downed:
+		_bleed -= dt
+		var helper := false
+		for p in _squad():
+			if p != self and (p as Node3D).global_position.distance_to(global_position) < 2.5: helper = true
+		_revive = _revive + dt if helper else maxf(0.0, _revive - dt * 2.0)
+		if _revive >= 2.5:
+			downed = false; alive = true; hp = 50; _body.set_dead(false); Sfx.play_at("ui", global_position)
+		elif _bleed <= 0.0:
+			downed = false; dead = true
+		velocity.x = 0.0; velocity.z = 0.0; move_and_slide(); return
+	if shove.length() > 0.01:
+		velocity.x = shove.x; velocity.z = shove.z; shove = shove.move_toward(Vector3.ZERO, dt * 18.0)
+		move_and_slide(); return
+	_seek_t -= dt
+	if _seek_t <= 0.0:
+		_seek_t = 0.25
+		var nt := _nearest_zombie()
+		if nt != _target: _target = nt; _react = float(REACT.get(diff, 0.45))
+	_fight(dt)
+	_move(dt)
+
+## the players / AI who are up (for following and reviving)
+func _squad() -> Array:
+	return Net.game.targets() if Net.game else []
+
+func _nearest_zombie() -> Node3D:
+	var best: Node3D = null; var bd := SIGHT
+	var sp := get_world_3d().direct_space_state
+	for z in get_tree().get_nodes_in_group("zombie"):
+		if z._dead: continue
+		var d: float = (z as Node3D).global_position.distance_to(global_position)
+		if d >= bd: continue
+		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.5, 0), (z as Node3D).global_position + Vector3(0, 1.2, 0))
+		q.collision_mask = 1; q.exclude = [get_rid(), (z as CollisionObject3D).get_rid()]
+		if not sp.intersect_ray(q).is_empty(): continue
+		bd = d; best = z
+	return best
+
+func _fight(dt: float) -> void:
+	_firing = false
+	if _reload > 0.0:
+		_reload -= dt
+		if _reload <= 0.0: _ammo = int(Weapons.get_w(wid)["mag"])
+		return
+	if _target == null or not is_instance_valid(_target) or _target._dead: return
+	var to := _target.global_position - global_position; to.y = 0.0
+	if to.length() > 0.1: look_at(global_position + to, Vector3.UP)
+	_react -= dt
+	if _react > 0.0: return
+	_firing = true
+	_shot_t -= dt
+	if _shot_t > 0.0: return
+	var w := Weapons.get_w(wid)
+	_shot_t = 60.0 / float(w["rpm"]) * (1.25 if diff in ["rookie", "reg"] else 1.0)
+	_ammo -= 1
+	if _ammo <= 0: _reload = float(w["reload"])
+	var from := global_position + Vector3(0, 1.5, 0)
+	var aim: Vector3 = _target.global_position + Vector3(0, randf_range(1.0, 1.8), 0)
+	var s := deg_to_rad(float(SPREAD.get(diff, 4.0)))
+	var dir := (aim - from).normalized().rotated(Vector3.UP, randf_range(-s, s))
+	dir = dir.rotated(global_transform.basis.x, randf_range(-s, s))
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 60.0); q.collision_mask = 1; q.exclude = [get_rid()]
+	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	var end := from + dir * 60.0
+	if not h.is_empty():
+		end = h.position
+		var c = h.collider
+		if c and c.is_in_group("zombie") and c.has_method("hit"):
+			var head: bool = h.position.y > c.global_position.y + 1.55
+			var dmg := randi_range(int(w["dmg"][0]), int(w["dmg"][1])) * (2 if head else 1)
+			c.hit(dmg, head, self)
+	FxCos.tracer("tr_basic", get_tree().current_scene, _muzzle.global_position, end)
+	var snd := "shot_" + wid if Sfx.has("shot_" + wid) else "shot"
+	Sfx.play_at(snd, global_position, -6.0)
+	_body.shoot()
+	if on_shot.is_valid(): on_shot.call(self, _muzzle.global_position, end)
+
+## stay with the squad: walk to the nearest player when more than 7 m away, back off from zombies within 3.5 m
+func _move(dt: float) -> void:
+	var lead: Node3D = null; var ld := INF
+	for p in _squad():
+		if p == self or p is CoopBot: continue
+		var d := (p as Node3D).global_position.distance_to(global_position)
+		if d < ld: ld = d; lead = p
+	var dir := Vector3.ZERO
+	if _target and is_instance_valid(_target) and not _target._dead:
+		var away := global_position - _target.global_position; away.y = 0.0
+		if away.length() < 3.5: dir = away.normalized()
+	if dir == Vector3.ZERO and lead and ld > 7.0:
+		_path_t -= dt
+		if _path_t <= 0.0: _path_t = 0.4; _agent.target_position = lead.global_position
+		var nxt := _agent.get_next_path_position() - global_position; nxt.y = 0.0
+		if nxt.length() > 0.1: dir = nxt.normalized()
+	velocity.x = dir.x * SPEED; velocity.z = dir.z * SPEED
+	if dir != Vector3.ZERO and not _firing: look_at(global_position + dir, Vector3.UP)
+	_body.drive(clampf(dir.length(), 0.0, 1.0) * 0.6, true)
+	move_and_slide()
+
+## state for clients: same layout as a player's report
+func report() -> PackedFloat32Array:
+	var flags := (2 if _firing else 0) | (4 if downed else 0) | (8 if dead else 0) | (16 if is_on_floor() else 0)
+	return PackedFloat32Array([global_position.x, global_position.y, global_position.z, rotation.y, 0.0,
+		clampf(Vector2(velocity.x, velocity.z).length() / 5.0, 0.0, 1.0), flags, hp])

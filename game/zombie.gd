@@ -274,7 +274,7 @@ func _die() -> void:
 	_dead = true
 	if _fire: _fire.emitting = false
 	if _zap: _zap.emitting = false
-	var mine := not (_last_by is RemotePlayer)        # co-op: a teammate's kill is credited on their phone
+	var mine := not (_last_by is RemotePlayer or _last_by is CoopBot)   # co-op: a teammate's / AI's kill isn't mine
 	if mine: FxCos.my_kill(self)
 	_climbing = false
 	if _climb_tw and _climb_tw.is_valid(): _climb_tw.kill()

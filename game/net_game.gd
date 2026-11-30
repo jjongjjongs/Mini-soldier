@@ -18,7 +18,8 @@ const COLS := [Color(1.0, 0.55, 0.2), Color(0.35, 0.65, 1.0), Color(0.45, 0.85, 
 var main: Node3D
 var player: PlayerBody
 var zones: ZoneGates
-var puppets := {}                 # peer id -> RemotePlayer
+var puppets := {}                 # peer id -> RemotePlayer (clients: also the host's AI squad mates, id -n)
+var ais := {}                     # host: AI id -> CoopBot
 var zmap := {}                    # net id -> zombie (host: Zombie / BossBase, client: NetZombie)
 var _next_id := 1
 var _send_t := 0.0
@@ -51,6 +52,21 @@ func _ready() -> void:
 		puppets[id] = rp
 	# spread the squad around the start point
 	player.global_position += Vector3(1.2 * ids.find(Net.me()), 0, 0)
+	# AI squad mates the host added in the room: real bots on the host, puppets everywhere else
+	var bots: Array = Net.bots()
+	for k in bots.size():
+		var aid := k + 1
+		var start: Vector3 = main.player.global_position + Vector3(-1.2 * aid, 0, -1.0)
+		if Net.is_host():
+			var cb := CoopBot.new(); cb.ai_id = aid; cb.bot_name = "AI %d" % aid; cb.diff = String(Net.settings.get("diff", "reg"))
+			cb.on_shot = func(b: CoopBot, a: Vector3, e: Vector3) -> void: Net.a_shot.rpc(b.ai_id, a, e)
+			main.add_child(cb); cb.global_position = start
+			ais[aid] = cb
+		else:
+			var body: String = ["rookie", "scout", "tech", "sniper", "heavy"][(aid - 1) % 5]
+			var rp := RemotePlayer.new().setup(-aid, {"name": "AI %d" % aid, "body": body, "load": ["m4"]}, Color(0.75, 0.8, 0.85))
+			main.add_child(rp); rp.global_position = start
+			puppets[-aid] = rp
 	var layer := CanvasLayer.new(); layer.layer = 7; add_child(layer)
 	_hud = Label.new(); _hud.add_theme_font_size_override("font_size", 30)
 	_hud.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9)); _hud.add_theme_constant_override("outline_size", 8)
@@ -78,7 +94,12 @@ func _physics_process(dt: float) -> void:
 		Net.p_state.rpc(PackedFloat32Array([player.global_position.x, player.global_position.y, player.global_position.z,
 			player.rotation.y, player.aim_pitch, loco, flags, Controls.hp]), Controls.weapon_id)
 	_downed_tick(dt)
-	if Net.is_host(): _host_tick(dt)
+	if Net.is_host():
+		_host_tick(dt)
+		if _send_t == 1.0 / SEND_HZ:                   # (same 20 Hz beat as my own report)
+			for aid in ais:
+				var cb: CoopBot = ais[aid]
+				if is_instance_valid(cb): Net.a_state.rpc(aid, cb.report(), cb.wid)
 
 func on_player_state(id: int, d: PackedFloat32Array, w: String) -> void:
 	if puppets.has(id): (puppets[id] as RemotePlayer).state(d, w)
@@ -103,6 +124,9 @@ func targets() -> Array:
 	for id in puppets:
 		var rp: RemotePlayer = puppets[id]
 		if rp.alive: out.append(rp)
+	for aid in ais:
+		var cb: CoopBot = ais[aid]
+		if is_instance_valid(cb) and cb.alive: out.append(cb)
 	return out
 
 func nearest(pos: Vector3) -> Node3D:
@@ -130,6 +154,9 @@ func _downed_tick(dt: float) -> void:
 		for id in puppets:
 			var rp: RemotePlayer = puppets[id]
 			if rp.alive and rp.global_position.distance_to(player.global_position) < REVIVE_R: helper = true
+		for aid in ais:
+			var cb: CoopBot = ais[aid]
+			if is_instance_valid(cb) and cb.alive and cb.global_position.distance_to(player.global_position) < REVIVE_R: helper = true
 		_revive = _revive + dt if helper else maxf(0.0, _revive - dt * 2.0)
 		txt = "쓰러짐 · 동료를 기다리는 중 %d초" % ceili(_bleed) if not helper else "부활 중…"
 		_rev_back.visible = _revive > 0.0; _rev_bar.size.x = 356.0 * clampf(_revive / REVIVE_T, 0.0, 1.0)
@@ -155,6 +182,8 @@ func _downed_tick(dt: float) -> void:
 		var any_up := player.alive and not downed and not dead
 		for id in puppets:
 			if (puppets[id] as RemotePlayer).alive: any_up = true
+		for aid in ais:
+			if is_instance_valid(ais[aid]) and (ais[aid] as CoopBot).alive: any_up = true
 		if not any_up:
 			_end(false)
 
