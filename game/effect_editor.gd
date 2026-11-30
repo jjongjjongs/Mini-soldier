@@ -51,8 +51,9 @@ func _ready() -> void:
 	_left.add_theme_constant_override("separation", 8); left.add_child(_left)
 
 	var mid := WorkshopScreen.panel(Vector2(316, 84), Vector2(440, 610)); add_child(mid)
+	WorkshopScreen.fit(mid, Vector2(316, 84), Vector2(440, 610), "stretch")
 	var svc := SubViewportContainer.new(); svc.stretch = true
-	svc.position = Vector2(8, 8); svc.size = Vector2(424, 560); mid.add_child(svc)
+	WorkshopScreen.fill(svc, 8, 8, 8, 42); mid.add_child(svc)
 	_vp = SubViewport.new(); _vp.own_world_3d = true; _vp.transparent_bg = false
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; svc.add_child(_vp)
 	_cam = Camera3D.new(); _cam.fov = 34.0; _vp.add_child(_cam)
@@ -62,9 +63,11 @@ func _ready() -> void:
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.5, 0.55, 0.6)
 	we.environment = e; _vp.add_child(we)
 	_stage = Node3D.new(); _vp.add_child(_stage)
-	var hint := WorkshopScreen.label("▶ 미리보기 · 쏘기 / 걷기 / 처치 반복", 14, DIM); hint.position = Vector2(110, 578); mid.add_child(hint)
+	var hint := WorkshopScreen.label("▶ 미리보기 · 쏘기 / 걷기 / 처치 반복", 14, DIM); mid.add_child(hint)
+	WorkshopScreen.fit(hint, Vector2(0, 578), Vector2(440, 24), "stretch", 440.0); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	var right := WorkshopScreen.panel(Vector2(768, 84), Vector2(488, 610)); add_child(right)
+	WorkshopScreen.fit(right, Vector2(768, 84), Vector2(488, 610), "right")
 	_right = VBoxContainer.new(); _right.position = Vector2(16, 10); _right.size = Vector2(456, 530)
 	_right.add_theme_constant_override("separation", 5); right.add_child(_right)
 	var rv := WorkshopScreen.button("되돌리기", false, 18); rv.position = Vector2(16, 548); rv.size = Vector2(150, 50); right.add_child(rv)

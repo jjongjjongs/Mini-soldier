@@ -51,8 +51,9 @@ func _ready() -> void:
 	_left.add_theme_constant_override("separation", 8); left.add_child(_left)
 
 	var mid := WorkshopScreen.panel(Vector2(336, 84), Vector2(548, 610)); add_child(mid)
+	WorkshopScreen.fit(mid, Vector2(336, 84), Vector2(548, 610), "stretch")
 	var svc := SubViewportContainer.new(); svc.stretch = true
-	svc.position = Vector2(8, 8); svc.size = Vector2(532, 520); mid.add_child(svc)
+	WorkshopScreen.fill(svc, 8, 8, 8, 82); mid.add_child(svc)
 	_vp = SubViewport.new(); _vp.own_world_3d = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; svc.add_child(_vp)
 	_cam = Camera3D.new(); _cam.fov = 30.0; _vp.add_child(_cam)
@@ -65,14 +66,15 @@ func _ready() -> void:
 	_pivot = Node3D.new(); _vp.add_child(_pivot)
 	svc.gui_input.connect(_drag)
 	var hint := WorkshopScreen.label("드래그: 돌려보기", 14, DIM); hint.position = Vector2(16, 544); mid.add_child(hint)
-	var zi := WorkshopScreen.button("＋", false, 20); zi.position = Vector2(232, 538); zi.size = Vector2(52, 44); mid.add_child(zi)
+	var zi := WorkshopScreen.button("＋", false, 20); mid.add_child(zi); WorkshopScreen.fit(zi, Vector2(232, 538), Vector2(52, 44), "right", 548.0)
 	zi.pressed.connect(func() -> void: _zoom = clampf(_zoom * 0.8, 0.45, 1.6); _frame())
-	var zo := WorkshopScreen.button("－", false, 20); zo.position = Vector2(292, 538); zo.size = Vector2(52, 44); mid.add_child(zo)
+	var zo := WorkshopScreen.button("－", false, 20); mid.add_child(zo); WorkshopScreen.fit(zo, Vector2(292, 538), Vector2(52, 44), "right", 548.0)
 	zo.pressed.connect(func() -> void: _zoom = clampf(_zoom * 1.25, 0.45, 1.6); _frame())
-	_hand_btn = WorkshopScreen.button("손 보기", false, 16); _hand_btn.position = Vector2(372, 538); _hand_btn.size = Vector2(160, 44); mid.add_child(_hand_btn)
+	_hand_btn = WorkshopScreen.button("손 보기", false, 16); mid.add_child(_hand_btn); WorkshopScreen.fit(_hand_btn, Vector2(372, 538), Vector2(160, 44), "right", 548.0)
 	_hand_btn.pressed.connect(func() -> void: Sfx.play("ui"); _hands = not _hands; _rebuild())
 
 	var right := WorkshopScreen.panel(Vector2(896, 84), Vector2(360, 610)); add_child(right)
+	WorkshopScreen.fit(right, Vector2(896, 84), Vector2(360, 610), "right")
 	_right = VBoxContainer.new(); _right.position = Vector2(14, 10); _right.size = Vector2(332, 520)
 	_right.add_theme_constant_override("separation", 7); right.add_child(_right)
 	var sv := WorkshopScreen.button("저장 · 장비에 추가", true, 20); sv.position = Vector2(14, 548); sv.size = Vector2(332, 50); right.add_child(sv)

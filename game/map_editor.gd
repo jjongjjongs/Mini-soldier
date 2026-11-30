@@ -334,8 +334,8 @@ func _setv(k: int, v, remake := false) -> void:
 # ---------------------------------------------------------------- UI
 func _build_ui(nm: String) -> void:
 	var top := PanelContainer.new(); top.add_theme_stylebox_override("panel", WorkshopScreen.sb(Color(0.05, 0.06, 0.08, 0.85), Color(0, 0, 0, 0), 0, 0))
-	top.position = Vector2(0, 0); top.size = Vector2(1280, 64); add_child(top)
-	top.set_anchors_preset(Control.PRESET_TOP_WIDE); top.custom_minimum_size = Vector2(0, 64)
+	add_child(top); top.mouse_filter = Control.MOUSE_FILTER_STOP
+	WorkshopScreen.fit(top, Vector2(0, 0), Vector2(1280, 64), "stretch")
 	var back := WorkshopScreen.button("‹ 제작", false, 20); back.position = Vector2(16, 10); back.size = Vector2(96, 44); add_child(back)
 	back.pressed.connect(func() -> void: Sfx.play("ui"); queue_free())
 	_name = LineEdit.new(); _name.text = nm; _name.max_length = 24; _name.position = Vector2(122, 10); _name.size = Vector2(220, 44)
@@ -380,6 +380,7 @@ func _build_ui(nm: String) -> void:
 	_hint.position = Vector2(290, 650); add_child(_hint)
 
 	var right := WorkshopScreen.panel(Vector2(1000, 74), Vector2(268, 634)); add_child(right)
+	WorkshopScreen.fit(right, Vector2(1000, 74), Vector2(268, 634), "right")
 	right.self_modulate = Color(1, 1, 1, 0.94)
 	_right = VBoxContainer.new(); _right.position = Vector2(12, 8); _right.size = Vector2(244, 500)
 	_right.add_theme_constant_override("separation", 6); right.add_child(_right)

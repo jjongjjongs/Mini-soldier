@@ -43,14 +43,17 @@ func _ready() -> void:
 	left.add_child(nb)
 
 	var mid := WorkshopScreen.panel(Vector2(248, 84), Vector2(700, 610)); add_child(mid)
+	WorkshopScreen.fit(mid, Vector2(248, 84), Vector2(700, 610), "stretch")
 	var hint := WorkshopScreen.label("눌러서 고르기 · 오른쪽에서 편집 / 장착 / 공유", 14, DIM); hint.position = Vector2(16, 10); mid.add_child(hint)
-	var sc := ScrollContainer.new(); sc.position = Vector2(12, 38); sc.size = Vector2(676, 560)
+	var sc := ScrollContainer.new(); WorkshopScreen.fill(sc, 12, 38, 12, 12)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; mid.add_child(sc)
 	_grid = GridContainer.new(); _grid.columns = 4
+	mid.resized.connect(func() -> void: _grid.columns = maxi(4, int((mid.size.x - 12.0) / 172.0)))
 	_grid.add_theme_constant_override("h_separation", 12); _grid.add_theme_constant_override("v_separation", 12)
 	sc.add_child(_grid)
 
 	var right := WorkshopScreen.panel(Vector2(960, 84), Vector2(296, 610)); add_child(right)
+	WorkshopScreen.fit(right, Vector2(960, 84), Vector2(296, 610), "right")
 	_side = VBoxContainer.new(); _side.position = Vector2(14, 12); _side.size = Vector2(268, 586)
 	_side.add_theme_constant_override("separation", 10); right.add_child(_side)
 	_refresh()
@@ -70,6 +73,8 @@ func _refresh() -> void:
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _kind = k; _refresh())
 		_tabs_box.add_child(b)
 	for c in _grid.get_children(): c.queue_free()
+	var mw := (_grid.get_parent() as Control).size.x if _grid.get_parent() else 676.0
+	_grid.columns = maxi(4, int((mw + 12.0) / 172.0))           # wide phones: more cards per row
 	var list := Workshop.items(_kind)
 	if _sel != "" and Workshop.get_item(_sel).is_empty(): _sel = ""
 	if list.is_empty():
@@ -241,6 +246,25 @@ static func sb(bg: Color, border: Color, bw: int, rad: int) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new(); s.bg_color = bg; s.border_color = border
 	s.set_border_width_all(bw); s.set_corner_radius_all(rad)
 	return s
+
+## lay a control out for any phone width (the screens are drawn for 1280 x 720; wide phones are ~1560 wide):
+## "stretch" keeps both edges' distances (grows), "right" sticks to the right edge, anything else stays put
+static func fit(c: Control, pos: Vector2, sz: Vector2, mode: String, W := 1280.0) -> Control:
+	match mode:
+		"stretch":
+			c.anchor_left = 0; c.anchor_right = 1; c.offset_left = pos.x; c.offset_right = pos.x + sz.x - W
+		"right":
+			c.anchor_left = 1; c.anchor_right = 1; c.offset_left = pos.x - W; c.offset_right = pos.x + sz.x - W
+		_:
+			c.anchor_left = 0; c.anchor_right = 0; c.offset_left = pos.x; c.offset_right = pos.x + sz.x
+	c.anchor_top = 0; c.anchor_bottom = 0; c.offset_top = pos.y; c.offset_bottom = pos.y + sz.y
+	return c
+
+## a full-size child of a panel with margins (the 3D views inside the middle panels)
+static func fill(c: Control, l: float, t: float, r: float, b: float) -> Control:
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.offset_left = l; c.offset_top = t; c.offset_right = -r; c.offset_bottom = -b
+	return c
 
 static func panel(pos: Vector2, sz: Vector2) -> Panel:
 	var p := Panel.new(); p.position = pos; p.size = sz

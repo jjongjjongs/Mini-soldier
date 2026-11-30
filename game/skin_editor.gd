@@ -64,8 +64,9 @@ func _ready() -> void:
 	_body_box = HBoxContainer.new(); _body_box.add_theme_constant_override("separation", 6); bsc.add_child(_body_box)
 
 	var mid := WorkshopScreen.panel(Vector2(286, 84), Vector2(470, 610)); add_child(mid)
+	WorkshopScreen.fit(mid, Vector2(286, 84), Vector2(470, 610), "stretch")
 	var svc := SubViewportContainer.new(); svc.stretch = true
-	svc.position = Vector2(8, 8); svc.size = Vector2(454, 560); mid.add_child(svc)
+	WorkshopScreen.fill(svc, 8, 8, 8, 42); mid.add_child(svc)
 	_vp = SubViewport.new(); _vp.own_world_3d = true; _vp.transparent_bg = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; svc.add_child(_vp)
 	var cam := Camera3D.new(); cam.fov = 34.0; _vp.add_child(cam)
@@ -77,9 +78,11 @@ func _ready() -> void:
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.8, 0.82, 0.86)
 	we.environment = e; _vp.add_child(we)
 	svc.gui_input.connect(_drag)
-	var hint := WorkshopScreen.label("↻ 드래그해서 돌려보기", 14, DIM); hint.position = Vector2(160, 578); mid.add_child(hint)
+	var hint := WorkshopScreen.label("↻ 드래그해서 돌려보기", 14, DIM); mid.add_child(hint)
+	WorkshopScreen.fit(hint, Vector2(0, 578), Vector2(470, 24), "stretch", 470.0); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	var right := WorkshopScreen.panel(Vector2(768, 84), Vector2(488, 610)); add_child(right)
+	WorkshopScreen.fit(right, Vector2(768, 84), Vector2(488, 610), "right")
 	_right = VBoxContainer.new(); _right.position = Vector2(16, 12); _right.size = Vector2(456, 520)
 	_right.add_theme_constant_override("separation", 8); right.add_child(_right)
 	var rv := WorkshopScreen.button("되돌리기", false, 18); rv.position = Vector2(16, 548); rv.size = Vector2(150, 50); right.add_child(rv)
