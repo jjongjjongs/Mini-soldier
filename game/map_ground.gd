@@ -20,6 +20,10 @@ static func inside(d: Dictionary, x: float, z: float) -> bool:
 	var D := dims(d); var hw := D.x * 0.5; var hh := D.y * 0.5
 	if absf(x) > hw or absf(z) > hh: return false
 	var u := (x + hw) / D.x; var v := (z + hh) / D.y          # 0..1 across / down
+	match int(d.get("rot", 0)) % 360:                          # 모양 회전: turn the pattern a quarter at a time (inside the same W x H)
+		90: var t := u; u = v; v = 1.0 - t
+		180: u = 1.0 - u; v = 1.0 - v
+		270: var t := u; u = 1.0 - v; v = t
 	match String(d.get("shape", "rect")):
 		"L": return not (u < 0.5 and v > 0.5)                 # ㄱ: the top row and the right column
 		"U": return not (u > 0.4 and v > 0.34 and v < 0.66)   # ㄷ: open to the right

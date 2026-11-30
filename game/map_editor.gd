@@ -493,6 +493,10 @@ func _panel_right() -> void:
 		var sv: String = sh[0]
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _ground_set("shape", sv))
 		gs.add_child(b)
+	var rb := WorkshopScreen.button("↻ %d°" % int(_d.get("rot", 0)), false, 14); rb.custom_minimum_size = Vector2(76, 34)   # 모양 회전
+	rb.disabled = String(_d.get("shape", "rect")) in ["rect", "round"]          # (those look the same turned)
+	rb.pressed.connect(func() -> void: Sfx.play("ui"); _ground_set("rot", (int(_d.get("rot", 0)) + 90) % 360))
+	gs.add_child(rb)
 	_right.add_child(WorkshopScreen.label("바닥", 14, MUTED))
 	var gf := GridContainer.new(); gf.columns = 3; gf.add_theme_constant_override("h_separation", 5); gf.add_theme_constant_override("v_separation", 5); _right.add_child(gf)
 	for k in MapGround.FLOORS:
