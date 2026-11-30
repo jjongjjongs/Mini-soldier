@@ -363,7 +363,7 @@ func _start_reload() -> void:
 	Controls.scoped = false
 	_reload_t = float(Weapons.get_w(_wid())["reload"]) * Controls.reload_mult
 	Controls.reloading = true
-	if Soldier.WEAPONS.get(_wid(), {}).get("break", false):
+	if Soldier.wdef(_wid()).get("break", false):
 		_eject_shells()                         # reloads are silent (owner's call); the shells still pop out
 
 ## break-action: the two spent shells pop out of the breech when it opens
@@ -388,11 +388,11 @@ func _shoot(w: Dictionary) -> void:
 		_bolt(w); return
 	if w.get("tesla", false):
 		_tesla(w); return
-	var snd := "dbarrel" if w.get("big_flash", false) else ("shot_" + _wid() if Sfx.has("shot_" + _wid()) else "shot")
+	var snd := "dbarrel" if w.get("big_flash", false) else ("shot_" + Weapons.base(_wid()) if Sfx.has("shot_" + Weapons.base(_wid())) else "shot")
 	Sfx.play(snd, -1.0 if w.get("big_flash", false) else -3.0)
-	if _wid() in ["shotgun", "sniper"] and int(_ammo.get(_wid(), 0)) > 0:      # pump / work the bolt after the shot
-		var wid := _wid()
-		get_tree().create_timer(0.38 if wid == "shotgun" else 0.5).timeout.connect(func() -> void: if _wid() == wid: Sfx.play("pump" if wid == "shotgun" else "bolt", -4.0))
+	if Weapons.base(_wid()) in ["shotgun", "sniper"] and int(_ammo.get(_wid(), 0)) > 0:      # pump / work the bolt after the shot
+		var wid := _wid(); var pump := Weapons.base(wid) == "shotgun"
+		get_tree().create_timer(0.38 if pump else 0.5).timeout.connect(func() -> void: if _wid() == wid: Sfx.play("pump" if pump else "bolt", -4.0))
 	Controls.shots += 1
 	BotPlayer.noise(global_position, self)
 	if _soldier: _soldier.shoot()

@@ -68,7 +68,12 @@ const BAR_KEYS := ["데미지", "연사", "정확도", "반동", "무게", "탄�
 const SWAP_TIME := 0.5
 
 static func get_w(id: String) -> Dictionary:
+	if GunKit.is_custom(id): return GunKit.stats(id)          # 제작 gun: its base weapon's numbers
 	return W.get(id, W["m4"])
+
+## the concept weapon behind an id (a 제작 gun -> its base) for sounds / bolt-action / pump
+static func base(id: String) -> String:
+	return String(GunKit.stats(id)["base"]) if GunKit.is_custom(id) else id
 
 static func interval(id: String) -> float:
 	var w := get_w(id)
@@ -81,6 +86,8 @@ static func is_melee(id: String) -> bool:
 
 static func ids_for_slot(slot: int, zombie := false) -> Array:
 	var out: Array = [ORDER_PRIMARY, ORDER_SECONDARY, ORDER_MELEE][slot].duplicate()
+	if slot == 0:                     # guns made in 제작 · 조립
+		for it in Workshop.items("gun"): out.append(it["id"])
 	if zombie:                        # wave survival: the zombie weapons bought in the shop
 		for id in ORDER_ZOMBIE:
 			if int(W[id]["slot"]) == slot and Profile.owns("zw_" + id): out.append(id)

@@ -115,11 +115,12 @@ func _box(m: Material, s: Vector3) -> MeshInstance3D:
 
 func _set_weapon(id: String) -> void:
 	_wid = id
-	_wdef = Soldier.WEAPONS.get(id, Soldier.WEAPONS["m4"])
+	_wdef = Soldier.wdef(id)
+	if _wdef.is_empty(): _wdef = Soldier.WEAPONS["m4"]
 	_kind = String(_wdef.get("kind", "long"))
 	_len = float(_wdef["len"]) * float(_wdef.get("fp", 1.0)) * S     # bulky models drawn a bit smaller up close
 	if _gun: _gun.queue_free()
-	var m: Node3D = (load("res://assets/guns/%s.glb" % id) as PackedScene).instantiate()
+	var m: Node3D = GunKit.model(id)
 	_holder.add_child(m)
 	var ab := AABB(); var first := true
 	for mi in m.find_children("*", "MeshInstance3D", true, false):

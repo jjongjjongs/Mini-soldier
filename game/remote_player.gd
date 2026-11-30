@@ -45,6 +45,9 @@ func setup(id: int, entry: Dictionary, col: Color) -> RemotePlayer:
 	var sd = entry.get("skin_data", {})
 	_body.skin = Workshop.skin_mats(sd) if sd is Dictionary and not sd.is_empty() else Profile.skin_mats(String(entry.get("skin", "")))
 	_body.gear = String(entry.get("gear", "helmet"))
+	var gd = entry.get("gun_data", {})
+	if gd is Dictionary:
+		for k in gd: if gd[k] is Dictionary: GunKit.defs[String(k)] = gd[k]      # their 제작 guns
 	var fxd = entry.get("fx_data", {})
 	if fxd is Dictionary:
 		for k in fxd: if fxd[k] is Dictionary: FxCos.defs[String(k)] = fxd[k]     # their 제작 effects
@@ -116,7 +119,7 @@ func shot(a: Vector3, b: Vector3) -> void:
 	FxCos.tracer(tracer_id, get_tree().current_scene, a, b)
 	if Time.get_ticks_msec() - _last_snd > 45:                 # pellets of one blast: one sound
 		_last_snd = Time.get_ticks_msec()
-		var snd := "shot_" + _weapon if Sfx.has("shot_" + _weapon) else "shot"
+		var snd := "shot_" + Weapons.base(_weapon) if Sfx.has("shot_" + Weapons.base(_weapon)) else "shot"
 		Sfx.play_at(snd, global_position, -4.0)
 		_body.shoot()
 

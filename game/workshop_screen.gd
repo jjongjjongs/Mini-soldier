@@ -14,7 +14,7 @@ const OK := Color(0.21, 0.83, 0.61)
 const BAD := Color(0.94, 0.36, 0.32)
 
 const TABS := [["", "전체"], ["skin", "스킨"], ["effect", "이펙트"], ["gun", "조립"], ["map", "맵"]]
-const READY := ["skin", "effect"]                 # kinds whose editor is in this build
+const READY := ["skin", "effect", "gun"]                 # kinds whose editor is in this build
 
 var _kind := ""
 var _sel := ""
@@ -82,7 +82,8 @@ func _refresh() -> void:
 func _card(it: Dictionary) -> Control:
 	var id: String = it["id"]
 	var worn: bool = (it["kind"] == "skin" and Profile.skin_id("body_" + String(it["data"].get("body", ""))) == id) \
-		or (it["kind"] == "effect" and Profile.equipped(String(it["data"].get("type", "wfx"))) == id)
+		or (it["kind"] == "effect" and Profile.equipped(String(it["data"].get("type", "wfx"))) == id) \
+		or (it["kind"] == "gun" and Controls.loadout[0] == id)
 	var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(160, 172)
 	var bd := ACCENT if id == _sel else LINE
 	for s in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(s, WorkshopScreen.sb(CARD, bd, 2 if id == _sel else 1, 10))
@@ -134,6 +135,9 @@ func _side_panel() -> void:
 
 func _equip(it: Dictionary) -> void:
 	match String(it["kind"]):
+		"gun":
+			Controls.loadout[0] = String(it["id"]); Controls.save_settings()
+			WorkshopScreen.toast(self, "주무기에 장착했어요")
 		"effect":
 			Profile.equip_ws(String(it["id"]))
 			WorkshopScreen.toast(self, "장착했어요")
@@ -169,6 +173,10 @@ func _open_editor(kind: String, id: String) -> void:
 			var ed := SkinEditor.new(); ed.ws_id = id
 			ed.tree_exited.connect(func() -> void: if is_inside_tree(): _sel = ed.ws_id if ed.ws_id != "" else _sel; _refresh())
 			add_child(ed)
+		"gun":
+			var ge := GunEditor.new(); ge.ws_id = id
+			ge.tree_exited.connect(func() -> void: if is_inside_tree(): _sel = ge.ws_id if ge.ws_id != "" else _sel; _refresh())
+			add_child(ge)
 		"effect":
 			var ef := EffectEditor.new(); ef.ws_id = id
 			ef.tree_exited.connect(func() -> void: if is_inside_tree(): _sel = ef.ws_id if ef.ws_id != "" else _sel; _refresh())
@@ -185,7 +193,11 @@ func _confirm_delete(it: Dictionary) -> void:
 	var n := WorkshopScreen.button("취소", false, 17); n.position = Vector2(200, 130); n.size = Vector2(100, 46); p.add_child(n)
 	n.pressed.connect(func() -> void: dim.queue_free())
 	var y := WorkshopScreen.button("삭제", true, 17); y.position = Vector2(314, 130); y.size = Vector2(100, 46); p.add_child(y)
-	y.pressed.connect(func() -> void: Sfx.play("ui"); Workshop.remove(String(it["id"])); _sel = ""; dim.queue_free(); _refresh())
+	y.pressed.connect(func() -> void:
+		Sfx.play("ui"); Workshop.remove(String(it["id"])); _sel = ""
+		if Controls.loadout[0] == String(it["id"]):
+			Controls.loadout[0] = "m4"; Controls.save_settings()
+		dim.queue_free(); _refresh())
 
 func _import_dialog() -> void:
 	var dim := _modal(Vector2(620, 270))
@@ -274,6 +286,9 @@ static func describe(it: Dictionary) -> String:
 			var sh := ""
 			for x in FxCos.SHAPES: if x[0] == d.get("shape", ""): sh = x[1]
 			return "%s 이펙트 · %s" % [{"wfx": "무기", "cfx": "캐릭터", "killfx": "처치"}.get(String(d.get("type", "")), "?"), sh]
+		"gun":
+			var b := String(it["data"].get("base", "m4"))
+			return "%s 성능" % Weapons.W.get(b, Weapons.W["m4"])["name"]
 	return Workshop.KINDS.get(String(it["kind"]), "")
 
 ## a card picture without 3D: a skin's colours in bands (patterned parts striped)
@@ -288,6 +303,15 @@ static func thumb(it: Dictionary, sz: Vector2) -> Control:
 		tr.position = Vector2(sz.x * 0.5 - sz.y * 0.65, -sz.y * 0.15); tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(tr)
 		var tr2 := TextureRect.new(); tr2.texture = FxCos.tex("core" if d.get("shape") != "star" else "star"); tr2.modulate = c1; tr2.size = Vector2(sz.y * 0.7, sz.y * 0.7)
 		tr2.position = Vector2(sz.x * 0.5 - sz.y * 0.35, sz.y * 0.15); tr2.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr2.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(tr2)
+	if String(it["kind"]) == "gun":              # the gun itself, rendered once into a small viewport
+		var svc := SubViewportContainer.new(); svc.stretch = true; svc.size = sz; svc.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(svc)
+		var vp := SubViewport.new(); vp.own_world_3d = true; vp.transparent_bg = true; vp.render_target_update_mode = SubViewport.UPDATE_ONCE; svc.add_child(vp)
+		var cam := Camera3D.new(); cam.fov = 30.0; vp.add_child(cam); cam.look_at_from_position(Vector3(0, 0.05, 1.5), Vector3.ZERO)
+		var lt := DirectionalLight3D.new(); lt.rotation_degrees = Vector3(-40, -30, 0); vp.add_child(lt)
+		var we := WorldEnvironment.new(); var e := Environment.new(); e.background_mode = Environment.BG_CLEAR_COLOR
+		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.7, 0.72, 0.76); we.environment = e; vp.add_child(we)
+		var g := GunKit.build(it["data"]); var bb: Rect2 = GunKit.layout(it["data"])["bb"]
+		g.position = -Vector3(bb.get_center().x, bb.get_center().y, 0); vp.add_child(g)
 	if String(it["kind"]) == "skin":
 		var parts: Dictionary = it["data"].get("parts", {})
 		var keys := parts.keys()

@@ -519,12 +519,12 @@ func _build_gun() -> void:
 	set_weapon("m4")
 
 func set_weapon(id: String) -> void:
-	if id == weapon or not WEAPONS.has(id): return
+	if id == weapon or wdef(id).is_empty(): return
 	weapon = id
-	_wdef = WEAPONS[id]
+	_wdef = wdef(id)
 	fp_shift = Vector3.ZERO
 	if _wmodel: _wmodel.queue_free()
-	var m: Node3D = (load("res://assets/guns/%s.glb" % id) as PackedScene).instantiate()
+	var m: Node3D = GunKit.model(id)
 	var a := _model_aabb(m)
 	var L: float = _len()
 	var sc: float = L / maxf(a.size.x, 0.001)
@@ -542,6 +542,11 @@ func set_weapon(id: String) -> void:
 	if wfx != "" and wfx != "wfx_none": _wfx_node = FxCos.weapon_fx(wfx, _gun, L, 1.8)
 	if cosmetic: Profile.apply_finish(m, "", id)
 	elif not finishes.is_empty(): Profile.apply_finish(m, String(finishes.get(id, finishes.get("*", ""))), id)
+
+## a weapon's hold / size entry (a 제작 gun: measured from its parts)
+static func wdef(id: String) -> Dictionary:
+	if GunKit.is_custom(id): return GunKit.spec(id)
+	return WEAPONS.get(id, {})
 
 # anchor [from-butt fraction, height fraction] -> holder space (barrel -Z, butt +Z)
 func _anchor(key: String) -> Vector3:
