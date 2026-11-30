@@ -52,7 +52,7 @@ func _run() -> void:
 		if mode == "open": pl.global_position = Vector3(-22, 0.3, 17); pl.velocity = Vector3.ZERO
 		if mode == "charge":
 			pl.global_position = Vector3(-20, 0.3, 25.5); pl.velocity = Vector3.ZERO
-			if f == 0: boss.global_position = Vector3(-32, 0.4, 25.5); boss._cd_charge = 0.0
+			if f == 0: boss.global_position = Vector3(-32, 0.4, 25.5); boss.cd["charge"] = 0.0
 		if mode == "roof": pl.global_position = Vector3(-26.5, 1.3, 21.5); pl.velocity = Vector3.ZERO
 		if mode == "jump" and boss.state == "slam_wind" and boss._t < 0.25 and pl.is_on_floor(): C.request_jump()
 		if mode == "crash" and boss.state == "charge" and not crash_put:   # a wall drops in front of the charge: he must crash
