@@ -4,7 +4,9 @@ class_name MapGround
 ## collider, the edge is a low kerb you can see plus an invisible 30 m wall just outside it (shots stop there too),
 ## and outside the shape a dark apron so the world does not end in the sky. Used by the editor and by the match.
 
-const SHAPES := [["rect", "직사각형"], ["L", "ㄱ자"], ["U", "ㄷ자"], ["cross", "십자"], ["round", "원형"]]
+const SHAPES := [["rect", "직사각형"], ["L", "ㄱ자"], ["U", "ㄷ자"], ["cross", "십자"], ["round", "원형"], ["draw", "직접 그리기"]]
+const CELL := 2.0                  # 직접 그리기: the ground is painted in 2 x 2 m cells
+static var _cache := {}            # encoded cells -> bytes
 const FLOORS := {"conc": ["콘크리트", Color(0.40, 0.40, 0.39)], "asph": ["아스팔트", Color(0.17, 0.17, 0.18)],
 	"dirt": ["흙", Color(0.42, 0.33, 0.24)], "sand": ["모래", Color(0.74, 0.65, 0.47)],
 	"grass": ["잔디", Color(0.30, 0.44, 0.20)], "snow": ["눈", Color(0.88, 0.90, 0.93)]}
@@ -19,6 +21,10 @@ static func dims(d: Dictionary) -> Vector2i:
 static func inside(d: Dictionary, x: float, z: float) -> bool:
 	var D := dims(d); var hw := D.x * 0.5; var hh := D.y * 0.5
 	if absf(x) > hw or absf(z) > hh: return false
+	if String(d.get("shape", "rect")) == "draw":
+		var g := grid(d); var c := cells_of(d)
+		var i := clampi(int((x + hw) / CELL), 0, g.x - 1); var j := clampi(int((z + hh) / CELL), 0, g.y - 1)
+		return c.size() == g.x * g.y and c[j * g.x + i] == 1
 	var u := (x + hw) / D.x; var v := (z + hh) / D.y          # 0..1 across / down
 	match int(d.get("rot", 0)) % 360:                          # 모양 회전: turn the pattern a quarter at a time (inside the same W x H)
 		90: var t := u; u = v; v = 1.0 - t
@@ -30,6 +36,35 @@ static func inside(d: Dictionary, x: float, z: float) -> bool:
 		"cross": return not ((u < 0.3 or u > 0.7) and (v < 0.3 or v > 0.7))
 		"round": return pow((u - 0.5) * 2.0, 2) + pow((v - 0.5) * 2.0, 2) <= 1.0
 	return true
+
+# ---------------------------------------------------------------- 직접 그리기 (painted ground)
+static func grid(d: Dictionary) -> Vector2i:
+	var D := dims(d)
+	return Vector2i(int(ceil(D.x / CELL)), int(ceil(D.y / CELL)))
+
+## the painted cells (1 byte each, row by row) from the map data ("cells": gzip + base64, small in share codes)
+static func cells_of(d: Dictionary) -> PackedByteArray:
+	var key := String(d.get("cells", ""))
+	if key == "": return PackedByteArray()
+	if not _cache.has(key):
+		var g := grid(d)
+		var raw := Marshalls.base64_to_raw(key)
+		_cache[key] = raw.decompress(g.x * g.y, FileAccess.COMPRESSION_GZIP) if raw.size() else PackedByteArray()
+		if _cache.size() > 64: _cache.clear()
+	return _cache[key]
+
+static func encode(cells: PackedByteArray) -> String:
+	var key := Marshalls.raw_to_base64(cells.compress(FileAccess.COMPRESSION_GZIP))
+	_cache[key] = cells
+	return key
+
+## cells sampled from what the ground is now (a preset shape, or painted cells at another size): painting starts from it
+static func cells_from(d: Dictionary, into: Dictionary) -> PackedByteArray:
+	var g := grid(into); var D := dims(into); var out := PackedByteArray(); out.resize(g.x * g.y)
+	for j in g.y:
+		for i in g.x:
+			out[j * g.x + i] = 1 if inside(d, -D.x * 0.5 + (i + 0.5) * CELL, -D.y * 0.5 + (j + 0.5) * CELL) else 0
+	return out
 
 static func floor_color(d: Dictionary) -> Color:
 	return (FLOORS.get(String(d.get("floor", "conc")), FLOORS["conc"]) as Array)[1]

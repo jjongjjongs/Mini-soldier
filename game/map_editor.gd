@@ -25,6 +25,10 @@ var ws_id := ""
 var _d := {}
 var _sel := -1
 var _tool := "move"
+var _paint := "add"               # 직접 그리기: add / erase / off
+var _brush := 3                   # brush width in cells (2 m each)
+var _cells := PackedByteArray()   # the cells while painting
+var _paint_t := 0.0
 var _grid := true
 var _cat := "전체"
 var _undo: Array = []
@@ -236,7 +240,16 @@ func _input_view(ev: InputEvent) -> void:
 		if mm.button_mask & MOUSE_BUTTON_MASK_RIGHT: _pan(mm.relative); _place_cam()
 		elif mm.button_mask & MOUSE_BUTTON_MASK_LEFT and not DisplayServer.is_touchscreen_available(): _drag(mm.position, mm.relative)
 
+func _painting() -> bool:
+	return String(_d.get("shape", "rect")) == "draw" and _paint != "off" and _touch.size() <= 1
+
 func _press(p: Vector2, down: bool) -> void:
+	if _painting():                                  # 직접 그리기: one finger / the pen paints the ground
+		if down:
+			_push_undo(); _cells = MapGround.cells_of(_d).duplicate(); _paint_at(p)
+		else:
+			_paint_flush(); _moved = true
+		return
 	if down:
 		_press_pos = p; _moved = false
 		_press_obj = _pick(p) if _sel >= 0 else -1
@@ -253,6 +266,8 @@ func _press(p: Vector2, down: bool) -> void:
 		_press_obj = -1
 
 func _drag(p: Vector2, rel: Vector2) -> void:
+	if _painting() and not _cells.is_empty():
+		_paint_at(p); return
 	if p.distance_to(_press_pos) > 8.0: _moved = true
 	if not _moved: return
 	if _press_obj >= 0:
@@ -491,12 +506,34 @@ func _panel_right() -> void:
 	for sh in MapGround.SHAPES:
 		var b := WorkshopScreen.button(sh[1], String(_d.get("shape", "rect")) == sh[0], 14); b.custom_minimum_size = Vector2(76, 34)
 		var sv: String = sh[0]
-		b.pressed.connect(func() -> void: Sfx.play("ui"); _ground_set("shape", sv))
+		b.pressed.connect(func() -> void:
+			Sfx.play("ui")
+			if sv == "draw" and String(_d.get("shape", "rect")) != "draw":
+				_d["cells"] = MapGround.encode(MapGround.cells_from(_d.duplicate(), _d))     # start from the ground as it is
+				_view("top")
+			_ground_set("shape", sv))
 		gs.add_child(b)
 	var rb := WorkshopScreen.button("↻ %d°" % int(_d.get("rot", 0)), false, 14); rb.custom_minimum_size = Vector2(76, 34)   # 모양 회전
-	rb.disabled = String(_d.get("shape", "rect")) in ["rect", "round"]          # (those look the same turned)
+	rb.disabled = String(_d.get("shape", "rect")) in ["rect", "round", "draw"]          # (those look the same turned)
 	rb.pressed.connect(func() -> void: Sfx.play("ui"); _ground_set("rot", (int(_d.get("rot", 0)) + 90) % 360))
 	gs.add_child(rb)
+	if String(_d.get("shape", "rect")) == "draw":
+		var dt := WorkshopScreen.label("손가락·S펜으로 칠하기 (두 손가락: 화면 이동)", 13, ACCENT); _right.add_child(dt)
+		var gd := GridContainer.new(); gd.columns = 3; gd.add_theme_constant_override("h_separation", 5); gd.add_theme_constant_override("v_separation", 5); _right.add_child(gd)
+		for t in [["add", "칠하기"], ["erase", "지우기"], ["off", "그리기 끔"]]:
+			var b := WorkshopScreen.button(t[1], _paint == t[0], 14); b.custom_minimum_size = Vector2(76, 34)
+			var tv: String = t[0]
+			b.pressed.connect(func() -> void: Sfx.play("ui"); _paint = tv; _panel_right())
+			gd.add_child(b)
+		for bsz in [[1, "붓 2m"], [3, "붓 6m"], [5, "붓 10m"]]:
+			var b := WorkshopScreen.button(bsz[1], _brush == bsz[0], 14); b.custom_minimum_size = Vector2(76, 34)
+			var bv: int = bsz[0]
+			b.pressed.connect(func() -> void: Sfx.play("ui"); _brush = bv; _panel_right())
+			gd.add_child(b)
+		var fa := WorkshopScreen.button("모두 채우기", false, 13); fa.custom_minimum_size = Vector2(76, 34); gd.add_child(fa)
+		fa.pressed.connect(func() -> void: Sfx.play("ui"); _fill_cells(1))
+		var fe := WorkshopScreen.button("모두 지우기", false, 13); fe.custom_minimum_size = Vector2(76, 34); gd.add_child(fe)
+		fe.pressed.connect(func() -> void: Sfx.play("ui"); _fill_cells(0))
 	_right.add_child(WorkshopScreen.label("바닥", 14, MUTED))
 	var gf := GridContainer.new(); gf.columns = 3; gf.add_theme_constant_override("h_separation", 5); gf.add_theme_constant_override("v_separation", 5); _right.add_child(gf)
 	for k in MapGround.FLOORS:
@@ -580,8 +617,40 @@ func _play(bots: int) -> void:
 ## map settings that change the ground: size / shape / floor (objects that end up off the ground stay where they are)
 func _ground_set(key: String, v) -> void:
 	_push_undo()
+	var before := _d.duplicate()
 	_d[key] = v
+	if key in ["w", "h"] and String(_d.get("shape", "rect")) == "draw":     # keep the painting, on the new grid
+		_d["w"] = MapGround.dims(_d).x; _d["h"] = MapGround.dims(_d).y
+		_d["cells"] = MapGround.encode(MapGround.cells_from(before, _d))
 	if key in ["w", "h"]:
 		var D := MapGround.dims(_d)
 		_d["w"] = D.x; _d["h"] = D.y; _d["size"] = maxi(D.x, D.y)
 	_make_ground(); _update_sel(); _place_cam(); _panel_right()
+
+# ---------------------------------------------------------------- 직접 그리기
+func _paint_at(p: Vector2) -> void:
+	var h = _ground_hit(p, 0.0)
+	if h == null: return
+	var g := MapGround.grid(_d); var D := MapGround.dims(_d)
+	var ci := int(floor(((h as Vector3).x + D.x * 0.5) / MapGround.CELL)); var cj := int(floor(((h as Vector3).z + D.y * 0.5) / MapGround.CELL))
+	var r := _brush / 2
+	var v := 1 if _paint == "add" else 0
+	var changed := false
+	for j in range(cj - r, cj + r + 1):
+		for i in range(ci - r, ci + r + 1):
+			if i < 0 or j < 0 or i >= g.x or j >= g.y: continue
+			if _cells[j * g.x + i] != v: _cells[j * g.x + i] = v; changed = true
+	if changed:
+		_d["cells"] = MapGround.encode(_cells)
+		if Time.get_ticks_msec() - _paint_t > 90.0: _paint_t = Time.get_ticks_msec(); _make_ground()   # (redraw ~10x a second while the finger moves)
+
+func _paint_flush() -> void:
+	if not _cells.is_empty(): _d["cells"] = MapGround.encode(_cells)
+	_cells = PackedByteArray()
+	_make_ground(); _panel_right()
+
+func _fill_cells(v: int) -> void:
+	_push_undo()
+	var g := MapGround.grid(_d); var c := PackedByteArray(); c.resize(g.x * g.y); c.fill(v)
+	_d["cells"] = MapGround.encode(c)
+	_make_ground(); _panel_right()
