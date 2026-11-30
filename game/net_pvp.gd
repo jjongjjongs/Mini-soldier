@@ -120,7 +120,11 @@ func on_pvp_damage(dmg: int, head: bool, attacker_key: int) -> void:
 func i_died(attacker: Node) -> void:
 	if not Net.is_host(): Net.p_event.rpc_id(1, "died", [key_of(attacker)])
 
+static func _over_of(sc: Node) -> bool:
+	return bool(sc.get("_over")) if "_over" in sc else sc.get("state") == "over"
+
 func on_player_event(sender: int, kind: String, a: Array) -> void:
+	if scene.has_method("net_player_event"): scene.net_player_event(sender, kind, a)
 	match kind:
 		"died":
 			if Net.is_host() and puppets.has(sender):
@@ -148,7 +152,9 @@ func on_hevent(kind: String, a: Array) -> void:
 			Controls.kills += 1
 			Missions.add("kill")
 		"end":
-			if not scene._over: scene.net_end(int(a[0]))
+			if not _over_of(scene): scene.net_end(int(a[0]))
+		_:
+			if scene.has_method("net_event"): scene.net_event(kind, a)
 
 func on_damage(_dmg: int, _shove: Vector3) -> void: pass
 func on_wstate(_d: Array) -> void: pass

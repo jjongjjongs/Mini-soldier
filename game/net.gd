@@ -23,7 +23,7 @@ var settings := {"mode": "coop", "map": "ruins", "diff": "reg", "waves": 10, "bo
 const MODES := {"coop": {"name": "협동 서바이벌", "sub": "2~6명 · 좀비 방어", "scene": "res://Main.tscn", "teams": 1, "cap": 6, "ready": true},
 	"dm": {"name": "데스매치", "sub": "개인전 · 최대 12명", "scene": "res://Deathmatch.tscn", "teams": 1, "cap": 12, "ready": true},
 	"tdm": {"name": "팀 데스매치", "sub": "최대 6 vs 6", "scene": "res://TeamDeathmatch.tscn", "teams": 2, "cap": 6, "ready": true},
-	"bomb": {"name": "폭파미션", "sub": "최대 6 vs 6 · 설치/해체", "scene": "res://BombMode.tscn", "teams": 2, "cap": 6, "ready": false}}
+	"bomb": {"name": "폭파미션", "sub": "최대 6 vs 6 · 설치/해체", "scene": "res://BombMode.tscn", "teams": 2, "cap": 6, "ready": true}}
 var rooms := {}                   # host ip -> {"name", "map", "diff", "waves", "count", "playing", "t"}
 var playing := false
 var game: Node = null             # NetGame of the running match
@@ -65,7 +65,7 @@ func _my_entry() -> Dictionary:
 	return {"name": Profile.nick(), "ready": false, "load": _zload(), "pload": _pload(), "fin": _finishes(),
 		"body": Profile.equipped("body").substr(5), "skin": Profile.equipped("skin"), "gear": Profile.equipped("gear").substr(5),
 		"wfx": Profile.equipped("wfx"), "cfx": Profile.equipped("cfx"), "suit": Profile.equipped("suit"), "kit": Profile.equipped("kit"),
-		"tracer": Profile.equipped("tracer"), "killfx": Profile.equipped("killfx")}
+		"tracer": Profile.equipped("tracer"), "killfx": Profile.equipped("killfx"), "bomb": Profile.equipped("bomb")}
 
 ## the finish each weapon I can carry wears (shop finish, or mastery gold)
 static func _finishes() -> Dictionary:

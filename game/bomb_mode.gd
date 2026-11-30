@@ -18,6 +18,10 @@ const RED := 0
 const BLUE := 1
 
 var player: PlayerBody
+var _net: NetPvP                      # LAN: the host runs rounds / bomb / score; clients follow its events
+var _acts := {}                       # LAN host: peer -> holding the action button (설치 / 해체)
+var _sync_t := 0.0
+var _my_act := false
 var cam: Camera3D
 var info := {}
 var bots: Array = []
@@ -74,7 +78,7 @@ func _ready() -> void:
 	info = MapBuilder.build(Controls.sel_map, self)
 	BotPlayer.roam_pts = info.get("ffa", [])
 	player = PlayerBody.new()
-	player.team = RED
+	player.team = NetPvP.scene_team(int(Net.lobby.get(Net.me(), {}).get("team", 0))) if Net.active() else RED
 	player.position = (info["att"] as Array)[0]
 	player.died.connect(_on_died.bind(player))
 	add_child(player)
@@ -85,6 +89,12 @@ func _ready() -> void:
 	Pause.arm()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	if Net.active():
+		_net = NetPvP.new().setup(self, player); add_child(_net)       # LAN: people + the room's AI
+		await get_tree().physics_frame
+		if Net.is_host(): _start_round()
+		else: player.frozen = true                                     # until the host's first round starts
+		return
 	for i in Controls.team_size - 1:          # team size picked on the sortie screen (3..6)
 		_make_bot(RED, "아군 %d" % (i + 1), Color(0.86, 0.40, 0.33))
 	for i in Controls.team_size:
@@ -98,22 +108,73 @@ func _spawn_k(sp: Array, k: int) -> Vector3:
 	if k < n: return sp[k]
 	return ((sp[k % n] as Vector3) + (sp[(k + 1) % n] as Vector3)) * 0.5
 
-func _make_bot(team: int, nm: String, tint: Color) -> void:
+func _make_bot(team: int, nm: String, tint: Color, net_id := 0) -> BotPlayer:
 	var b := BotPlayer.new()
-	b.team = team; b.bot_name = nm; b.tint = tint
+	b.team = team; b.bot_name = nm; b.tint = tint; b.net_id = net_id
 	b.engage_range = 22.0
 	b.position = Vector3(randf_range(-3, 3), 1, randf_range(-3, 3))
 	b.died.connect(_on_died.bind(b))
 	add_child(b)
 	bots.append(b)
+	return b
+
+# ---------------------------------------------------------------- LAN hooks (NetPvP)
+func spawn_for(t: int) -> Vector3: return _spawn_k(info["att"] if t == att_team else info["def"], 0)
+func net_score() -> Array: return [score[0], score[1]]
+func net_set_score(a: Array) -> void: score = [int(a[0]), int(a[1])]
+func net_end(_x: int) -> void: _end_match()
+func _bcast(kind: String, a: Array) -> void:
+	if _net and Net.is_host(): Net.h_event.rpc(kind, a)
+
+## client: the host's round / bomb events
+func net_event(kind: String, a: Array) -> void:
+	match kind:
+		"round":
+			round_no = int(a[0]); att_team = int(a[1]); state = "prep"; t = PREP
+			bomb_state = "carried"; plant_prog = 0.0; defuse_prog = 0.0
+			_bomb_vis.visible = false; _bomb_tag.visible = false; _bomb_light.visible = false
+			var sp: Dictionary = a[2]
+			if sp.has(Net.me()): player.respawn_at(sp[Net.me()])
+			player.invuln_t = 0.0; player.frozen = true; player.visible = true
+			_show_banner("라운드 %d · %s" % [round_no, "공격" if att_team == player.team else "수비"], PREP)
+		"live":
+			state = "live"; t = ROUND_TIME; player.frozen = false
+		"rend":
+			state = "end"; t = END_DELAY; score = [int(a[2]), int(a[3])]
+			Controls.act_label = ""; Controls.act_progress = 0.0
+			_show_banner("%s 승리 — %s" % ["레드" if int(a[0]) == RED else "블루", String(a[1])], END_DELAY); Sfx.play("ui")
+		"swap": _show_banner("공수 교대!", 2.0)
+		"plant":
+			bomb_state = "planted"; bomb_t = FUSE; bomb_pos = a[1]; _bomb_skin = String(a[2])
+			if int(a[3]) == Net.me(): Missions.add("plant")
+			_place_bomb(true); _show_banner("폭탄 설치됨 — %s 사이트" % String(a[0]), 2.5)
+			Sfx.play_at("armed", bomb_pos + Vector3(0, 0.3, 0)); _beep_t = 0.6
+		"defused":
+			if int(a[0]) == Net.me(): Missions.add("defuse")
+			bomb_state = "gone"; _bomb_light.visible = false
+			Sfx.play_at("defused", bomb_pos + Vector3(0, 0.3, 0))
+		"boom": _explode()
+		"bsync":
+			t = float(a[0]); bomb_t = float(a[1])
+			var mine := int(a[2]) == Net.me() or int(a[3]) == Net.me()
+			Controls.act_progress = float(a[4]) if mine else 0.0
+
+## host: a phone holds / lets go of its action button
+func net_player_event(sender: int, kind: String, a: Array) -> void:
+	if kind == "act": _acts[sender] = bool(a[0])
+
+## the people on another phone on a side (host: humans only; clients: humans + the host's AI)
+func _net_people(team: int) -> Array:
+	if _net == null: return []
+	return _net.puppets.values().filter(func(p): return p.team == team and (not Net.is_host() or p.peer > 0))
 
 # ---------------------------------------------------------------- round flow
 func _members(team: int) -> Array:
 	var out: Array = []
-	if team == RED: out.append(player)
+	if team == player.team: out.append(player)
 	for b in bots:
 		if b.team == team: out.append(b)
-	return out
+	return out + _net_people(team)
 
 func _alive(team: int) -> Array:
 	return _members(team).filter(func(n): return n.alive)
@@ -140,11 +201,21 @@ func _start_round() -> void:
 	carrier = null
 	plan_site = "A" if randf() < 0.5 else "B"
 	_assign_objectives()
-	var role := "공격" if att_team == RED else "수비"
+	var role := "공격" if att_team == player.team else "수비"
 	_show_banner("라운드 %d · %s" % [round_no, role], PREP)
+	if _net:                                         # every phone puts its own soldier on its side's spawn
+		var sp := {}
+		var ka := 0; var kd := 0
+		for n in _members(att_team):
+			if n is RemotePlayer: sp[(n as RemotePlayer).peer] = _spawn_k(att_sp, 6 + ka); ka += 1
+		for n in _members(def_team):
+			if n is RemotePlayer: sp[(n as RemotePlayer).peer] = _spawn_k(def_sp, 6 + kd); kd += 1
+		_acts = {}
+		_bcast("round", [round_no, att_team, sp])
 
 func _go_live() -> void:
 	state = "live"; t = ROUND_TIME
+	_bcast("live", [])
 	for n in _members(RED) + _members(BLUE):
 		n.frozen = false
 
@@ -157,13 +228,14 @@ func _end_round(winner: int, why: String) -> void:
 	var who := "레드" if winner == RED else "블루"
 	_show_banner("%s 승리 — %s" % [who, why], END_DELAY)
 	Sfx.play("ui")
+	_bcast("rend", [winner, why, score[0], score[1]])
 
 func _next() -> void:
 	if score[RED] >= WIN or score[BLUE] >= WIN:
 		_end_match(); return
 	if round_no == HALF:
 		att_team = 1 - att_team
-		_show_banner("공수 교대!", 2.0)
+		_show_banner("공수 교대!", 2.0); _bcast("swap", [])
 	_start_round()
 
 # ---------------------------------------------------------------- per frame
@@ -176,6 +248,13 @@ func _process(dt: float) -> void:
 	_camera()
 	_hud(dt)
 	if state == "over": return
+	if _net and not Net.is_host():
+		_client_tick(dt); return
+	if _net:
+		_sync_t -= dt
+		if _sync_t <= 0.0:
+			_sync_t = 0.25
+			_bcast("bsync", [t, bomb_t, _net.key_of(carrier) if is_instance_valid(carrier) else 0, _net.key_of(defuser) if is_instance_valid(defuser) else 0, defuse_prog if bomb_state == "planted" else plant_prog])
 	t -= minf(dt, 0.1)        # a loading hitch must not eat the prep time
 	match state:
 		"prep":
@@ -187,6 +266,8 @@ func _process(dt: float) -> void:
 
 func _live(dt: float) -> void:
 	var def_team := 1 - att_team
+	if carrier != null and not is_instance_valid(carrier): carrier = null; plant_prog = 0.0     # (a phone left the match)
+	if defuser != null and not is_instance_valid(defuser): defuser = null; defuse_prog = 0.0
 	# plant: every attacker carries a bomb; the first one planted counts
 	Controls.act_label = ""
 	if bomb_state == "carried":
@@ -203,6 +284,13 @@ func _live(dt: float) -> void:
 				_key_sounds(dt, player)
 			elif carrier == player:
 				carrier = null; plant_prog = 0.0
+		for p in _net_people(att_team):              # LAN: a person on another phone holding 설치 on a site
+			var holds: bool = _acts.get(p.peer, false) and p.alive and _site_at(p.global_position) != "" and p._loco < 0.2
+			if holds and carrier != p and (carrier == null or carrier is BotPlayer):
+				if carrier is BotPlayer: carrier.busy = false
+				carrier = p; plant_prog = 0.0
+			elif not holds and carrier == p: carrier = null; plant_prog = 0.0
+		if carrier is RemotePlayer: plant_prog += dt / PLANT
 		if carrier == null:
 			for b in bots:
 				if b.alive and b.team == att_team and _site_at(b.global_position) != "" and not _enemy_near(b, 10.0):
@@ -235,6 +323,13 @@ func _live(dt: float) -> void:
 				_key_sounds(dt, player, "defuse")
 			elif defuser == player:
 				defuser = null; defuse_prog = 0.0
+		for p in _net_people(def_team):              # LAN: a person on another phone holding 해체 at the bomb
+			var holds2: bool = _acts.get(p.peer, false) and p.alive and p.global_position.distance_to(bomb_pos) < 1.8 and p._loco < 0.2
+			if holds2 and defuser != p and (defuser == null or defuser is BotPlayer):
+				if defuser is BotPlayer: defuser.busy = false
+				defuser = p; defuse_prog = 0.0
+			elif not holds2 and defuser == p: defuser = null; defuse_prog = 0.0
+		if defuser is RemotePlayer: defuse_prog += dt / DEFUSE
 		if defuser == null:
 			for b in bots:
 				if b.alive and b.team == def_team and b.global_position.distance_to(bomb_pos) < 1.6 and not _enemy_near(b, 9.0):
@@ -247,9 +342,11 @@ func _live(dt: float) -> void:
 			_bomb_light.visible = false
 			bomb_state = "gone"
 			Sfx.play_at("defused", bomb_pos + Vector3(0, 0.3, 0))
+			if _net: _bcast("defused", [_net.key_of(defuser)])
 			_end_round(def_team, "폭탄 해체")
 			return
 		if bomb_t <= 0.0:
+			_bcast("boom", [])
 			_explode()
 			_end_round(att_team, "폭탄 폭발")
 			return
@@ -281,7 +378,8 @@ func _plant(site: String) -> void:
 	bomb_state = "planted"; bomb_t = FUSE; plant_prog = 0.0
 	if carrier == player: Missions.add("plant")
 	bomb_pos = carrier.global_position
-	_bomb_skin = Profile.equipped("bomb") if carrier == player else "bomb_base"
+	_bomb_skin = Profile.equipped("bomb") if carrier == player else ("bomb_base" if not carrier is RemotePlayer else String(Net.lobby.get((carrier as RemotePlayer).peer, {}).get("bomb", "bomb_base")))
+	if _net: _bcast("plant", [site, bomb_pos, _bomb_skin, _net.key_of(carrier)])
 	if carrier is BotPlayer: carrier.busy = false
 	_place_bomb(true)
 	_show_banner("폭탄 설치됨 — %s 사이트" % site, 2.5)
@@ -293,8 +391,9 @@ func _explode() -> void:
 	bomb_state = "gone"
 	_bomb_vis.visible = false; _bomb_light.visible = false; _bomb_tag.visible = false
 	for n in _members(RED) + _members(BLUE):
-		if n.alive and n.global_position.distance_to(bomb_pos) < BLAST_R:
-			n.hit(999, false, null)
+		if n.alive and n.global_position.distance_to(bomb_pos) < BLAST_R and not (_net and not Net.is_host()):
+			if n is RemotePlayer: Net.pvp_damage.rpc_id((n as RemotePlayer).peer, 999, false, 0)
+			else: n.hit(999, false, null)
 	var ball := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 1.0; sm.height = 2.0; ball.mesh = sm
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(1.0, 0.6, 0.2, 0.9)
@@ -363,6 +462,8 @@ func _jit(r: float) -> Vector3:
 
 # ---------------------------------------------------------------- deaths
 func _on_died(attacker, victim) -> void:
+	if _net and victim == player and not Net.is_host(): _net.i_died(attacker)
+	if _net and Net.is_host() and attacker is RemotePlayer: _net.credit(attacker)
 	if attacker == player and victim != player:
 		Controls.kills += 1; FxCos.my_kill(victim)
 		Missions.add("kill"); if Controls.weapon_id == "knife": Missions.add("knife_kill")
@@ -404,7 +505,7 @@ func _camera() -> void:
 		_spec = null
 		CamRig.follow(cam, player)
 		return
-	var mates := _alive(RED)
+	var mates := _alive(player.team)
 	if _spec == null or not _spec.alive:
 		_spec = mates[0] if not mates.is_empty() else null
 	# fire button: watch the next living teammate
@@ -439,31 +540,34 @@ func _hud(dt: float) -> void:
 	pips += "   "
 	for n in _members(BLUE): pips += "●" if n.alive else "○"
 	_alive_lbl.text = pips
-	var role := "공격" if att_team == RED else "수비"
-	if bomb_state == "carried" and att_team == RED and player.alive:
+	var role := "공격" if att_team == player.team else "수비"
+	if bomb_state == "carried" and att_team == player.team and player.alive:
 		_carry_lbl.text = "%s · 폭탄 보유 — A·B 사이트 안에서 '설치'를 누르고 있기" % role
 	elif not player.alive and state == "live":
 		var who: String = _spec.bot_name if _spec != null and "bot_name" in _spec else ""
 		_carry_lbl.text = ("관전 중: %s · 사격 버튼으로 교체" % who) if who != "" else "관전 중 — 다음 라운드에 부활"
 	else:
-		_carry_lbl.text = role + (" · 폭탄을 해체하세요" if bomb_state == "planted" and att_team != RED else "")
+		_carry_lbl.text = role + (" · 폭탄을 해체하세요" if bomb_state == "planted" and att_team != player.team else "")
 	if _banner_t > 0.0:
 		_banner_t -= dt
 		if _banner_t <= 0.0: _banner.visible = false
 
 func _end_match() -> void:
 	state = "over"
+	if _net and Net.is_host(): _net.end_match(0)
+	var me: int = player.team
+	var won: bool = score[me] > score[1 - me]
 	Controls.act_label = ""
 	Pause.disarm()
 	get_tree().paused = true
 	Controls.hide_play_hud()
 	_result.visible = true
 	var v := _result.get_node("v")
-	(v.get_node("t") as Label).text = "승리!" if score[RED] > score[BLUE] else "패배"
+	(v.get_node("t") as Label).text = "승리!" if won else "패배"
 	Missions.add("match")
-	if score[RED] > score[BLUE]: Missions.add("win")
-	Missions.record("폭파미션", SortieScreen.map_name(Controls.sel_map), "%s %d : %d · 처치 %d" % ["승리" if score[RED] > score[BLUE] else "패배", score[RED], score[BLUE], Controls.kills], score[RED] > score[BLUE], "",
-		Missions.match_reward(30, Controls.kills, 70, score[RED] > score[BLUE]))
+	if won: Missions.add("win")
+	Missions.record("폭파미션", SortieScreen.map_name(Controls.sel_map), "%s %d : %d · 처치 %d" % ["승리" if won else "패배", score[RED], score[BLUE], Controls.kills], won, "",
+		Missions.match_reward(30, Controls.kills, 70, won))
 	(v.get_node("s") as Label).text = "레드 %d : %d 블루\n내 처치 %d\n획득 코인 +%d" % [score[RED], score[BLUE], Controls.kills, Missions.last_reward]
 
 func _build_hud() -> void:
@@ -515,13 +619,39 @@ func _build_result(layer: CanvasLayer) -> void:
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(s)
 	var btn := Button.new(); btn.text = "다시 시작"; btn.add_theme_font_size_override("font_size", 30)
 	btn.custom_minimum_size = Vector2(280, 66); btn.process_mode = Node.PROCESS_MODE_ALWAYS
+	if Net.active(): btn.text = "대기실로"
 	btn.pressed.connect(func() -> void:
-		Controls.reset(); get_tree().paused = false; get_tree().reload_current_scene())
+		Controls.reset(); get_tree().paused = false
+		if Net.active(): Net.back_to_room(); return
+		get_tree().reload_current_scene())
 	v.add_child(btn)
 	var mb := Button.new(); mb.text = "메뉴"; mb.add_theme_font_size_override("font_size", 26)
 	mb.custom_minimum_size = Vector2(280, 56); mb.process_mode = Node.PROCESS_MODE_ALWAYS
 	mb.pressed.connect(func() -> void:
-		Controls.reset(); get_tree().paused = false; get_tree().change_scene_to_file("res://Menu.tscn"))
+		Controls.reset(); get_tree().paused = false
+		if Net.active(): Net.leave()
+		get_tree().change_scene_to_file("res://Menu.tscn"))
 	v.add_child(mb)
 	_result.visible = false
 	layer.add_child(_result)
+
+## LAN client: timers, the ticking bomb, my own 설치 / 해체 button (the host decides what it does)
+func _client_tick(dt: float) -> void:
+	t -= minf(dt, 0.1)
+	if state == "prep" and t <= 0.0: player.frozen = false
+	if bomb_state == "planted":
+		bomb_t -= dt
+		_beep_t -= dt
+		if _beep_t <= 0.0:
+			Sfx.play_at("beep", bomb_pos + Vector3(0, 0.3, 0)); _beep_t = clampf(bomb_t / 10.0, 0.12, 1.0)
+		_bomb_light.visible = fmod(bomb_t, 1.0 if bomb_t > 10.0 else 0.35) < 0.15
+		if _bomb_screen: _bomb_screen.text = "%02d:%02d" % [int(maxf(bomb_t, 0.0)) / 60, int(maxf(bomb_t, 0.0)) % 60]
+	Controls.act_label = ""
+	if state == "live" and player.alive:
+		if bomb_state == "carried" and player.team == att_team and _site_at(player.global_position) != "": Controls.act_label = "설치"
+		elif bomb_state == "planted" and player.team != att_team and player.global_position.distance_to(bomb_pos) < 1.8: Controls.act_label = "해체"
+	var holding := Controls.act_label != "" and Controls.act_held and Controls.move.length() < 0.2
+	if holding != _my_act:
+		_my_act = holding
+		Net.p_event.rpc_id(1, "act", [holding])
+	if holding: _key_sounds(dt, player, "key" if Controls.act_label == "설치" else "defuse")

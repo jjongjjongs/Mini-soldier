@@ -11,6 +11,7 @@ var ally := true                   # on my side: name tag through walls; enemies
 var use_pvp_load := false
 var aim_h := 1.1
 var invuln_t := 0.0
+var frozen := false                # (round prep: the phone freezes its own soldier)
 var pname := "?"
 var color := Color.WHITE
 var alive := true
