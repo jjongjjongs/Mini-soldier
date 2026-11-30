@@ -329,6 +329,11 @@ func _go(l: Dictionary, s: Dictionary) -> void:
 func door_sync(idx: int, t: float, br: bool) -> void:
 	Door.remote(idx, t, br)
 
+## a window shattered on one phone (제작 maps): the same pane on every other phone
+@rpc("any_peer", "reliable")
+func glass_sync(idx: int) -> void:
+	GlassPane.remote(idx)
+
 ## after a match: back to the room (the peer stays connected)
 func back_to_room() -> void:
 	playing = false; game = null

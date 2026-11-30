@@ -755,6 +755,7 @@ func _fire_one(w: Dictionary) -> void:
 				var is_head: bool = hit.position.y > ((col as Node3D).global_position.y + 1.55)
 				var dmg := randi_range(int(w["dmg"][0]), int(w["dmg"][1])) * D("dmg") * (1.6 if is_head else 1.0)
 				col.hit(maxi(1, int(dmg)), is_head, self)
+		if not GlassPane.all.is_empty(): GlassPane.pierce(from, end)
 		if p == 0 or randf() < 0.3:
 			_tracer(from, end)
 			if net_id > 0 and Net.game: Net.a_shot.rpc(net_id, from, end)

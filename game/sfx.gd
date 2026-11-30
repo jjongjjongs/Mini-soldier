@@ -33,6 +33,7 @@ func _ready() -> void:
 	_bank["axe_hit"] = _make_chop()
 	_bank["dbarrel"] = _make_boomstick()
 	_bank["break"] = _make_break()
+	_bank["glass"] = _make_glass()
 	_bank["flame"] = _make_flame()
 	_bank["nail"] = _make_nail()
 	_bank["twang"] = _make_twang()
@@ -137,6 +138,20 @@ func _make_break() -> AudioStreamWAV:
 			if dt >= 0.0 and dt < 0.08:
 				v += (randf_range(-1.0, 1.0) * 0.6 + sin(dt * TAU * float(h[2])) * 0.5) * exp(-dt * 70.0) * float(h[1])
 		s[i] = v * 0.8
+	return _wav(s)
+
+## window glass shattering: a sharp crack, then many small bright tinkles falling off
+func _make_glass() -> AudioStreamWAV:
+	var n := _n(0.9); var s := PackedFloat32Array(); s.resize(n)
+	var bits := [[0.0, 1.0, 3800.0]]
+	for k in 26: bits.append([randf_range(0.02, 0.75), randf_range(0.15, 0.5), randf_range(3000.0, 7500.0)])
+	for i in n:
+		var t := float(i) / RATE; var v := 0.0
+		if t < 0.05: v += randf_range(-1.0, 1.0) * exp(-t * 60.0)
+		for h in bits:
+			var dt: float = t - float(h[0])
+			if dt >= 0.0 and dt < 0.06: v += sin(dt * TAU * float(h[2])) * exp(-dt * 90.0) * float(h[1])
+		s[i] = v * 0.6
 	return _wav(s)
 
 ## flamethrower: a seamless 1 s loop of low roaring noise with crackles (played looped while firing)

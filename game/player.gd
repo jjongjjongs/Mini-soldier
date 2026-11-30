@@ -444,6 +444,7 @@ func _shoot(w: Dictionary) -> void:
 				if w.has("knock") and col.has_method("knock"):
 					shoved[col] = int(shoved.get(col, 0)) + 1
 					if int(shoved[col]) == 1: _blood_fx(hit.position, dir)
+		if not GlassPane.all.is_empty(): GlassPane.pierce(from, end)     # windows on the way shatter (the shot flies on)
 		if p == 0 or randf() < 0.35:
 			_tracer(ViewModel.muzzle if (Controls.view_fp and ViewModel.active and scope_k < 0.5) else _muzzle.global_position, end)
 		last_end = end

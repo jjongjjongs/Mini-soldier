@@ -84,6 +84,7 @@ func _explode() -> void:
 				var rq := PhysicsRayQueryParameters3D.create(at, c); rq.collision_mask = 1; rq.exclude = [get_rid()]
 				if not get_world_3d().direct_space_state.intersect_ray(rq).is_empty(): continue
 				t.take_damage(int(lerpf(DMG_MAX, DMG_MIN, clampf(dd / RADIUS, 0.0, 1.0)) * dmg_k))
+	if not GlassPane.all.is_empty(): GlassPane.blast(at, RADIUS)
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsShapeQueryParameters3D.new()
 	var sh := SphereShape3D.new(); sh.radius = RADIUS

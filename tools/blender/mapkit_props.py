@@ -49,6 +49,7 @@ def define(g):
         drum(V((3.1, 0.1, 0)), mat("drumy", (0.85, 0.65, 0.1), 0.6, 0.3, grime=0.25))
     O["drum_colors"] = ("드럼통 1개 · 색 바꾸기 예", "", "", drum_set)
     # ---------------------------------------------------------------- 철제 랙 + 상자
+    def col(o): o["col"] = True; return o                                              # thin but solid (shelf boards, panels, desk tops)
     def carton(c, s, m=None, rz=0.0):
         box(c, s, m or random.choice([CARD, CARD2]), rz=rz, b=0)
         box(c + V((0, 0, s[2] / 2 + 0.003)), (s[0] * 1.01, 0.06, 0.006), TAPE, rz=rz, b=0)
@@ -63,7 +64,7 @@ def define(g):
             for y in (-D / 2, D / 2): box(V((x, y, H / 2)), (0.04, 0.04, H), GALV, b=0)
         zs = [0.1 + k * (H - 0.2) / (n - 1) for k in range(n)]
         for z in zs:
-            box(V((0, 0, z)), (W + 0.04, D + 0.04, 0.03), GALV, b=0)
+            col(box(V((0, 0, z)), (W + 0.04, D + 0.04, 0.03), GALV, b=0))
             for y in (-D / 2, D / 2): box(V((0, y, z - 0.03)), (W + 0.04, 0.03, 0.06), GALV, b=0)
         if not closed:
             sbox(V((-W / 2, D / 2 + 0.01, 0.15)), V((W / 2, D / 2 + 0.01, H - 0.15)), 0.015, 0.015, GALV)   # back X brace
@@ -89,7 +90,7 @@ def define(g):
             for y in (-D / 2, D / 2): box(V((x, y, H / 2)), (0.08, 0.08, H), RACKB, b=0)
             for k in range(5): sbox(V((x, -D / 2, 0.2 + k * 0.68)), V((x, D / 2, 0.54 + k * 0.68)), 0.03, 0.03, RACKB)
         for z in (0.15, 1.8, 3.45):                                                          # orange beams
-            for y in (-D / 2, D / 2): box(V((0, y, z)), (W, 0.06, 0.12), RACKO, b=0)
+            for y in (-D / 2, D / 2): col(box(V((0, y, z)), (W, 0.06, 0.12), RACKO, b=0))
         PAL = mat("pallet", (0.55, 0.42, 0.26), grime=0.3)
         for z in (0.21, 1.86):
             for k in range(2):
@@ -115,7 +116,9 @@ def define(g):
         for z in (sill + 0.03, sill + wh - 0.03): box(V((0, 0, z)), (ww, 0.12, 0.06), FRAMEW, b=0)
         box(V((0, 0, sill + wh / 2)), (0.05, 0.1, wh - 0.1), FRAMEW, b=0)                    # mullion
         box(V((0, -0.16, sill - 0.02)), (ww + 0.2, 0.14, 0.05), FRAMEW, b=0)                  # sill
-        if not broken:
+        if g.get("EXPORT"):                                                              # the game makes the panes (they shatter)
+            g["GLASS"] = [[round(sd * ww / 4, 3), round(sill + wh / 2, 3), 0.0, round(ww / 2 - 0.08, 3), round(wh - 0.1, 3)] for sd in (-1, 1)]
+        elif not broken:
             for sd in (-1, 1): box(V((sd * ww / 4, 0, sill + wh / 2)), (ww / 2 - 0.08, 0.01, wh - 0.1), WGLASS, b=0)
         else:
             random.seed(7)
@@ -141,9 +144,9 @@ def define(g):
         for k in range(n):
             x = (k - (n - 1) / 2) * w
             box(V((x, 0, 0.05)), (w, d, 0.1), DST, b=0)
-            for sd in (-1, 1): box(V((x + sd * (w / 2 - 0.01), 0, h / 2 + 0.05)), (0.02, d, h), LOCK, b=0)
-            box(V((x, d / 2 - 0.01, h / 2 + 0.05)), (w, 0.02, h), LOCK, b=0)
-            box(V((x, 0, h + 0.05)), (w, d, 0.02), LOCK, b=0)
+            for sd in (-1, 1): col(box(V((x + sd * (w / 2 - 0.01), 0, h / 2 + 0.05)), (0.02, d, h), LOCK, b=0))
+            col(box(V((x, d / 2 - 0.01, h / 2 + 0.05)), (w, 0.02, h), LOCK, b=0))
+            col(box(V((x, 0, h + 0.05)), (w, d, 0.02), LOCK, b=0))
             if k == open_k:                                                                   # open: a door swung out, things inside
                 box(V((x, 0.05, 1.45)), (w - 0.04, d - 0.1, 0.02), LOCK2, b=0)
                 box(V((x - w / 2 - 0.16 * 0 + 0.0, -d / 2 - 0.2, h / 2 + 0.05)), (0.02, 0.42, h - 0.02), LOCK, rz=0.0, b=0).location = V((x - w / 2 + 0.01 - 0.0, -d / 2 - 0.21, h / 2 + 0.05))
@@ -152,7 +155,7 @@ def define(g):
                 box(V((x + 0.05, 0.05, 1.15)), (0.2, 0.1, 0.55), mat("jacket", (0.18, 0.22, 0.32)), b=0)
                 box(V((x, 0.0, 0.3)), (0.3, 0.3, 0.25), mat("boots", (0.15, 0.12, 0.1)), b=0)
             else:
-                box(V((x, -d / 2 + 0.01, h / 2 + 0.05)), (w - 0.02, 0.02, h - 0.02), LOCK, b=0)
+                col(box(V((x, -d / 2 + 0.01, h / 2 + 0.05)), (w - 0.02, 0.02, h - 0.02), LOCK, b=0))
                 for v in range(5): box(V((x, -d / 2, 1.55 + v * 0.04)), (0.25, 0.01, 0.012), DST, b=0)   # vents
                 box(V((x + w / 2 - 0.08, -d / 2 - 0.02, 1.05)), (0.03, 0.03, 0.15), DST, b=0)        # handle
                 box(V((x, -d / 2 - 0.005, 1.35)), (0.12, 0.005, 0.07), mat("tag", (0.92, 0.92, 0.9), grime=0), b=0)
@@ -160,14 +163,14 @@ def define(g):
     # ---------------------------------------------------------------- 책상
     def office_desk():
         W, D, H = 1.6, 0.8, 0.75
-        box(V((0, 0, H - 0.02)), (W, D, 0.04), LAM, b=0)
+        col(box(V((0, 0, H - 0.02)), (W, D, 0.04), LAM, b=0))
         box(V((-W / 2 + 0.25, 0, (H - 0.04) / 2)), (0.45, D - 0.05, H - 0.04), DST, b=0)          # drawer pedestal
         for k in range(3): box(V((-W / 2 + 0.25, -D / 2 + 0.02, 0.12 + k * 0.22)), (0.42, 0.01, 0.19), STEEL, b=0); box(V((-W / 2 + 0.25, -D / 2, 0.2 + k * 0.22)), (0.12, 0.02, 0.02), BLK, b=0)
-        box(V((W / 2 - 0.03, 0, (H - 0.04) / 2)), (0.04, D - 0.05, H - 0.04), DST, b=0)
+        col(box(V((W / 2 - 0.03, 0, (H - 0.04) / 2)), (0.04, D - 0.05, H - 0.04), DST, b=0))
         box(V((0.2, D / 2 - 0.04, 0.45)), (W - 0.6, 0.02, 0.5), DST, b=0)                         # modesty panel
     O["desk_office"] = ("사무용 책상", "소품", "laminate", office_desk)
     def school_desk(at=V((0, 0, 0))):
-        box(at + V((0, 0, 0.72)), (0.65, 0.48, 0.025), WOODT, b=0)
+        col(box(at + V((0, 0, 0.72)), (0.65, 0.48, 0.025), WOODT, b=0))
         box(at + V((0, 0.02, 0.6)), (0.6, 0.4, 0.015), DST, b=0)                                    # book tray
         for sx in (-0.29, 0.29):
             for sy in (-0.2, 0.2): box(at + V((sx, sy, 0.36)), (0.03, 0.03, 0.72), DST, b=0)

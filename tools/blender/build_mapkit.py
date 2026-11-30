@@ -222,5 +222,18 @@ for oid, main in THEMES:
     for k, mk in (("LIGHTS", "lights"), ("FX", "fx"), ("BLOCKS", "blocks"), ("WATER", "water"), ("LADDERS", "ladders")):
         if g.get(k): META[gid][mk] = g[k]
     if oid == "mound": META[gid]["terrain"] = True
+# ---------------------------------------------------------------- indoor props (tools/blender/mapkit_props.py)
+import mapkit_props
+PR = mapkit_props.define(g)
+PROPS = [("drum1", "drum1", "엄폐물", 1), ("window", "window_wall", "벽·담", 1), ("shelf_tall_frame", "shelf_tall", "실내", 1), ("shelf_long_frame", "shelf_long", "실내", 1),
+         ("pallet_rack", "pallet_rack", "실내", 1), ("lockers", "lockers", "실내", 1), ("desk_office", "desk_office", "실내", 1), ("desk_school", "desk_school", "실내", 1),
+         ("chair_office", "chair_office", "실내", 0), ("chair_fold", "chair_fold", "실내", 0)]
+for oid, gid, cat, solid in PROPS:
+    name, _c, main, fn = PR[oid]
+    g.pop("GLASS", None)
+    random.seed(4); fn()
+    export(gid, name.split(" (")[0].replace(" · 뼈대", "") if gid != "drum1" else "드럼통 (1개)", cat, main)
+    if g.get("GLASS"): META[gid]["glass"] = g["GLASS"]
+    if not solid: META[gid]["solid"] = 0
 json.dump(META, open(OUTD + "/mapkit.json", "w"), indent=1, ensure_ascii=False)
 print("WROTE", len(META))

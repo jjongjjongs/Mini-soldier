@@ -3,7 +3,7 @@ class_name MapKit
 ## map's own builders) + markers for spawns / bomb sites. A placed object is [id, x, y, z, yaw°, scale, "#colour" or "", solid].
 
 const DIR := "res://assets/mapkit/"
-const CATS := ["전체", "건물", "벽·담", "문", "차량", "엄폐물", "소품", "자연", "바닥·도로", "지형", "군사기지", "산업", "항구", "시골", "조명", "게임"]
+const CATS := ["전체", "건물", "벽·담", "문", "차량", "엄폐물", "소품", "실내", "자연", "바닥·도로", "지형", "군사기지", "산업", "항구", "시골", "조명", "게임"]
 ## markers (category 게임): not models - flat discs / letters in the editor, data in the game
 const MARKERS := {
 	"sp_red": {"name": "레드 스폰", "cat": "게임", "col": Color(0.95, 0.35, 0.3), "size": [1.2, 0.1, 1.2]},
@@ -23,7 +23,7 @@ static var waters: Array = []     # [world -> local transform, half x, half z, s
 
 ## new match: forget the last one's water / ladders / light count
 static func reset(night: bool) -> void:
-	lights_on = night; _lights = 0; waters.clear(); Ladder.all.clear()
+	lights_on = night; _lights = 0; waters.clear(); Ladder.all.clear(); GlassPane.all.clear()
 
 static func ladder_len(o: Array) -> float: return float(o[LADDER_LEN]) if o.size() > LADDER_LEN else 3.0
 
@@ -108,6 +108,9 @@ static func _extras(root: Node3D, id: String, solid: bool, editor: bool) -> void
 			var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bs := BoxShape3D.new()
 			bs.size = Vector3(float(b[3]), float(b[4]), float(b[5])); cs.shape = bs; cs.position = Vector3(float(b[0]), float(b[1]), float(b[2]))
 			sb.add_child(cs); root.add_child(sb)
+	for gp in inf.get("glass", []):                     # window panes: shatter on the first shot
+		var p := GlassPane.new().setup(float(gp[3]), float(gp[4]))
+		p.position = Vector3(float(gp[0]), float(gp[1]), float(gp[2])); root.add_child(p)
 	for ld in inf.get("ladders", []):
 		var l := Ladder.new().setup(float(ld[4]))
 		l.position = Vector3(float(ld[0]), float(ld[1]), float(ld[2])); l.rotation_degrees.y = float(ld[3]); root.add_child(l)
