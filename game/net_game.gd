@@ -83,8 +83,9 @@ func _physics_process(dt: float) -> void:
 func on_player_state(id: int, d: PackedFloat32Array, w: String) -> void:
 	if puppets.has(id): (puppets[id] as RemotePlayer).state(d, w)
 
-func on_player_event(_id: int, _kind: String, _a: Array) -> void:
-	pass
+func on_player_event(_id: int, kind: String, a: Array) -> void:
+	match kind:
+		"nade": NetFx.play_world(main, ["nade", a[0], a[1]])
 
 ## zombies on the host hit this phone's player
 func on_damage(dmg: int, shove: Vector3) -> void:
@@ -211,6 +212,10 @@ func credit(by: Node, head: bool) -> void:
 
 func _end(win: bool) -> void:
 	_ended = true
+	if OS.get_environment("COOP_DEBUG") != "":
+		var ps := []
+		for id in puppets: ps.append([id, puppets[id].alive, puppets[id].downed])
+		print("END win=", win, " me alive ", player.alive, " downed ", downed, " game_over ", Controls.game_over, " puppets ", ps)
 	Net.h_event.rpc("end", [win])
 	if not Controls.game_over: Controls.end_run(win)
 

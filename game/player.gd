@@ -289,6 +289,7 @@ func _physics_process(delta: float) -> void:
 	if Controls.consume_throw() and Controls.grenades > 0:
 		var ov2: Array = _throw_origin_vel()
 		Grenade.spawn(get_tree().current_scene, ov2[0], ov2[1], self)
+		if Net.game: Net.p_event.rpc("nade", [ov2[0], ov2[1]])      # co-op: teammates see it fly (a harmless copy)
 		Controls.grenades -= 1
 		Controls.nade_aiming = false
 		_aim.visible = false
