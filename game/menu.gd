@@ -223,7 +223,7 @@ func _bottom_nav() -> void:
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	bar.add_theme_constant_override("separation", 10)
 	add_child(bar)
-	for i in ["출격", "상점", "장비", "기록", "설정"]:
+	for i in ["출격", "상점", "장비", "제작", "기록", "설정"]:
 		var b := Button.new(); b.text = i; b.flat = true; b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 22)
 		b.add_theme_color_override("font_color", FG if i == "출격" else DIM)
@@ -242,6 +242,14 @@ func _bottom_nav() -> void:
 				sh.tree_exited.connect(func() -> void:     # rebuild: coins + what the soldier wears
 					if is_inside_tree(): get_tree().change_scene_to_file.call_deferred("res://Menu.tscn"))
 				add_child(sh))
+		elif i == "제작":
+			b.add_theme_color_override("font_color", ACCENT)
+			b.pressed.connect(func() -> void:
+				Sfx.play("ui")
+				var ws := WorkshopScreen.new()
+				ws.tree_exited.connect(func() -> void:     # rebuild: the soldier may wear a new skin
+					if is_inside_tree(): get_tree().change_scene_to_file.call_deferred("res://Menu.tscn"))
+				add_child(ws))
 		elif i == "기록":
 			b.add_theme_color_override("font_color", ACCENT)
 			b.pressed.connect(func() -> void: Sfx.play("ui"); add_child(RecordsScreen.new()))

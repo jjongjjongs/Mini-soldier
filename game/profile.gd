@@ -200,10 +200,25 @@ static func equip(id: String) -> void:
 static func skin_id(body_id: String) -> String:
 	_load()
 	var cls := body_id.substr(5)
-	return String(_d["equip"].get("skin_" + cls, "skin_%s_base" % cls))
+	var id := String(_d["equip"].get("skin_" + cls, "skin_%s_base" % cls))
+	if Workshop.is_ws(id) and Workshop.get_item(id).is_empty(): return "skin_%s_base" % cls   # (deleted in 제작)
+	return id
+
+## wear a skin made in 제작 (the character must be owned)
+static func equip_ws_skin(ws_id: String) -> bool:
+	_load()
+	var it := Workshop.get_item(ws_id)
+	if it.is_empty() or it["kind"] != "skin": return false
+	var cls := String(it["data"].get("body", ""))
+	if not owns("body_" + cls): return false
+	_d["equip"]["skin_" + cls] = ws_id
+	_d["equip"]["body"] = "body_" + cls
+	save()
+	return true
 
 ## material colours of a skin (empty = the character's own palette)
 static func skin_mats(skin: String) -> Dictionary:
+	if Workshop.is_ws(skin): return Workshop.skin_mats(Workshop.get_item(skin).get("data", {}))
 	return item(skin).get("mats", {})
 
 ## every skin of a character, for bots

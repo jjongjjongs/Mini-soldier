@@ -15,6 +15,7 @@ uniform vec4 c4 : source_color = vec4(0.12, 0.12, 0.10, 1.0);
 uniform float metal = 0.2;
 uniform float rough = 0.6;
 uniform vec4 glow : source_color = vec4(0.1, 0.9, 1.0, 1.0);
+uniform float vcol = 0.0;            // 1 = multiply the mesh's vertex colours (baked AO on the characters)
 
 varying vec3 p;
 
@@ -27,7 +28,8 @@ float noise(vec3 x) {
 float fbm(vec3 x) { float a = 0.5, s = 0.0; for (int k = 0; k < 4; k++) { s += a * noise(x); x *= 2.03; a *= 0.5; } return s; }
 
 void vertex() {
-	if (space == 1) p = vec3(UV * vec2(1.0, 1.0), 0.0) * scale;
+	if (space == 2) p = CUSTOM0.xyz / max(max(obj_size.x, obj_size.y), max(obj_size.z, 0.0001)) * scale;   // rest pose (skinned bodies)
+	else if (space == 1) p = vec3(UV * vec2(1.0, 1.0), 0.0) * scale;
 	else p = VERTEX / max(max(obj_size.x, obj_size.y), max(obj_size.z, 0.0001)) * scale;
 }
 
@@ -63,5 +65,6 @@ void fragment() {
 		col = mix(c1.rgb, c2.rgb, smoothstep(-0.4, 0.6, p.x / scale + p.y / scale));
 		m = 0.6; r = 0.3;
 	}
+	col *= mix(vec3(1.0), COLOR.rgb, vcol);
 	ALBEDO = col; METALLIC = m; ROUGHNESS = r; EMISSION = em;
 }

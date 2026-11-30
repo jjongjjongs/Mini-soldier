@@ -42,7 +42,8 @@ func setup(id: int, entry: Dictionary, col: Color) -> RemotePlayer:
 	# weapon + character effects, gun finishes
 	_body = Soldier.new()
 	_body.body = String(entry.get("body", "rookie"))
-	_body.skin = Profile.skin_mats(String(entry.get("skin", "")))
+	var sd = entry.get("skin_data", {})
+	_body.skin = Workshop.skin_mats(sd) if sd is Dictionary and not sd.is_empty() else Profile.skin_mats(String(entry.get("skin", "")))
 	_body.gear = String(entry.get("gear", "helmet"))
 	_body.wfx = String(entry.get("wfx", "")); _body.cfx = String(entry.get("cfx", "")); _body.fx_preview = false
 	_body.finishes = entry.get("fin", {})

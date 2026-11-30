@@ -383,6 +383,9 @@ func _team_tint(mi: MeshInstance3D) -> void:
 				if vcol:
 					var dm := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
 					dm.vertex_color_use_as_albedo = true
+					if skin.get(m.resource_name) is Dictionary:      # 제작 skin: a pattern on this part
+						mi.set_surface_override_material(s, _skin_pattern(mi, skin[m.resource_name], m as StandardMaterial3D))
+						continue
 					if skin.has(m.resource_name): dm.albedo_color = skin[m.resource_name]
 					if m.resource_name in FACE_MATS: dm.disable_receive_shadows = true   # anime face: no jagged helmet shadow
 					mi.set_surface_override_material(s, dm)
@@ -400,6 +403,70 @@ func _team_tint(mi: MeshInstance3D) -> void:
 		var nm := StandardMaterial3D.new()
 		nm.albedo_color = col; nm.roughness = 0.85
 		mi.set_surface_override_material(s, nm)
+
+## a patterned part (skin made in 제작): skin.gdshader on the rest-pose position, so camo stays painted on the
+## cloth while the limbs move (the mesh gets its rest positions in CUSTOM0, once per body mesh)
+static var _rest_cache := {}
+func _skin_pattern(mi: MeshInstance3D, p: Dictionary, src: StandardMaterial3D) -> ShaderMaterial:
+	if not _rest_cache.has(mi.mesh) and mi.mesh is ArrayMesh:
+		var am := ArrayMesh.new(); var ok := true
+		for si in mi.mesh.get_surface_count():
+			var arr: Array = mi.mesh.surface_get_arrays(si)
+			var fmt := int(mi.mesh.surface_get_format(si))
+			if mi.mesh.get_blend_shape_count() > 0: ok = false; break
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var cu := PackedFloat32Array(); cu.resize(v.size() * 3)
+			for k in v.size():
+				cu[k * 3] = v[k].x; cu[k * 3 + 1] = v[k].y; cu[k * 3 + 2] = v[k].z
+			arr[Mesh.ARRAY_CUSTOM0] = cu
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, (fmt & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS) | (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT))
+			am.surface_set_material(si, mi.mesh.surface_get_material(si))
+			am.surface_set_name(si, mi.mesh.surface_get_name(si))
+		_rest_cache[mi.mesh] = am if ok else mi.mesh
+		_rest_cache[_rest_cache[mi.mesh]] = _rest_cache[mi.mesh]
+	if _rest_cache.has(mi.mesh) and mi.mesh != _rest_cache[mi.mesh]:
+		var ov := []
+		for si in mi.mesh.get_surface_count(): ov.append(mi.get_surface_override_material(si))
+		mi.mesh = _rest_cache[mi.mesh]
+		for si in ov.size(): mi.set_surface_override_material(si, ov[si])
+	var sm := ShaderMaterial.new(); sm.shader = load("res://skin.gdshader")
+	sm.set_shader_parameter("pattern", int(p.get("pat", 1))); sm.set_shader_parameter("space", 2)
+	sm.set_shader_parameter("scale", 9.0 * float(p.get("sc", 1.0)))
+	sm.set_shader_parameter("obj_size", Vector3.ONE * 1.9)
+	var c1: Color = p.get("c1", Color.GRAY); var c2: Color = p.get("c2", Color.DIM_GRAY)
+	sm.set_shader_parameter("c1", c1); sm.set_shader_parameter("c2", c2)
+	sm.set_shader_parameter("c3", c1.lerp(c2, 0.5).lightened(0.15)); sm.set_shader_parameter("c4", c2.darkened(0.45))
+	sm.set_shader_parameter("metal", src.metallic); sm.set_shader_parameter("rough", src.roughness)
+	sm.set_shader_parameter("vcol", 1.0)
+	sm.resource_name = src.resource_name
+	return sm
+
+## 제작 skin editor: repaint one part live (value: Color, a pattern dict, or null = the character's own colour)
+func repaint(part: String, value) -> void:
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		var m3 := mi as MeshInstance3D
+		if m3.mesh == null: continue
+		for s in m3.mesh.get_surface_count():
+			var src := m3.mesh.surface_get_material(s) as StandardMaterial3D
+			if src == null or src.resource_name != part: continue
+			if value is Dictionary:
+				m3.set_surface_override_material(s, _skin_pattern(m3, value, src))
+				continue
+			var dm := src.duplicate() as StandardMaterial3D
+			dm.vertex_color_use_as_albedo = true
+			if value is Color: dm.albedo_color = value
+			m3.set_surface_override_material(s, dm)
+
+## the paintable parts this body has: material name -> its own colour
+func part_colors() -> Dictionary:
+	var out := {}
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		var m3 := mi as MeshInstance3D
+		if m3.mesh == null or not m3.is_visible_in_tree(): continue
+		for s in m3.mesh.get_surface_count():
+			var src := m3.mesh.surface_get_material(s) as StandardMaterial3D
+			if src and not out.has(src.resource_name): out[src.resource_name] = src.albedo_color
+	return out
 
 # ---- weapons & grip -------------------------------------------------------
 # Real-world holds (see grip review): long guns -> butt in the right shoulder
@@ -757,7 +824,7 @@ func arms_only() -> void:
 					keep.append(idx[t]); keep.append(idx[t + 1]); keep.append(idx[t + 2])
 			if keep.is_empty(): continue
 			arr[Mesh.ARRAY_INDEX] = keep
-			var fl: int = int(m.mesh.surface_get_format(si)) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+			var fl: int = int(m.mesh.surface_get_format(si)) & (Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS | (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT))
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fl)
 			var mat := m.get_active_material(si)
 			am.surface_set_material(am.get_surface_count() - 1, mat)
