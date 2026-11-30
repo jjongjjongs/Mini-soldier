@@ -18,7 +18,12 @@ signal left(msg: String)
 
 var mode := "off"                 # off | host | client
 var lobby := {}                   # peer id -> {"name", "ready", "load": [primary, secondary, melee], "body", "skin"}
-var settings := {"map": "ruins", "diff": "reg", "waves": 10}
+## mode: coop (survival) | tdm | dm | bomb; bots: AI players the host added ([{"team": 0/1}]), diff = their difficulty
+var settings := {"mode": "coop", "map": "ruins", "diff": "reg", "waves": 10, "bots": []}
+const MODES := {"coop": {"name": "협동 서바이벌", "sub": "2~6명 · 좀비 방어", "scene": "res://Main.tscn", "teams": 1, "cap": 6, "ready": true},
+	"dm": {"name": "데스매치", "sub": "개인전 · 최대 12명", "scene": "res://Deathmatch.tscn", "teams": 1, "cap": 12, "ready": false},
+	"tdm": {"name": "팀 데스매치", "sub": "최대 6 vs 6", "scene": "res://TeamDeathmatch.tscn", "teams": 2, "cap": 6, "ready": true},
+	"bomb": {"name": "폭파미션", "sub": "최대 6 vs 6 · 설치/해체", "scene": "res://BombMode.tscn", "teams": 2, "cap": 6, "ready": false}}
 var rooms := {}                   # host ip -> {"name", "map", "diff", "waves", "count", "playing", "t"}
 var playing := false
 var game: Node = null             # NetGame of the running match
@@ -29,7 +34,16 @@ var _beacon_t := 0.0
 func active() -> bool: return mode != "off"
 func is_host() -> bool: return mode == "host"
 func me() -> int: return multiplayer.get_unique_id() if active() else 1
-func count() -> int: return maxi(1, lobby.size()) if active() else 1
+func count() -> int: return maxi(1, lobby.size() + settings.get("bots", []).size()) if active() else 1      # humans + AI
+func bots() -> Array: return settings.get("bots", []) if active() else []
+## everyone on a team (humans + AI) - for capacity checks
+func team_count(t: int) -> int:
+	var n := 0
+	for id in lobby: if int(lobby[id].get("team", 0)) == t: n += 1
+	for b in bots(): if int(b["team"]) == t: n += 1
+	return n
+func cap() -> int: return int(MODES[settings.get("mode", "coop")]["cap"])
+func teams() -> int: return int(MODES[settings.get("mode", "coop")]["teams"])
 
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -43,9 +57,12 @@ func _ready() -> void:
 
 static func _zload() -> Array:
 	return (Controls.loadout if Controls.zmode else Controls.zloadout).duplicate()
+static func _pload() -> Array:
+	var l: Array = Controls._pvp_loadout if Controls.zmode else Controls.loadout
+	return (l if l.size() == 3 else ["m4", "pistol", "knife"]).duplicate()
 
 func _my_entry() -> Dictionary:
-	return {"name": Profile.nick(), "ready": false, "load": _zload(), "fin": _finishes(),
+	return {"name": Profile.nick(), "ready": false, "load": _zload(), "pload": _pload(), "fin": _finishes(),
 		"body": Profile.equipped("body").substr(5), "skin": Profile.equipped("skin"), "gear": Profile.equipped("gear").substr(5),
 		"wfx": Profile.equipped("wfx"), "cfx": Profile.equipped("cfx"), "suit": Profile.equipped("suit"), "kit": Profile.equipped("kit"),
 		"tracer": Profile.equipped("tracer"), "killfx": Profile.equipped("killfx")}
@@ -67,8 +84,8 @@ func host_room() -> bool:
 	multiplayer.multiplayer_peer = peer
 	mode = "host"
 	lobby = {1: _my_entry()}
-	lobby[1]["ready"] = true
-	settings = {"map": Controls.sel_map if Controls.sel_map in ["ruins", "reststop"] else "ruins", "diff": Controls.bot_diff, "waves": Controls.wave_mode}
+	lobby[1]["ready"] = true; lobby[1]["team"] = 0
+	settings = {"mode": "coop", "map": Controls.sel_map if Controls.sel_map in ["ruins", "reststop"] else "ruins", "diff": Controls.bot_diff, "waves": Controls.wave_mode, "bots": []}
 	_beacon = PacketPeerUDP.new(); _beacon.set_broadcast_enabled(true)
 	_beacon.set_dest_address("255.255.255.255", BEACON_PORT)
 	lobby_changed.emit()
@@ -178,8 +195,24 @@ func _hello(entry: Dictionary) -> void:
 		_kicked.rpc_id(id, "게임이 이미 시작됐어요" if playing else "방이 가득 찼어요")
 		return
 	entry["ready"] = false
+	entry["team"] = _smaller_team()
 	lobby[id] = entry
+	_fit_bots()
 	_sync_lobby.rpc(lobby, settings)
+
+func _smaller_team() -> int:
+	if teams() < 2: return 0
+	return 0 if team_count(0) <= team_count(1) else 1
+
+## a new player takes an AI's place when the team is full
+func _fit_bots() -> void:
+	for t in teams():
+		while team_count(t) > cap() * (1 if teams() == 2 else 1):
+			var bs: Array = settings["bots"]
+			var k := -1
+			for i in bs.size(): if int(bs[i]["team"]) == t: k = i
+			if k < 0: break
+			bs.remove_at(k)
 
 @rpc("authority", "reliable")
 func _kicked(msg: String) -> void:
@@ -206,11 +239,57 @@ func _ready_changed(r: bool, load: Array, entry_update := {}) -> void:
 	for k in me2: lobby[id][k] = me2[k]
 	_sync_lobby.rpc(lobby, settings)
 
+## host: change one room setting (mode / map / diff / waves); a new mode starts on its first map, players re-balanced
+func set_opt(key: String, val) -> void:
+	if mode != "host": return
+	settings[key] = val
+	if key == "mode":
+		settings["map"] = SortieScreen.maps_for(mode_kind(String(val)))[0]["id"]
+		settings["bots"] = []
+		for id in lobby: lobby[id]["team"] = 0
+		if teams() == 2:
+			var ids := lobby.keys(); ids.sort()
+			for i in ids.size(): lobby[ids[i]]["team"] = i % 2
+	lobby[1]["load"] = _zload(); lobby[1]["pload"] = _pload()
+	_sync_lobby.rpc(lobby, settings)
+
+static func mode_kind(m: String) -> String:
+	return {"coop": "survival", "tdm": "team", "dm": "dm", "bomb": "bomb"}.get(m, "survival")
+
+## host: an AI into a free slot of team t / out again
+func add_bot(t: int) -> void:
+	if mode != "host" or team_count(t) >= cap(): return
+	settings["bots"].append({"team": t})
+	_sync_lobby.rpc(lobby, settings)
+func remove_bot(t: int) -> void:
+	if mode != "host": return
+	var bs: Array = settings["bots"]
+	for i in range(bs.size() - 1, -1, -1):
+		if int(bs[i]["team"]) == t: bs.remove_at(i); break
+	_sync_lobby.rpc(lobby, settings)
+
+## anyone: move to the other team (if it has room)
+func join_team(t: int) -> void:
+	if mode == "host": _set_team(1, t)
+	else: _want_team.rpc_id(1, t)
+@rpc("any_peer", "reliable")
+func _want_team(t: int) -> void:
+	if mode == "host": _set_team(multiplayer.get_remote_sender_id(), t)
+func _set_team(id: int, t: int) -> void:
+	if not lobby.has(id) or int(lobby[id].get("team", 0)) == t: return
+	if team_count(t) >= cap():                       # full: an AI there makes room, else no
+		var had := false
+		for i in range(settings["bots"].size() - 1, -1, -1):
+			if int(settings["bots"][i]["team"]) == t: settings["bots"].remove_at(i); had = true; break
+		if not had: return
+	lobby[id]["team"] = t
+	_sync_lobby.rpc(lobby, settings)
+
+## kept for the old callers
 func set_settings(map: String, diff: String, waves: int) -> void:
 	if mode != "host": return
-	settings = {"map": map, "diff": diff, "waves": waves}
-	lobby[1]["load"] = _zload()
-	_sync_lobby.rpc(lobby, settings)
+	settings["map"] = map; settings["diff"] = diff; settings["waves"] = waves
+	set_opt("map", map)
 
 func all_ready() -> bool:
 	for id in lobby:
@@ -220,7 +299,7 @@ func all_ready() -> bool:
 ## host: everyone into the match
 func start_match() -> void:
 	if mode != "host" or not all_ready(): return
-	lobby[1]["load"] = _zload()
+	lobby[1]["load"] = _zload(); lobby[1]["pload"] = _pload()
 	_go.rpc(lobby, settings)
 
 @rpc("authority", "reliable", "call_local")
@@ -229,9 +308,10 @@ func _go(l: Dictionary, s: Dictionary) -> void:
 	playing = true
 	browse_stop()
 	Controls.reset()
-	Controls.set_zmode(true)
+	var m: String = s.get("mode", "coop")
+	Controls.set_zmode(m == "coop")
 	Controls.sel_map = s["map"]; Controls.bot_diff = s["diff"]; Controls.wave_mode = int(s["waves"])
-	get_tree().change_scene_to_file("res://Main.tscn")
+	get_tree().change_scene_to_file(String(MODES[m]["scene"]))
 
 ## after a match: back to the room (the peer stays connected)
 func back_to_room() -> void:

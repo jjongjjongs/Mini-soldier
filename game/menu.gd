@@ -176,7 +176,7 @@ func _card_panel() -> PanelContainer:
 # ---- mode stack (right) ----
 func _mode_stack() -> void:
 	_mode("웨이브 서바이벌", "PvE · 좀비 방어 · 혼자", "res://Main.tscn", 116, true, "survival")
-	_mode("협동 서바이벌", "2~6명 · 같은 와이파이 / 핫스팟", "coop", 184, false, "survival")
+	_mode("협동 모드", "같은 와이파이 / 핫스팟 · 서바이벌 · 팀전", "coop", 184, false, "team")
 	_mode("데스매치", "개인전 · 최대 12명", "res://Deathmatch.tscn", 252, false, "dm")
 	_mode("팀 데스매치", "최대 6 vs 6 · 봇", "res://TeamDeathmatch.tscn", 320, false, "team")
 	_mode("폭파미션", "최대 6 vs 6 · 폭탄 설치/해체", "res://BombMode.tscn", 388, false, "bomb")

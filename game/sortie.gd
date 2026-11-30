@@ -215,10 +215,22 @@ func _launch() -> void:
 	get_tree().change_scene_to_file(scene)
 
 func _maps() -> Array:
-	if kind == "training": return TRAIN_MAPS
-	if kind == "minigame": return MINI_MAPS
-	if kind == "survival": return ZOMBIE_MAPS
-	return BOMB_MAPS if kind == "bomb" else MAPS
+	return maps_for(kind)
+
+static func maps_for(k: String) -> Array:
+	if k == "training": return TRAIN_MAPS
+	if k == "minigame": return MINI_MAPS
+	if k == "survival": return ZOMBIE_MAPS
+	return BOMB_MAPS if k == "bomb" else MAPS
+
+## the same map card the sortie screen shows (for the multiplayer room): `on_pick` gets the map id
+static func card(k: String, m: Dictionary, on_pick: Callable) -> Button:
+	var s := SortieScreen.new(); s.kind = k
+	var b := s._map_card(m)
+	for c in b.pressed.get_connections(): b.pressed.disconnect(c["callable"])     # (its own handler refreshes the sortie screen)
+	b.pressed.connect(func() -> void: Sfx.play("ui"); on_pick.call(String(m["id"])))
+	s.free()
+	return b
 
 func _map_ready(id: String) -> bool:
 	for m in _maps():
