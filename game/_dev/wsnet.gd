@@ -18,7 +18,9 @@ func _run() -> void:
 		# a 제작 skin that exists only in this phone's memory: the host can only see it through the lobby entry
 		Workshop._loaded = true
 		Workshop._items = [{"id": "ws_net_test", "kind": "skin", "name": "핑크 디지털", "t": 1, "data": {"body": "scout", "parts": {
-			"R_Uniform": {"c": "#e87aa0", "c2": "#ffffff", "p": 2, "s": 1.0}, "R_Gear": {"c": "#3c6fd8"}, "R_Helmet": {"c": "#f0c040"}}}}]
+			"R_Uniform": {"c": "#e87aa0", "c2": "#ffffff", "p": 2, "s": 1.0}, "R_Gear": {"c": "#3c6fd8"}, "R_Helmet": {"c": "#f0c040"}}}},
+			{"id": "ws_net_fx", "kind": "effect", "name": "별 꼬리", "t": 2, "data": {"type": "cfx", "shape": "star", "at": "body", "c1": "#ffe14d", "c2": "#ff5fa8", "size": 1.6, "n": 2.0}}]
+		d["equip"]["cfx"] = "ws_net_fx"
 		if not "body_scout" in d["owned"]: d["owned"].append("body_scout")
 		d["equip"]["body"] = "body_scout"; d["equip"]["skin_scout"] = "ws_net_test"
 	if role == "host":
@@ -51,6 +53,6 @@ func _run() -> void:
 				cam.look_at(rp.global_position + Vector3(0, 1.1, 0))
 		await physics_frame
 		if f == 180:
-			if role == "host": print("HOST sees teammate skin keys ", Net.game.puppets.values()[0]._body.skin.keys(), " local item? ", not Workshop.get_item("ws_net_test").is_empty())
+			if role == "host": print("HOST sees teammate skin keys ", Net.game.puppets.values()[0]._body.skin.keys(), " local item? ", not Workshop.get_item("ws_net_test").is_empty(), " fx defs ", FxCos.defs.keys(), " cfx node ", Net.game.puppets.values()[0]._body.find_children("CharFx", "", true, false).size())
 			await _shot("look")
 	quit()

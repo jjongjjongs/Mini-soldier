@@ -125,6 +125,7 @@ static func my_kill(victim: Node3D) -> void:
 ## a target died at `pos` (its feet). `col` = a colour of the victim (pixel break-up)
 static func kill(id: String, parent: Node, pos: Vector3, col := Color(0.35, 0.55, 0.9)) -> void:
 	var c := pos + Vector3(0, 1.1, 0)
+	if is_custom(id): custom_kill(custom_def(id), parent, c); return
 	match id:
 		"kill_fire":           # fireworks: a rocket goes up, two shells burst (red + cyan) with glitter
 			var top := c + Vector3(0, 2.2, 0)
@@ -321,7 +322,7 @@ class Follow extends Node3D:
 	var moving: Array = []
 	var always := false              # shop / menu preview: show "while moving" effects standing still
 	var arcs := 0.0                 # gun length for electric arcs (0 = none)
-	var arc_col := Color(0.5, 0.8, 1.0)
+	var arc_col := Color(0.85, 0.95, 1.0)
 	var _last := Vector3.ZERO
 	var _spd := 0.0
 	var _t := 0.0
@@ -348,7 +349,7 @@ class Follow extends Node3D:
 			var m := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.014, 0.014, a.distance_to(b)); m.mesh = bm
 			var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-			mat.albedo_color = Color(0.85, 0.95, 1.0); m.material_override = mat
+			mat.albedo_color = arc_col; m.material_override = mat
 			get_tree().current_scene.add_child(m) if get_tree().current_scene else add_child(m)
 			m.global_position = (a + b) * 0.5
 			if a.distance_to(b) > 0.001: m.look_at(b, Vector3.UP)
@@ -359,6 +360,7 @@ static func weapon_fx(id: String, holder: Node3D, L: float, k := 1.0) -> Node3D:
 	var f := Follow.new(); f.name = "WeaponFx"
 	if id == "" or id == "wfx_none": return f
 	var box := Vector3(0.025, 0.03, L * 0.42)
+	if is_custom(id): custom_into(custom_def(id), f, L)
 	match id:
 		"wfx_ember":             # embers rising off the gun, a warm haze
 			f.add_child(emitter({"n": 32, "size": 0.07, "tex": "core", "box": box, "vel": Vector2(0.05, 0.3), "grav": Vector3(0, 0.7, 0), "life": 1.0,
@@ -400,6 +402,7 @@ static func weapon_fx(id: String, holder: Node3D, L: float, k := 1.0) -> Node3D:
 static func char_fx(id: String, who: Node3D) -> Node3D:
 	var f := Follow.new(); f.name = "CharFx"
 	if id == "" or id == "cfx_none": return f
+	if is_custom(id): custom_into(custom_def(id), f, 0.0)
 	match id:
 		"cfx_flame":             # burning footprints while running
 			var e := emitter({"n": 40, "size": 0.45, "box": Vector3(0.18, 0.02, 0.18), "vel": Vector2(0.2, 0.6), "grav": Vector3(0, 1.6, 0), "life": 0.55,
@@ -436,3 +439,84 @@ static func char_fx(id: String, who: Node3D) -> Node3D:
 			f.add_child(e); f.add_child(e2); f.moving = [e, e2]
 	who.add_child(f)
 	return f
+
+
+# ---------------------------------------------------------------- 제작 effects (made in the effect editor)
+## data: {"type": wfx|cfx|killfx, "shape", "at", "c1", "c2", "size", "n", "speed", "spread", "life", "glow", "move"}
+## (multipliers around 1.0). Other players' effects arrive with the room entry and are kept in `defs`.
+const SHAPES := [["fire", "불꽃"], ["star", "별가루"], ["bolt", "번개"], ["smoke", "연기"], ["aura", "오라"], ["petal", "꽃잎"], ["frost", "서리"], ["coin", "코인"]]
+static var defs := {}
+
+static func is_custom(id: String) -> bool: return id.begins_with("ws_")
+static func custom_def(id: String) -> Dictionary:
+	if defs.has(id): return defs[id]
+	return Workshop.get_item(id).get("data", {})
+
+static func _preset(shape: String) -> Dictionary:
+	match shape:
+		"star": return {"tex": "star", "size": 0.16, "n": 16, "vel": Vector2(0.0, 0.12), "grav": Vector3(0, -0.2, 0), "life": 0.7, "spread": 60.0, "rot": true}
+		"bolt": return {"tex": "core", "size": 0.06, "n": 26, "vel": Vector2(0.4, 1.2), "grav": Vector3(0, -2, 0), "life": 0.25, "spread": 180.0, "curve": shrink(), "arcs": true}
+		"smoke": return {"tex": "smoke", "add": false, "size": 0.3, "n": 18, "vel": Vector2(0.02, 0.15), "grav": Vector3(0, 0.35, 0), "life": 1.1, "spread": 40.0, "spin": 90.0, "rot": true}
+		"aura": return {"tex": "core", "size": 0.08, "n": 22, "vel": Vector2(0.15, 0.4), "grav": Vector3(0, 0.5, 0), "life": 1.2, "spread": 5.0, "ring": true}
+		"petal": return {"petal": true, "size": 0.2, "n": 24, "vel": Vector2(0.3, 0.8), "grav": Vector3(0, -0.6, 0), "life": 1.2, "spread": 120.0, "spin": 300.0, "rot": true}
+		"frost": return {"tex": "smoke", "size": 0.28, "n": 18, "vel": Vector2(0.02, 0.1), "grav": Vector3(0, -0.3, 0), "life": 1.2, "spread": 40.0, "glint": true}
+		"coin": return {"tex": "core", "size": 0.1, "n": 14, "vel": Vector2(0.6, 1.4), "grav": Vector3(0, -4.0, 0), "life": 0.9, "spread": 35.0, "rot": true}
+	return {"tex": "glow", "size": 0.22, "n": 24, "vel": Vector2(0.05, 0.3), "grav": Vector3(0, 0.9, 0), "life": 0.8, "spread": 30.0}   # fire
+
+static func _col(d: Dictionary, k: String, dflt: Color) -> Color:
+	return Color.from_string(String(d.get(k, "")), dflt)
+
+## the emitter settings of a custom effect (the editor's sliders applied to the shape's preset)
+static func custom_opts(d: Dictionary) -> Dictionary:
+	var o := _preset(String(d.get("shape", "fire")))
+	var sz := clampf(float(d.get("size", 1.0)), 0.3, 2.5); var sp := clampf(float(d.get("speed", 1.0)), 0.2, 2.5)
+	var lf := clampf(float(d.get("life", 1.0)), 0.3, 2.5); var gl := clampf(float(d.get("glow", 0.7)), 0.0, 1.0)
+	o["size"] = float(o["size"]) * sz
+	o["n"] = maxi(3, int(float(o["n"]) * clampf(float(d.get("n", 1.0)), 0.2, 2.5)))
+	o["vel"] = (o["vel"] as Vector2) * sp; o["grav"] = (o["grav"] as Vector3) * sp
+	o["life"] = float(o["life"]) * lf
+	o["spread"] = clampf(float(d.get("spread", 0.3)), 0.0, 1.0) * 180.0
+	var c1 := _col(d, "c1", Color(0.2, 0.9, 0.9)); var c2 := _col(d, "c2", c1)
+	var a := 0.35 + 0.65 * gl
+	if o.has("petal"):
+		var pm := QuadMesh.new(); pm.size = Vector2(0.24, 0.13) * sz; o["mesh"] = pm; o["mat"] = glow_mat("core", false); o["curve"] = shrink(1.0, 0.4)
+	elif not o.has("add"): o["add"] = gl > 0.15
+	o["ramp"] = ramp([Color(c1.r, c1.g, c1.b, a if o.has("rot") or o.has("petal") else 0.0), Color(c1.r, c1.g, c1.b, a), Color(c2.r, c2.g, c2.b, a * 0.8), Color(c2.r, c2.g, c2.b, 0.0)])
+	o["c1"] = c1; o["c2"] = c2
+	return o
+
+## a looping custom effect into a Follow node (L > 0: on a gun of that length; 0: on a character)
+static func custom_into(d: Dictionary, f: Follow, L: float) -> void:
+	var o := custom_opts(d)
+	var at := String(d.get("at", ""))
+	if L > 0.0:
+		if at == "muzzle": o["box"] = Vector3(0.02, 0.02, 0.03); o["pos"] = Vector3(0, 0, -L * 0.5)
+		else: o["box"] = Vector3(0.025, 0.03, L * 0.42)
+		if o.has("arcs"): f.arcs = L; f.arc_col = o["c2"]
+	else:
+		match at:
+			"body": o["box"] = Vector3(0.25, 0.45, 0.15); o["pos"] = Vector3(0, 0.8, 0)
+			"head": o["box"] = Vector3(0.14, 0.06, 0.14); o["pos"] = Vector3(0, 1.95, 0)
+			_: o["box"] = Vector3(0.2, 0.02, 0.2)
+		if o.has("ring") and at != "head" and at != "body": o.erase("box"); o["ring"] = 0.55
+	if not o.has("ring") or o["ring"] is bool: o.erase("ring")
+	var e := emitter(o); f.add_child(e)
+	var ems := [e]
+	if o.has("glint"):                            # frost: ice glints on top of the mist
+		var g := o.duplicate(); g["tex"] = "star"; g["size"] = float(o["size"]) * 0.5; g["n"] = maxi(3, int(o["n"]) / 2); g["add"] = true; g["rot"] = true
+		var e2 := emitter(g); f.add_child(e2); ems.append(e2)
+	if L == 0.0 and bool(d.get("move", false)): f.moving = ems
+
+## a custom kill effect: a burst of the shape, a flash in the first colour (+ a ring for 오라 / 번개)
+static func custom_kill(d: Dictionary, parent: Node, c: Vector3) -> void:
+	var o := custom_opts(d)
+	o["n"] = int(o["n"]) * 2; o["size"] = float(o["size"]) * 1.6
+	var v: Vector2 = o["vel"]; o["vel"] = Vector2(maxf(v.x, 0.4) * 3.0, maxf(v.y, 0.8) * 3.5)
+	o["spread"] = maxf(float(o["spread"]), 60.0)
+	o["expl"] = 0.8; o["sphere"] = 0.25
+	if not o.has("mat"): o["mat"] = glow_mat(String(o.get("tex", "glow")), bool(o.get("add", true)))
+	burst(parent, c, o)
+	pop(parent, c, o["c1"], 1.6 * clampf(float(d.get("size", 1.0)), 0.5, 2.0), 0.3)
+	flash(parent, c, o["c1"], 3.0 * clampf(float(d.get("glow", 0.7)), 0.2, 1.0))
+	var shape := String(d.get("shape", "fire"))
+	if shape in ["aura", "bolt", "frost"]: shock(parent, c - Vector3(0, 1.0, 0), o["c2"], 1.8, 0.5)

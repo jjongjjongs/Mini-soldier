@@ -172,7 +172,9 @@ static func equipped(cat: String) -> String:
 	_load()
 	if cat == "zweapon": return ""
 	if cat == "skin": return skin_id(equipped("body"))
-	return String(_d["equip"].get(cat, DEFAULT_EQUIP[cat]))
+	var e := String(_d["equip"].get(cat, DEFAULT_EQUIP[cat]))
+	if Workshop.is_ws(e) and Workshop.get_item(e).is_empty(): return DEFAULT_EQUIP[cat]    # (deleted in 제작)
+	return e
 
 static func buy(id: String) -> bool:
 	_load()
@@ -204,11 +206,18 @@ static func skin_id(body_id: String) -> String:
 	if Workshop.is_ws(id) and Workshop.get_item(id).is_empty(): return "skin_%s_base" % cls   # (deleted in 제작)
 	return id
 
-## wear a skin made in 제작 (the character must be owned)
-static func equip_ws_skin(ws_id: String) -> bool:
+## wear / use something made in 제작: a skin (its character must be owned) or an effect (weapon / character / kill)
+static func equip_ws(ws_id: String) -> bool:
 	_load()
 	var it := Workshop.get_item(ws_id)
-	if it.is_empty() or it["kind"] != "skin": return false
+	if it.is_empty(): return false
+	if it["kind"] == "effect":
+		var cat := String(it["data"].get("type", "wfx"))
+		if not cat in ["wfx", "cfx", "killfx"]: return false
+		_d["equip"][cat] = ws_id
+		save()
+		return true
+	if it["kind"] != "skin": return false
 	var cls := String(it["data"].get("body", ""))
 	if not owns("body_" + cls): return false
 	_d["equip"]["skin_" + cls] = ws_id

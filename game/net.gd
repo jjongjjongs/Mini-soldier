@@ -63,9 +63,17 @@ static func _pload() -> Array:
 
 func _my_entry() -> Dictionary:
 	return {"name": Profile.nick(), "ready": false, "load": _zload(), "pload": _pload(), "fin": _finishes(),
-		"body": Profile.equipped("body").substr(5), "skin": Profile.equipped("skin"), "skin_data": Workshop.get_item(Profile.equipped("skin")).get("data", {}), "gear": Profile.equipped("gear").substr(5),
+		"body": Profile.equipped("body").substr(5), "skin": Profile.equipped("skin"), "skin_data": Workshop.get_item(Profile.equipped("skin")).get("data", {}), "fx_data": _fx_data(), "gear": Profile.equipped("gear").substr(5),
 		"wfx": Profile.equipped("wfx"), "cfx": Profile.equipped("cfx"), "suit": Profile.equipped("suit"), "kit": Profile.equipped("kit"),
 		"tracer": Profile.equipped("tracer"), "killfx": Profile.equipped("killfx"), "bomb": Profile.equipped("bomb")}
+
+## effects I made in 제작 and wear (id -> data): the others' phones need them to draw them
+static func _fx_data() -> Dictionary:
+	var out := {}
+	for c in ["wfx", "cfx", "killfx"]:
+		var id := Profile.equipped(c)
+		if Workshop.is_ws(id): out[id] = Workshop.get_item(id).get("data", {})
+	return out
 
 ## the finish each weapon I can carry wears (shop finish, or mastery gold)
 static func _finishes() -> Dictionary:

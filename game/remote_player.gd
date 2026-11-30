@@ -45,6 +45,9 @@ func setup(id: int, entry: Dictionary, col: Color) -> RemotePlayer:
 	var sd = entry.get("skin_data", {})
 	_body.skin = Workshop.skin_mats(sd) if sd is Dictionary and not sd.is_empty() else Profile.skin_mats(String(entry.get("skin", "")))
 	_body.gear = String(entry.get("gear", "helmet"))
+	var fxd = entry.get("fx_data", {})
+	if fxd is Dictionary:
+		for k in fxd: if fxd[k] is Dictionary: FxCos.defs[String(k)] = fxd[k]     # their 제작 effects
 	_body.wfx = String(entry.get("wfx", "")); _body.cfx = String(entry.get("cfx", "")); _body.fx_preview = false
 	_body.finishes = entry.get("fin", {})
 	tracer_id = String(entry.get("tracer", "tr_basic")); killfx_id = String(entry.get("killfx", "kill_none"))

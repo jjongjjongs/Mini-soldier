@@ -211,6 +211,6 @@ func _drag(ev: InputEvent) -> void:
 func _save() -> void:
 	Sfx.play("ui")
 	ws_id = Workshop.save_item("skin", _name.text, {"body": _body, "parts": _parts}, ws_id)
-	if Profile.equip_ws_skin(ws_id): WorkshopScreen.toast(get_parent(), "저장하고 장착했어요")
+	if Profile.equip_ws(ws_id): WorkshopScreen.toast(get_parent(), "저장하고 장착했어요")
 	else: WorkshopScreen.toast(get_parent(), "저장했어요 · 이 캐릭터를 사면 입을 수 있어요")
 	queue_free()

@@ -167,7 +167,7 @@ func _refresh() -> void:
 		b.custom_minimum_size = Vector2(150, 56); b.add_theme_font_size_override("font_size", 19)
 		for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, _sb(Color(0.118, 0.086, 0.051) if on else CARD, ACCENT if on else LINE, 2 if on else 1))
 		var cid: String = c[0]
-		b.pressed.connect(func() -> void: Sfx.play("ui"); _cat = cid; _sel = Profile.offers()[0] if cid == "today" else (Profile.items(cid)[0]["id"] if cid == "zweapon" else ("skin_%s_base" % Profile.equipped("body").substr(5) if cid == "skin" and Workshop.is_ws(Profile.equipped("skin")) else Profile.equipped(cid))); _refresh())
+		b.pressed.connect(func() -> void: Sfx.play("ui"); _cat = cid; _sel = Profile.offers()[0] if cid == "today" else (Profile.items(cid)[0]["id"] if cid == "zweapon" else (("skin_%s_base" % Profile.equipped("body").substr(5) if cid == "skin" else Profile.DEFAULT_EQUIP.get(cid, "")) if Workshop.is_ws(Profile.equipped(cid)) else Profile.equipped(cid))); _refresh())
 		_cats_box.add_child(b)
 	_cats_box.add_child(_lbl("\n오늘의 임무 3개를\n모두 깨면 하루 ◆ 120~180", 14, MUTED))
 	for c in _grid.get_children(): c.queue_free()

@@ -14,7 +14,7 @@ const OK := Color(0.21, 0.83, 0.61)
 const BAD := Color(0.94, 0.36, 0.32)
 
 const TABS := [["", "전체"], ["skin", "스킨"], ["effect", "이펙트"], ["gun", "조립"], ["map", "맵"]]
-const READY := ["skin"]                 # kinds whose editor is in this build
+const READY := ["skin", "effect"]                 # kinds whose editor is in this build
 
 var _kind := ""
 var _sel := ""
@@ -81,7 +81,8 @@ func _refresh() -> void:
 
 func _card(it: Dictionary) -> Control:
 	var id: String = it["id"]
-	var worn: bool = it["kind"] == "skin" and Profile.skin_id("body_" + String(it["data"].get("body", ""))) == id
+	var worn: bool = (it["kind"] == "skin" and Profile.skin_id("body_" + String(it["data"].get("body", ""))) == id) \
+		or (it["kind"] == "effect" and Profile.equipped(String(it["data"].get("type", "wfx"))) == id)
 	var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(160, 172)
 	var bd := ACCENT if id == _sel else LINE
 	for s in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(s, WorkshopScreen.sb(CARD, bd, 2 if id == _sel else 1, 10))
@@ -129,19 +130,22 @@ func _side_panel() -> void:
 	_side.add_child(WorkshopScreen.label("· 받은 코드를 복사한 뒤 누르면\n  붙여넣기 칸이 열려요", 13, MUTED))
 	_side.add_child(HSeparator.new())
 	_side.add_child(WorkshopScreen.label("협동 · 대전 방", 16, FG))
-	_side.add_child(WorkshopScreen.label("· 내가 입은 제작 스킨은 같은 방\n  친구 화면에도 그대로 보여요", 13, MUTED))
+	_side.add_child(WorkshopScreen.label("· 내가 쓰는 제작 스킨·이펙트는 같은 방\n  친구 화면에도 그대로 보여요", 13, MUTED))
 
 func _equip(it: Dictionary) -> void:
 	match String(it["kind"]):
+		"effect":
+			Profile.equip_ws(String(it["id"]))
+			WorkshopScreen.toast(self, "장착했어요")
 		"skin":
-			if not Profile.equip_ws_skin(String(it["id"])):
+			if not Profile.equip_ws(String(it["id"])):
 				WorkshopScreen.toast(self, "이 캐릭터를 먼저 상점에서 사야 해요")
 				return
 			WorkshopScreen.toast(self, "장착했어요")
 	_refresh()
 
 func _new() -> void:
-	if _kind == "skin": _open_editor("skin", ""); return
+	if _kind in READY: _open_editor(_kind, ""); return
 	if _kind != "" and not _kind in READY:
 		WorkshopScreen.toast(self, "%s 편집기는 다음 업데이트에 들어가요" % Workshop.KINDS[_kind]); return
 	# 전체: what to make
@@ -165,6 +169,10 @@ func _open_editor(kind: String, id: String) -> void:
 			var ed := SkinEditor.new(); ed.ws_id = id
 			ed.tree_exited.connect(func() -> void: if is_inside_tree(): _sel = ed.ws_id if ed.ws_id != "" else _sel; _refresh())
 			add_child(ed)
+		"effect":
+			var ef := EffectEditor.new(); ef.ws_id = id
+			ef.tree_exited.connect(func() -> void: if is_inside_tree(): _sel = ef.ws_id if ef.ws_id != "" else _sel; _refresh())
+			add_child(ef)
 		_:
 			WorkshopScreen.toast(self, "%s 편집기는 다음 업데이트에 들어가요" % Workshop.KINDS.get(kind, ""))
 
@@ -261,12 +269,25 @@ static func describe(it: Dictionary) -> String:
 				var pi := int(d["parts"][k].get("p", 0))
 				if pi > 0: pats[Workshop.PATTERNS[pi]] = true
 			return "%s · %s" % [CLASS_NAMES.get(String(d.get("body", "")), "?"), " ".join(pats.keys()) if pats.size() else "단색"]
+		"effect":
+			var d: Dictionary = it["data"]
+			var sh := ""
+			for x in FxCos.SHAPES: if x[0] == d.get("shape", ""): sh = x[1]
+			return "%s 이펙트 · %s" % [{"wfx": "무기", "cfx": "캐릭터", "killfx": "처치"}.get(String(d.get("type", "")), "?"), sh]
 	return Workshop.KINDS.get(String(it["kind"]), "")
 
 ## a card picture without 3D: a skin's colours in bands (patterned parts striped)
 static func thumb(it: Dictionary, sz: Vector2) -> Control:
 	var c := Control.new(); c.size = sz; c.custom_minimum_size = sz; c.clip_contents = true; c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bg := ColorRect.new(); bg.color = Color(0.14, 0.16, 0.19); bg.size = sz; bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(bg)
+	if String(it["kind"]) == "effect":           # a glow in the two colours
+		var d: Dictionary = it["data"]
+		bg.color = Color(0.03, 0.05, 0.07)
+		var c1 := Color.from_string(String(d.get("c1", "#ffffff")), Color.WHITE); var c2 := Color.from_string(String(d.get("c2", "#ffffff")), Color.WHITE)
+		var tr := TextureRect.new(); tr.texture = FxCos.tex("glow"); tr.modulate = c2; tr.size = Vector2(sz.y * 1.3, sz.y * 1.3)
+		tr.position = Vector2(sz.x * 0.5 - sz.y * 0.65, -sz.y * 0.15); tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(tr)
+		var tr2 := TextureRect.new(); tr2.texture = FxCos.tex("core" if d.get("shape") != "star" else "star"); tr2.modulate = c1; tr2.size = Vector2(sz.y * 0.7, sz.y * 0.7)
+		tr2.position = Vector2(sz.x * 0.5 - sz.y * 0.35, sz.y * 0.15); tr2.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr2.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(tr2)
 	if String(it["kind"]) == "skin":
 		var parts: Dictionary = it["data"].get("parts", {})
 		var keys := parts.keys()
