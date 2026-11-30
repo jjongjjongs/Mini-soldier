@@ -24,6 +24,9 @@ var _firing := false
 var _fire_t := 0.0
 var _weapon := ""
 var _tag: Label3D
+var tracer_id := "tr_basic"
+var killfx_id := "kill_none"
+var _last_snd := 0
 var _bar: Label3D
 
 func setup(id: int, entry: Dictionary, col: Color) -> RemotePlayer:
@@ -36,6 +39,7 @@ func setup(id: int, entry: Dictionary, col: Color) -> RemotePlayer:
 	_body.gear = String(entry.get("gear", "helmet"))
 	_body.wfx = String(entry.get("wfx", "")); _body.cfx = String(entry.get("cfx", "")); _body.fx_preview = false
 	_body.finishes = entry.get("fin", {})
+	tracer_id = String(entry.get("tracer", "tr_basic")); killfx_id = String(entry.get("killfx", "kill_none"))
 	add_child(_body)
 	var suit: Color = Profile.item(String(entry.get("suit", ""))).get("col", Color(0.95, 0.62, 0.24))
 	var kit: Color = Profile.item(String(entry.get("kit", ""))).get("col", Color(0, 0, 0, 0))
@@ -83,14 +87,17 @@ func _physics_process(dt: float) -> void:
 	if not downed:
 		_body.set_crouch(_crouch)
 		_body.drive(_loco, true)
-	if _firing and alive:
-		_fire_t -= dt
-		if _fire_t <= 0.0:
-			var w := Weapons.get_w(_weapon)
-			_fire_t = 60.0 / maxf(30.0, float(w.get("rpm", 300)))
-			var snd := "shot_" + _weapon if Sfx.has("shot_" + _weapon) else "shot"
-			Sfx.play_at(snd, global_position, -4.0)
-			if _body.has_method("shoot"): _body.shoot()
+
+
+## a shot this teammate fired: their tracer style from the muzzle to where it hit, the gun's sound, the recoil
+func shot(a: Vector3, b: Vector3) -> void:
+	if not alive: return
+	FxCos.tracer(tracer_id, get_tree().current_scene, a, b)
+	if Time.get_ticks_msec() - _last_snd > 45:                 # pellets of one blast: one sound
+		_last_snd = Time.get_ticks_msec()
+		var snd := "shot_" + _weapon if Sfx.has("shot_" + _weapon) else "shot"
+		Sfx.play_at(snd, global_position, -4.0)
+		_body.shoot()
 
 ## zombies on the host hurt teammates through this (the hit lands on the teammate's own phone)
 func take_damage(dmg: int) -> void:

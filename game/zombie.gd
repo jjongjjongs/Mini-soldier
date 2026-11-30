@@ -284,7 +284,7 @@ func _die() -> void:
 		if _last_head: Controls.headshots += 1
 	Controls.points += kill_points + (5 if _last_head else 0)       # shared: everyone earns it
 	if Net.game:
-		Net.game.earn(kill_points + (5 if _last_head else 0)); Net.game.credit(_last_by, _last_head)
+		Net.game.earn(kill_points + (5 if _last_head else 0)); Net.game.credit(_last_by, _last_head, global_position)
 		Net.game.zombie_event(self, "die")
 	Sfx.play_at("die", global_position)
 	died.emit()

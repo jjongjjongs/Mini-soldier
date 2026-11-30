@@ -47,7 +47,8 @@ static func _zload() -> Array:
 func _my_entry() -> Dictionary:
 	return {"name": Profile.nick(), "ready": false, "load": _zload(), "fin": _finishes(),
 		"body": Profile.equipped("body").substr(5), "skin": Profile.equipped("skin"), "gear": Profile.equipped("gear").substr(5),
-		"wfx": Profile.equipped("wfx"), "cfx": Profile.equipped("cfx"), "suit": Profile.equipped("suit"), "kit": Profile.equipped("kit")}
+		"wfx": Profile.equipped("wfx"), "cfx": Profile.equipped("cfx"), "suit": Profile.equipped("suit"), "kit": Profile.equipped("kit"),
+		"tracer": Profile.equipped("tracer"), "killfx": Profile.equipped("killfx")}
 
 ## the finish each weapon I can carry wears (shop finish, or mastery gold)
 static func _finishes() -> Dictionary:
@@ -242,6 +243,11 @@ func back_to_room() -> void:
 @rpc("any_peer", "unreliable_ordered")
 func p_state(d: PackedFloat32Array, w: String) -> void:
 	if game: game.on_player_state(multiplayer.get_remote_sender_id(), d, w)
+
+## one shot of a teammate: muzzle -> where it landed (their tracer style is in the lobby entry)
+@rpc("any_peer", "unreliable")
+func p_shot(a: Vector3, b: Vector3) -> void:
+	if game: game.on_player_shot(multiplayer.get_remote_sender_id(), a, b)
 
 @rpc("any_peer", "reliable")
 func p_event(kind: String, a: Array) -> void:

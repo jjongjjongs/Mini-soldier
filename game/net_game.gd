@@ -83,6 +83,9 @@ func _physics_process(dt: float) -> void:
 func on_player_state(id: int, d: PackedFloat32Array, w: String) -> void:
 	if puppets.has(id): (puppets[id] as RemotePlayer).state(d, w)
 
+func on_player_shot(id: int, a: Vector3, b: Vector3) -> void:
+	if puppets.has(id): (puppets[id] as RemotePlayer).shot(a, b)
+
 func on_player_event(_id: int, kind: String, a: Array) -> void:
 	match kind:
 		"nade": NetFx.play_world(main, ["nade", a[0], a[1]])
@@ -207,8 +210,12 @@ func earn(n: int) -> void:
 func zone_opened(wave: int) -> void:
 	if Net.is_host(): Net.h_event.rpc("zone", [wave])
 
-func credit(by: Node, head: bool) -> void:
+func credit(by: Node, head: bool, at := Vector3.ZERO) -> void:
 	if by is RemotePlayer: Net.h_event.rpc_id((by as RemotePlayer).peer, "kill", [head])
+	# everyone else sees the killer's kill effect where the zombie fell (the host played its own already)
+	var killer := (by as RemotePlayer).peer if by is RemotePlayer else 1
+	if by is RemotePlayer or by == player: Net.h_event.rpc("killfx", [killer, at])
+	if by is RemotePlayer: _play_killfx(killer, at)
 
 func _end(win: bool) -> void:
 	_ended = true
@@ -259,3 +266,9 @@ func on_hevent(kind: String, a: Array) -> void:
 			_ended = true
 			if not Controls.game_over: Controls.end_run(bool(a[0]))
 		"fx": NetFx.play_world(main, a)
+		"killfx": _play_killfx(int(a[0]), a[1])
+
+func _play_killfx(killer: int, at: Vector3) -> void:
+	var id := Profile.equipped("killfx") if killer == Net.me() else String(Net.lobby.get(killer, {}).get("killfx", "kill_none"))
+	if id == "kill_none" or id == "": return
+	FxCos.kill(id, main, at, Color(0.35, 0.55, 0.28))

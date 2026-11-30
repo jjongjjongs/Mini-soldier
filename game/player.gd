@@ -767,6 +767,7 @@ func _impact(pos: Vector3) -> void:
 
 func _tracer(a: Vector3, b: Vector3) -> void:
 	FxCos.tracer(Profile.equipped("tracer"), get_tree().current_scene, a, b)
+	if Net.game: Net.p_shot.rpc(_muzzle.global_position, b)       # co-op: teammates see the shot in my tracer style
 	return
 	var m := MeshInstance3D.new()
 	var bm := BoxMesh.new(); bm.size = Vector3(0.03, 0.03, (b - a).length()); m.mesh = bm
