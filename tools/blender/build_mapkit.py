@@ -160,5 +160,14 @@ box(V((0, 0, 1.5)), (4.0, 4.0, 0.3), g["CONC"], b=0.03)
 for sx in (-1.8, 1.8):
     for sy in (-1.8, 1.8): box(V((sx, sy, 0.7)), (0.3, 0.3, 1.4), g["CONC2"], b=0)
 export("platform", "2층 발판", "바닥·도로", "conc")
+# ---------------------------------------------------------------- 2nd batch: open / climbable (tools/blender/mapkit_v2.py)
+sys.path.insert(0, HERE)
+import mapkit_v2
+for oid, (name, cat, main, fn) in mapkit_v2.define(g).items():
+    random.seed(4); g["SLOPES"] = []
+    fn()
+    sl = list(g["SLOPES"])
+    export(oid, name, cat, main)
+    if sl: META[oid]["slopes"] = sl
 json.dump(META, open(OUTD + "/mapkit.json", "w"), indent=1, ensure_ascii=False)
 print("WROTE", len(META))

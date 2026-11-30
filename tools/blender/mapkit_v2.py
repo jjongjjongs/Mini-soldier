@@ -9,6 +9,10 @@ CAM2 = {}                          # a second mockup angle (-- render alt)
 CAM = {}                           # id -> camera direction (x, y) for the mockup render (default: from -y / +x)
 def define(g):
     box, cyl, mat = g["box"], g["cyl"], g["mat"]
+    g.setdefault("SLOPES", [])
+    def slope(start, rz, run, rise, width, z0=0.0):
+        """the game puts an invisible wedge here, through the front edge of every step: smooth to walk, bots path over it"""
+        g["SLOPES"].append([round(start.x, 3), round(start.y, 3), round(z0, 3), round(rz, 4), round(run, 3), round(rise, 3), round(width, 3)])
     CONC, CONC2, STEEL, BLK, HOLE, GLASS, FRAME, WOOD = g["CONC"], g["CONC2"], g["STEEL"], g["BLK"], g["HOLE"], g["GLASS"], g["FRAME"], mat("wood", (0.4, 0.3, 0.2))
     CONT = g["CONT"]; YEL = g["YELLOW"]; BRICK = g["BRICK"]; PL = g["PLAST"]; AWN = g["AWN"]; WHITE = g["WHITE"]
     RUSTR = mat("rustroof", (0.45, 0.42, 0.38), 0.7, 0.4, grime=0.5)
@@ -43,6 +47,7 @@ def define(g):
         for k in range(n):
             box(base + f * (k * run_per + run_per / 2) + V((0, 0, (k + 1) * step - 0.03)), (run_per + 0.02, width, 0.05), STEEL, rz=rz, b=0)
         L = n * run_per; ang = math.atan2(rise, L); Ls = math.hypot(rise, L)
+        slope(base - f * run_per + V((0, 0, 0)), rz, L, n * step, width, base.z)
         for sd in (-1, 1):
             mid = base + f * (L / 2) + s * sd * (width / 2 + 0.03) + V((0, 0, rise / 2))
             box(mid, (Ls, 0.04, 0.18), YEL, rz=rz, ry=-ang, b=0)                              # stringer
@@ -76,6 +81,7 @@ def define(g):
         """concrete stairs along +x: treads with a dark nosing, smooth sloped side walls with a steel hand rail on top,
         a landing slab on columns (open underneath) with rails on its far sides"""
         n = int(round(rise / 0.2)); tr = 0.3; L = n * tr
+        slope(V((x0 - tr, 0, 0)), 0.0, L, n * 0.2, width)
         NOSE = mat("nosing", (0.2, 0.2, 0.21), 0.6, 0.3, grime=0.2)
         for k in range(n):
             h = (k + 1) * 0.2
@@ -97,7 +103,8 @@ def define(g):
         return L
 
     def rail(a, b_, h=1.0, m=None, post=1.5):
-        m = m or STEEL; d = b_ - a; L = d.length; yaw = math.atan2(d.y, d.x)
+        # "rail": thin but solid in the game (the export keeps rails colliding)
+        m = m or mat("rail", (0.55, 0.56, 0.58), 0.35, 0.8, grime=0.3); d = b_ - a; L = d.length; yaw = math.atan2(d.y, d.x)
         box((a + b_) / 2 + V((0, 0, h)), (L, 0.05, 0.05), m, rz=yaw, b=0)
         box((a + b_) / 2 + V((0, 0, h * 0.5)), (L, 0.03, 0.03), m, rz=yaw, b=0)
         n = max(1, int(L / post))
@@ -116,16 +123,17 @@ def define(g):
         container_shell(V((0, 0, 2.6)), CONT[2], door_open=True)
         for x in (-2.9, 2.9):                                                                # corner castings
             for y in (-1.15, 1.15): box(V((x, y, 2.6)), (0.2, 0.2, 0.16), BLK, b=0)
-        steel_stairs(V((4.3, 1.75, 0)), 5.2, rz=math.pi, width=0.9)                            # along the long side, up to the back end
-        box(V((-3.5, 1.75, 5.17)), (1.2, 1.0, 0.06), STEEL, b=0)                              # landing onto the roof
+        steel_stairs(V((6.48, 1.95, 0)), 5.2, rz=math.pi, width=1.4)                           # along the long side (1.4 m: bots path up it)
+        box(V((-1.9, 1.95, 5.17)), (2.2, 1.4, 0.06), STEEL, b=0)                              # landing beside the roof, step across
+        rail(V((-3.0, 2.65, 5.2)), V((-0.8, 2.65, 5.2))); rail(V((-3.0, 1.25, 5.2)), V((-3.0, 2.65, 5.2)))
         rail(V((-3.0, -1.2, 5.2)), V((3.0, -1.2, 5.2)))                                       # rail round the roof (stair corner open)
-        rail(V((3.0, -1.2, 5.2)), V((3.0, 1.2, 5.2))); rail(V((3.0, 1.2, 5.2)), V((-2.2, 1.2, 5.2)))
+        rail(V((3.0, -1.2, 5.2)), V((3.0, 1.2, 5.2))); rail(V((3.0, 1.2, 5.2)), V((-0.8, 1.2, 5.2)))
     CAM["container_stack"] = (0.6, 1.0)
     O["container_stack"] = ("컨테이너 2단 + 계단", "엄폐물", "k1", container_stack)
     # ---------------------------------------------------------------- buildings you can enter
     def shop_open():
         W, D, H1, H = 9.0, 8.0, 3.4, 6.8; t = 0.25
-        box(V((0, 0, 0.1)), (W, D, 0.2), mat("tile", (0.62, 0.6, 0.55), grime=0.3), b=0)                # floor
+        box(V((0, 0, 0.02)), (W, D, 0.04), mat("tile", (0.62, 0.6, 0.55), grime=0.3), b=0)               # floor (flush: no lip to trip on)
         box(V((0, -D / 2 + t / 2, H1 / 2)), (W, t, H1), BRICK, b=0)                             # back wall (y-)
         for sx in (-1, 1): box(V((sx * (W / 2 - t / 2), 0, H1 / 2)), (t, D, H1), BRICK, b=0)    # side walls
         for x in (-W / 2 + 0.3, -1.4, 1.4, W / 2 - 0.3): box(V((x, D / 2 - 0.25, H1 / 2)), (0.5, 0.5, H1), CONC, b=0)   # front pillars, open shopfront
@@ -177,11 +185,11 @@ def define(g):
             for y in (-1, 1): box(V((x * s_ / 2, y * s_ / 2, h + 1.6)), (0.12, 0.12, 2.2), WOOD, b=0)   # roof posts
         box(V((0, 0, h + 2.75)), (s_ + 1.0, s_ + 1.0, 0.12), RUSTR, b=0)                       # roof
         box(V((1.0, -1.0, h + 2.4)), (0.6, 0.3, 0.4), BLK, b=0)                                # searchlight
-        steel_stairs(V((-s_ / 2 - 0.2 - 5.6, s_ / 2 - 0.5, 0)), h, rz=0.0, width=0.9, run_per=0.28, step=0.2)   # up to the gap
+        steel_stairs(V((-s_ / 2 - 0.2 - 5.6, s_ / 2 - 0.75, 0)), h, rz=0.0, width=1.4, run_per=0.28, step=0.2)   # up to the open side
     O["watchtower"] = ("감시탑", "건물", "wood", watchtower)
     # ---------------------------------------------------------------- walls with openings
     def wall_door():
-        L, H, t = 4.0, 3.0, 0.3; dw, dh = 1.2, 2.2
+        L, H, t = 4.0, 3.0, 0.3; dw, dh = 1.5, 2.3                                           # 1.5 m: wide enough for the bots' navmesh
         side = (L - dw) / 2
         for sx in (-1, 1): box(V((sx * (dw / 2 + side / 2), 0, H / 2)), (side, t, H), CONC2, b=0)
         box(V((0, 0, dh + (H - dh) / 2)), (dw, t, H - dh), CONC2, b=0)
@@ -210,6 +218,7 @@ def define(g):
             for sy in (-1, 1): box(V((sx * (span / 2 - 0.5), sy * (w / 2 - 0.4), (h - 0.4) / 2)), (0.5, 0.5, h - 0.4), CONC2, b=0)   # pillars
             # stairs down both ends (along x, away from the deck)
             n = int(round(h / 0.2)); L = n * 0.3
+            slope(V((sx * (span / 2 + L + 0.3), 0, 0)), math.pi if sx > 0 else 0.0, L, h, w * 0.8)
             for k in range(n):
                 hk = h - (k + 1) * 0.2 + 0.2
                 cx = sx * (span / 2 + k * 0.3 + 0.15)

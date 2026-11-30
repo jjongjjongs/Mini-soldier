@@ -64,7 +64,23 @@ static func make(o: Array, editor := false) -> Node3D:
 			dm.albedo_texture = _grime_tex(); dm.uv1_triplanar = true; dm.uv1_world_triplanar = true; dm.uv1_scale = Vector3.ONE * 0.12
 			g.set_surface_override_material(s, dm)
 		if is_col and solid: g.create_trimesh_collision()
+	if solid:
+		for sl in info(id).get("slopes", []): root.add_child(_slope(sl))
 	return root
+
+## stairs walk as a smooth slope: an invisible wedge through the front edge of every step (from mapkit.json, Blender
+## coords: start x, y, ground z, direction rz, run, rise, width) - no stepping jitter, and the navmesh goes over it
+static func _slope(sl: Array) -> StaticBody3D:
+	var S := Vector3(float(sl[0]), float(sl[2]), -float(sl[1]))
+	var rz := float(sl[3]); var run := float(sl[4]); var rise := float(sl[5]); var w := float(sl[6]) * 0.5
+	var d := Vector3(cos(rz), 0, -sin(rz)); var sd := d.cross(Vector3.UP).normalized()
+	var E := S + d * run
+	var pts := PackedVector3Array([S + sd * w, S - sd * w, E + sd * w, E - sd * w,
+		E + sd * w + Vector3(0, rise, 0), E - sd * w + Vector3(0, rise, 0)])
+	var sh := ConvexPolygonShape3D.new(); sh.points = pts
+	var cs := CollisionShape3D.new(); cs.shape = sh
+	var sb := StaticBody3D.new(); sb.name = "StairSlope"; sb.add_child(cs)
+	return sb
 
 ## a concrete ramp (wedge) rising toward local -Z: walkable slope, the way onto platforms / containers
 static func _ramp(c: Color, solid: bool) -> Node3D:
