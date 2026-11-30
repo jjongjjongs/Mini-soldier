@@ -81,6 +81,8 @@ def define(g):
     O["shelf_boxes"] = ("철제 선반 + 상자", "소품", "galv", lambda: shelf())
     O["shelf_closed"] = ("철제 선반 (옆·뒤 막힘, 직사각형)", "소품", "shelfgrey", lambda: shelf(2.0, 0.6, 2.0, 4, 5, True))
     O["shelf_long"] = ("낮고 긴 철제 선반 (가로 3m)", "소품", "shelfgrey", lambda: shelf(3.0, 0.5, 1.2, 3, 6, True))
+    O["shelf_tall_frame"] = ("철제 선반 · 뼈대 (2×0.6×2m)", "소품", "galv", lambda: shelf(2.0, 0.6, 2.0, 4, 5))
+    O["shelf_long_frame"] = ("낮고 긴 철제 선반 · 뼈대 (3×0.5×1.2m)", "소품", "galv", lambda: shelf(3.0, 0.5, 1.2, 3, 6))
     def pallet_rack(W=2.8, D=1.1, H=3.6, seed=4):
         random.seed(seed)
         for x in (-W / 2, W / 2):                                                           # blue uprights with bracing
@@ -199,7 +201,7 @@ def define(g):
         for o in set(bpy.data.objects) - o_before: o.location += V((-2.2, 2.2, 0)); o.rotation_euler.z += math.pi
     O["room_demo"] = ("배치 예: 사무실·교실", "", "", classroom)
     CAM.update({"drum1": (0.9, -1.1, 0.8), "shelf_boxes": (0.6, -1.2, 0.9), "pallet_rack": (0.6, -1.2, 0.9), "window": (0.4, -1.2, 0.85),
-                "window_broken": (-0.4, 1.2, 0.85), "lockers": (0.6, -1.1, 0.85), "desk_office": (0.7, -1.1, 0.75), "desk_school": (0.8, -1.1, 0.8), "shelf_closed": (0.6, -1.2, 0.9), "shelf_long": (0.5, -1.2, 0.9),
+                "window_broken": (-0.4, 1.2, 0.85), "lockers": (0.6, -1.1, 0.85), "desk_office": (0.7, -1.1, 0.75), "desk_school": (0.8, -1.1, 0.8), "shelf_closed": (0.6, -1.2, 0.9), "shelf_long": (0.5, -1.2, 0.9), "shelf_tall_frame": (0.6, -1.2, 0.9), "shelf_long_frame": (0.5, -1.2, 0.9),
                 "chair_office": (0.8, -1.1, 0.8), "chair_fold": (0.8, -1.0, 0.8), "room_demo": (0.5, -1.1, 0.75), "drum_colors": (0.4, -1.1, 0.8)})
     return O
 
