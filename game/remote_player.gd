@@ -28,11 +28,18 @@ var _bar: Label3D
 
 func setup(id: int, entry: Dictionary, col: Color) -> RemotePlayer:
 	peer = id; pname = String(entry.get("name", "?")); color = col
+	# dressed exactly like the teammate dresses on their own phone: character, skin, gear, suit / kit colours,
+	# weapon + character effects, gun finishes
 	_body = Soldier.new()
 	_body.body = String(entry.get("body", "rookie"))
 	_body.skin = Profile.skin_mats(String(entry.get("skin", "")))
+	_body.gear = String(entry.get("gear", "helmet"))
+	_body.wfx = String(entry.get("wfx", "")); _body.cfx = String(entry.get("cfx", "")); _body.fx_preview = false
+	_body.finishes = entry.get("fin", {})
 	add_child(_body)
-	_body.setup(Color(0.22, 0.37, 0.75))
+	var suit: Color = Profile.item(String(entry.get("suit", ""))).get("col", Color(0.95, 0.62, 0.24))
+	var kit: Color = Profile.item(String(entry.get("kit", ""))).get("col", Color(0, 0, 0, 0))
+	_body.setup(suit, kit)
 	var load: Array = entry.get("load", ["m4"])
 	_set_weapon(String(load[0]) if load.size() else "m4")
 	_tag = Label3D.new(); _tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _tag.no_depth_test = true; _tag.fixed_size = true

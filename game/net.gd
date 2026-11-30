@@ -45,8 +45,17 @@ static func _zload() -> Array:
 	return (Controls.loadout if Controls.zmode else Controls.zloadout).duplicate()
 
 func _my_entry() -> Dictionary:
-	return {"name": Profile.nick(), "ready": false, "load": _zload(),
-		"body": Profile.equipped("body").substr(5), "skin": Profile.equipped("skin")}
+	return {"name": Profile.nick(), "ready": false, "load": _zload(), "fin": _finishes(),
+		"body": Profile.equipped("body").substr(5), "skin": Profile.equipped("skin"), "gear": Profile.equipped("gear").substr(5),
+		"wfx": Profile.equipped("wfx"), "cfx": Profile.equipped("cfx"), "suit": Profile.equipped("suit"), "kit": Profile.equipped("kit")}
+
+## the finish each weapon I can carry wears (shop finish, or mastery gold)
+static func _finishes() -> Dictionary:
+	var out := {}
+	for w in Weapons.ORDER_PRIMARY + Weapons.ORDER_SECONDARY + Weapons.ORDER_MELEE + Weapons.ORDER_ZOMBIE:
+		out[w] = "fin_gold" if Profile.finish_for(w) == Profile.GOLD else Profile.equipped("finish")
+	if out.is_empty(): out["*"] = Profile.equipped("finish")
+	return out
 
 # ------------------------------------------------------------------ room lifecycle
 func host_room() -> bool:
@@ -183,14 +192,17 @@ func _sync_lobby(l: Dictionary, s: Dictionary) -> void:
 ## a player changed its ready flag / loadout
 func set_ready(r: bool) -> void:
 	if mode == "host": lobby[1]["ready"] = true; return
-	_ready_changed.rpc_id(1, r, _zload())
+	var e := _my_entry(); e.erase("ready"); e.erase("name")
+	_ready_changed.rpc_id(1, r, _zload(), e)       # (looks may have changed in the shop since joining)
 
 @rpc("any_peer", "reliable")
-func _ready_changed(r: bool, load: Array) -> void:
+func _ready_changed(r: bool, load: Array, entry_update := {}) -> void:
 	if mode != "host": return
 	var id := multiplayer.get_remote_sender_id()
 	if not lobby.has(id): return
 	lobby[id]["ready"] = r; lobby[id]["load"] = load
+	var me2: Dictionary = entry_update
+	for k in me2: lobby[id][k] = me2[k]
 	_sync_lobby.rpc(lobby, settings)
 
 func set_settings(map: String, diff: String, waves: int) -> void:

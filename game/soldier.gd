@@ -86,6 +86,7 @@ var _base := "?"
 var _team := Color(0.8, 0.4, 0.3)
 var _kit := Color(0, 0, 0, 0)      # helmet / plate carrier colour (alpha 0 = team-tinted default)
 var cosmetic := false              # the player's own soldier: wear the shop finish on guns
+var finishes := {}                 # a co-op teammate: weapon id -> finish id ("*" = any weapon)
 var body := "rookie"               # one of BODIES (all on the same skeleton)
 var gun_k := 1.0                   # weapon size multiplier (the chunky mini holds bigger guns)
 static var test_body := ""
@@ -473,6 +474,7 @@ func set_weapon(id: String) -> void:
 	if is_instance_valid(_wfx_node): _wfx_node.queue_free()
 	if wfx != "" and wfx != "wfx_none": _wfx_node = FxCos.weapon_fx(wfx, _gun, L, 1.8)
 	if cosmetic: Profile.apply_finish(m, "", id)
+	elif not finishes.is_empty(): Profile.apply_finish(m, String(finishes.get(id, finishes.get("*", ""))), id)
 
 # anchor [from-butt fraction, height fraction] -> holder space (barrel -Z, butt +Z)
 func _anchor(key: String) -> Vector3:
