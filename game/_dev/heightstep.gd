@@ -8,7 +8,7 @@ func _run() -> void:
 	for i in 10: await process_frame
 	me.add_obj("crate")
 	for i in 3: await process_frame
-	for t in ["+.05", "+.05", "+.05", "+.5", "-.05", "+.1", "+.1"]:
+	for t in ["+.1", "+.1", "+.1", "+.5", "-.1", "+.1", "+.1"]:
 		for b in me.find_children("*", "Button", true, false):
 			if (b as Button).text == t and (b as Button).is_visible_in_tree():
 				(b as Button).pressed.emit(); break

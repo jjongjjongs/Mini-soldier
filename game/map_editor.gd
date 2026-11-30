@@ -456,12 +456,12 @@ func _panel_right() -> void:
 		for a in [["X", 1], ["높이", 2], ["Z", 3]]:
 			var h := _row(String(a[0]))
 			var k: int = a[1]
-			var step := 0.5 if k == 2 else st                # big step / fine step (높이: 5 cm, X·Z: 10 cm)
-			var fine := 0.05 if k == 2 else 0.1
+			var step := 0.5 if k == 2 else st                # big step / fine step (10 cm)
+			var fine := 0.1
 			var nb := func(x: float) -> String: return {1.0: "1", 0.5: ".5", 0.1: ".1", 0.05: ".05"}.get(x, str(x))
 			_small(h, "-" + nb.call(step), func() -> void: _setv(k, snappedf(maxf(-50.0, float(o[k]) - step), 0.01)), 30)
 			_small(h, "-" + nb.call(fine), func() -> void: _setv(k, snappedf(maxf(-50.0, float(o[k]) - fine), 0.01)), 36)
-			var v := WorkshopScreen.label(("%.2f" if k == 2 else "%.1f") % float(o[k]), 15, FG); v.custom_minimum_size = Vector2(40, 0); v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(v)
+			var v := WorkshopScreen.label("%.1f" % float(o[k]), 15, FG); v.custom_minimum_size = Vector2(40, 0); v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(v)
 			_small(h, "+" + nb.call(fine), func() -> void: _setv(k, snappedf(minf(50.0, float(o[k]) + fine), 0.01)), 36)
 			_small(h, "+" + nb.call(step), func() -> void: _setv(k, snappedf(minf(50.0, float(o[k]) + step), 0.01)), 30)
 		var tilts := [["회전", 4, 0.0, 360.0]]
