@@ -28,7 +28,7 @@ static func analyze(world: World3D, bounds: Rect2) -> void:
 			# every walkable layer under this column (street, bridge / roof above it)
 			var top := 40.0
 			for layer in 3:
-				var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, top, z), Vector3(x, -10, z)))
+				var h := sp.intersect_ray(_q(Vector3(x, top, z), Vector3(x, -10, z)))
 				if h.is_empty(): break
 				var hp: Vector3 = h["position"]
 				if (h["normal"] as Vector3).y > 0.8 and _headroom(sp, hp):
@@ -39,11 +39,11 @@ static func analyze(world: World3D, bounds: Rect2) -> void:
 	ms = (Time.get_ticks_usec() - t0) / 1000.0
 
 static func _headroom(sp: PhysicsDirectSpaceState3D, p: Vector3) -> bool:
-	var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.1, 0), p + Vector3(0, 2.0, 0)))
+	var h := sp.intersect_ray(_q(p + Vector3(0, 0.1, 0), p + Vector3(0, 2.0, 0)))
 	return h.is_empty()
 
 static func _blocked(sp: PhysicsDirectSpaceState3D, from: Vector3, d: Vector3, L: float) -> float:
-	var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + d * L))
+	var h := sp.intersect_ray(_q(from, from + d * L))
 	return from.distance_to(h["position"]) if not h.is_empty() else L
 
 static func _add(sp: PhysicsDirectSpaceState3D, p: Vector3) -> void:
@@ -82,7 +82,7 @@ static func _mark_high(sp: PhysicsDirectSpaceState3D) -> void:
 		# ground 4-8 m out in some direction is >= 2 m lower and visible from here
 		for d in DIRS:
 			for r in [4.0, 7.0]:
-				var g := sp.intersect_ray(PhysicsRayQueryParameters3D.create(p + d * r + Vector3(0, 0.5, 0), p + d * r + Vector3(0, -12, 0)))
+				var g := sp.intersect_ray(_q(p + d * r + Vector3(0, 0.5, 0), p + d * r + Vector3(0, -12, 0)))
 				if g.is_empty(): continue
 				var gp: Vector3 = g["position"]
 				if p.y - gp.y >= 2.0 and _blocked(sp, p + Vector3(0, 1.6, 0), (gp + Vector3(0, 1.0, 0) - p - Vector3(0, 1.6, 0)).normalized(),
@@ -153,3 +153,8 @@ static func counts() -> Dictionary:
 		if e["choke"]: c["choke"] += 1
 		if e["high"]: c["high"] += 1
 	return c
+
+## rays of the analysis see what shots see: layer 1 only (chain-link fences / invisible zone walls on layer 2 are no cover)
+static func _q(a: Vector3, b: Vector3) -> PhysicsRayQueryParameters3D:
+	var q := PhysicsRayQueryParameters3D.create(a, b); q.collision_mask = 1
+	return q

@@ -151,7 +151,13 @@ func _obb(i: int) -> Array:              # [centre, basis (scaled), half size]
 	var c := Vector3(float(o[1]), float(o[2]), float(o[3])) + b * (Vector3(float(off[0]), 0, float(off[1])) * k) + Vector3(0, h.y, 0)
 	return [c, b, h]
 
+var _wires: Node3D
+func _update_wires() -> void:
+	if is_instance_valid(_wires): _wires.queue_free()
+	_wires = MapKit.wires(_d["objs"], _nodes); _world.add_child(_wires)
+
 func _update_sel() -> void:
+	_update_wires()
 	_selbox.visible = _sel >= 0
 	_sel_lbl.visible = _sel >= 0
 	if _sel >= 0:
@@ -303,8 +309,7 @@ func add_obj(id: String) -> void:
 	_push_undo()
 	var p := _target
 	if _grid: p.x = round(p.x); p.z = round(p.z)
-	var o := [id, snappedf(p.x, 0.5), 0.0, snappedf(p.z, 0.5), 0.0, 1.0, "", true]
-	if MapKit.is_marker(id): o[7] = false
+	var o := [id, snappedf(p.x, 0.5), 0.0, snappedf(p.z, 0.5), 0.0, 1.0, "", MapKit.default_mode(id)]
 	_d["objs"].append(o)
 	var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
 	_sel = _d["objs"].size() - 1
@@ -471,12 +476,12 @@ func _panel_right() -> void:
 				var hv: String = h2
 				b.pressed.connect(func() -> void: Sfx.play("ui"); _setv(6, hv, true))
 				g.add_child(b)
-			_right.add_child(WorkshopScreen.label("성질", 14, MUTED))
+			_right.add_child(WorkshopScreen.label("성질 · 철망: 사람만 막고 총알은 통과", 14, MUTED))
 			var hp := HBoxContainer.new(); hp.add_theme_constant_override("separation", 6); _right.add_child(hp)
-			for t in [[true, "단단함 (막음)"], [false, "장식만 (통과)"]]:
-				var on: bool = bool(o[7]) == t[0]
-				var b := WorkshopScreen.button(t[1], on, 13); b.custom_minimum_size = Vector2(118, 36)
-				var val: bool = t[0]
+			for t in [[1, "단단함"], [2, "철망"], [0, "장식만"]]:
+				var on: bool = int(o[7]) == t[0]
+				var b := WorkshopScreen.button(t[1], on, 13); b.custom_minimum_size = Vector2(76, 36)
+				var val: int = t[0]
 				b.pressed.connect(func() -> void: Sfx.play("ui"); _setv(7, val, true))
 				hp.add_child(b)
 		else:

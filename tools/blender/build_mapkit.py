@@ -169,5 +169,14 @@ for oid, (name, cat, main, fn) in mapkit_v2.define(g).items():
     sl = list(g["SLOPES"])
     export(oid, name, cat, main)
     if sl: META[oid]["slopes"] = sl
+# ---------------------------------------------------------------- 3rd batch (tools/blender/mapkit_v3.py)
+import mapkit_v3
+for oid, (name, cat, main, fn) in mapkit_v3.define(g).items():
+    if oid in mapkit_v3.SKIP: continue
+    random.seed(4)
+    fn()
+    export(oid, name, cat, main)
+    if oid in mapkit_v3.SOLID: META[oid]["solid"] = mapkit_v3.SOLID[oid]
+    if oid == "utility_pole": META[oid]["wire"] = [[-1.0, 8.64, 0.0], [0.0, 8.64, 0.0], [1.0, 8.64, 0.0]]   # insulators (game axes)
 json.dump(META, open(OUTD + "/mapkit.json", "w"), indent=1, ensure_ascii=False)
 print("WROTE", len(META))

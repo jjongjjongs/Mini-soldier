@@ -41,7 +41,8 @@ static func make(o: Array, editor := false) -> Node3D:
 	root.rotation_degrees.y = float(o[4])
 	root.scale = Vector3.ONE * float(o[5])
 	var col := Color.from_string(String(o[6]), Color(0, 0, 0, 0)) if String(o[6]) != "" else Color(0, 0, 0, 0)
-	var solid := bool(o[7]) if o.size() > 7 else true
+	var mode := int(o[7]) if o.size() > 7 else 1          # 0 decoration, 1 solid, 2 chain-link (stops bodies, not shots)
+	var solid := mode != 0
 	if id == "ramp":
 		root.add_child(_ramp(col if col.a > 0 else Color(0.55, 0.54, 0.5), solid))
 		return root
@@ -63,13 +64,88 @@ static func make(o: Array, editor := false) -> Node3D:
 			if col.a > 0 and sm.resource_name.split(".")[0] == main: dm.albedo_color = col
 			dm.albedo_texture = _grime_tex(); dm.uv1_triplanar = true; dm.uv1_world_triplanar = true; dm.uv1_scale = Vector3.ONE * 0.12
 			g.set_surface_override_material(s, dm)
-		if is_col and solid: g.create_trimesh_collision()
+		if is_col and solid:
+			g.create_trimesh_collision()
+			if mode == 2:                                   # layer 2: bodies collide (mask), shots / sight rays (mask 1) pass
+				for sb in g.get_children():
+					if sb is StaticBody3D: (sb as StaticBody3D).collision_layer = 2
 	if solid:
 		for sl in info(id).get("slopes", []): root.add_child(_slope(sl))
 	return root
 
 ## stairs walk as a smooth slope: an invisible wedge through the front edge of every step (from mapkit.json, Blender
 ## coords: start x, y, ground z, direction rz, run, rise, width) - no stepping jitter, and the navmesh goes over it
+## the property a new object starts with (catalogue default: bushes are decoration, the chain-link fence is a fence)
+static func default_mode(id: String) -> int:
+	if is_marker(id): return 0
+	return int(info(id).get("solid", 1))
+
+# ---------------------------------------------------------------- power lines
+const WIRE_REACH := 30.0
+## wires between neighbouring poles: each pole joins its nearest pole (and the one after, along a street) within
+## 30 m; the poles' cross arms turn across the line. Returns the wire mesh node; turns the poles' model (child 0)
+static func wires(objs: Array, nodes: Array) -> Node3D:
+	var poles := []
+	for i in objs.size():
+		if String(objs[i][0]) == "utility_pole": poles.append(i)
+	var root := Node3D.new(); root.name = "Wires"
+	if poles.size() < 2: return root
+	var P := func(i: int) -> Vector3: return Vector3(float(objs[i][1]), float(objs[i][2]), float(objs[i][3]))
+	var pairs := {}
+	for a in poles:
+		var best := []
+		for b in poles:
+			if a == b: continue
+			var d: float = (P.call(a) as Vector3).distance_to(P.call(b))
+			if d <= WIRE_REACH: best.append([d, b])
+		best.sort_custom(func(x, y) -> bool: return x[0] < y[0])
+		for k in mini(2, best.size()):
+			var b: int = best[k][1]
+			if k == 1 and (P.call(b) - P.call(a)).normalized().dot((P.call(best[0][1]) - P.call(a)).normalized()) > 0.3: continue   # 2nd only the other way
+			pairs[Vector2i(mini(a, b), maxi(a, b))] = true
+	# cross arm across the (average) line direction
+	var dirs := {}
+	for pr in pairs:
+		var d: Vector3 = P.call(pr.y) - P.call(pr.x); d.y = 0; d = d.normalized()
+		for i in [pr.x, pr.y]:
+			var prev: Vector3 = dirs.get(i, Vector3.ZERO)
+			dirs[i] = prev + (d if prev.dot(d) >= 0 else -d)
+	var yaw := {}
+	for i in dirs:
+		var d: Vector3 = (dirs[i] as Vector3).normalized()
+		yaw[i] = atan2(-d.x, -d.z)
+		if i < nodes.size() and is_instance_valid(nodes[i]) and (nodes[i] as Node3D).get_child_count() > 0:
+			((nodes[i] as Node3D).get_child(0) as Node3D).rotation.y = yaw[i] - deg_to_rad(float(objs[i][4]))
+	var ins: Array = info("utility_pole").get("wire", [[-1, 8.64, 0], [0, 8.64, 0], [1, 8.64, 0]])
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for pr in pairs:
+		for w in ins:
+			var lp := Vector3(float(w[0]), float(w[1]), float(w[2]))
+			var a: Vector3 = P.call(pr.x) + Basis(Vector3.UP, yaw[pr.x]) * (lp * float(objs[pr.x][5]))
+			var b: Vector3 = P.call(pr.y) + Basis(Vector3.UP, yaw[pr.y]) * (lp * float(objs[pr.y][5]))
+			if (a - P.call(pr.x)).dot(b - P.call(pr.y)) < 0 and absf(lp.x) > 0.1:   # arms face opposite ways: same side
+				b = P.call(pr.y) + Basis(Vector3.UP, yaw[pr.y]) * (Vector3(-lp.x, lp.y, lp.z) * float(objs[pr.y][5]))
+			_wire(st, a, b, a.distance_to(b) * 0.03)
+	st.generate_normals()
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.08, 0.08, 0.09); m.roughness = 0.6; mi.material_override = m
+	root.add_child(mi)
+	return root
+
+## one sagging wire: a thin 4-sided tube along a parabola
+static func _wire(st: SurfaceTool, a: Vector3, b: Vector3, sag: float, n := 12, r := 0.02) -> void:
+	var pts := []
+	for i in n + 1:
+		var t := float(i) / n
+		pts.append(a.lerp(b, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0))
+	var side := (b - a).cross(Vector3.UP).normalized() * r; var up := Vector3(0, r, 0)
+	var ring := [side, up, -side, -up]
+	for i in n:
+		var p0: Vector3 = pts[i]; var p1: Vector3 = pts[i + 1]
+		for k in 4:
+			var o0: Vector3 = ring[k]; var o1: Vector3 = ring[(k + 1) % 4]
+			for v in [p0 + o0, p1 + o0, p1 + o1, p0 + o0, p1 + o1, p0 + o1]: st.add_vertex(v)
+
 static func _slope(sl: Array) -> StaticBody3D:
 	var S := Vector3(float(sl[0]), float(sl[2]), -float(sl[1]))
 	var rz := float(sl[3]); var run := float(sl[4]); var rise := float(sl[5]); var w := float(sl[6]) * 0.5

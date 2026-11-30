@@ -10,6 +10,15 @@ static var defs := {}            # maps sent by the room host (id -> data)
 const THEMES := [["city", "낮"], ["dusk", "노을"], ["old", "흐림"], ["desert", "사막"]]
 const SIZES := [40, 60, 80]
 
+var _made := []                 # (nodes of the placed objects, in objs order where made, for the pole arms)
+var _made_objs := []
+func _made_nodes() -> Array:
+	var out := []; var k := 0
+	for o in _made_objs:
+		if String(o[0]) in ["sp_red", "sp_blue", "sp_ffa", "site_a", "site_b"]: out.append(null)
+		else: out.append(_made[k]); k += 1
+	return out
+
 static func def_of(id: String) -> Dictionary:
 	if defs.has(id): return defs[id]
 	var it := Workshop.get_item(id)
@@ -42,7 +51,9 @@ func build_custom(id: String) -> Dictionary:
 		var k := String(o[0])
 		if k.begins_with("site_") and not sites.has(k): sites[k] = [Vector3(float(o[1]), float(o[2]), float(o[3])), SITE * float(o[5]), float(o[4])]
 		if pts.has(k): pts[k].append(Vector3(float(o[1]), float(o[2]), float(o[3]))); continue
-		nav.add_child(MapKit.make(o))
+		var nd := MapKit.make(o); nav.add_child(nd); _made.append(nd)
+	_made_objs = d.get("objs", [])
+	nav.add_child(MapKit.wires(_made_objs, _made_nodes()))
 	# plan-style lists in plan coordinates (0..S) for _auto_routes' "not next to a spawn" check
 	plan = {"name": "custom", "att_spawns": _pc(pts["sp_red"]), "def_spawns": _pc(pts["sp_blue"]), "ffa_spawns": _pc(pts["sp_ffa"])}
 	if not MapBuilder.backdrop: _auto_routes(2)

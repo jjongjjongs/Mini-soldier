@@ -5,6 +5,8 @@ import bpy, math, random
 from mathutils import Vector as V
 
 CAM = {}
+SKIP = {"pole_demo"}               # mockup only (the game draws the wires itself)
+SOLID = {"bush": 0, "road_marks": 0, "manhole": 0, "chain_fence": 2}   # default property: 0 decoration, 1 solid, 2 fence (stops bodies, not shots)
 def define(g):
     box, cyl, sph, mat = g["box"], g["cyl"], g["sph"], g["mat"]
     CONC, CONC2, STEEL, BLK, GLASS, BRICK, YEL = g["CONC"], g["CONC2"], g["STEEL"], g["BLK"], g["GLASS"], g["BRICK"], g["YELLOW"]
@@ -29,7 +31,7 @@ def define(g):
                     t = k * step + (step / 2 if (r + li) % 2 else 0.0)
                     if t > L: continue
                     p = a + f * t + sd * off + V((0, 0, 0.14 + r * 0.25))
-                    o = sph(p, 0.42, SAND, (1.0, 0.6, 0.32), 2)
+                    o = sph(p, 0.42, SAND, (1.0, 0.6, 0.32), 1)                          # (low poly: a ring has ~140 bags)
                     o.rotation_euler = (random.uniform(-0.05, 0.05), random.uniform(-0.06, 0.06), yaw + random.uniform(-0.08, 0.08))
     def rail(a, b_, h=1.0, post=1.5):
         m = mat("rail", (0.55, 0.56, 0.58), 0.35, 0.8, grime=0.3); d = b_ - a; L = d.length; yaw = math.atan2(d.y, d.x)
@@ -48,7 +50,7 @@ def define(g):
             sandbag_run(V((math.cos(a0) * 2.2, math.sin(a0) * 2.2, 0)), V((math.cos(a1) * 2.2, math.sin(a1) * 2.2, 0)))
     O["sandbag_ring"] = ("모래주머니 원형 진지", "엄폐물", "sand", sandbag_ring)
     def sandbag_line(): sandbag_run(V((-2.0, 0, 0)), V((2.0, 0, 0)))
-    O["sandbag_line"] = ("모래주머니 (일자, 촘촘)", "엄폐물", "sand", sandbag_line)
+    O["sandbags"] = ("모래주머니 (일자)", "엄폐물", "sand", sandbag_line)          # replaces the sparse 1st-batch one (same id)
     def barrier_arm():
         box(V((-2.6, 0, 0.5)), (0.5, 0.5, 1.0), CONC, b=0.05); box(V((-2.6, 0, 1.05)), (0.3, 0.3, 0.1), BLK, b=0)
         for k in range(10): box(V((-2.2 + k * 0.45 + 0.22, 0, 0.95)), (0.45, 0.1, 0.1), RED if k % 2 else WHITE, b=0)   # the striped arm
@@ -100,7 +102,7 @@ def define(g):
         box(V((0, 0, 1.2)), (4.0, 0.02, 2.3), FENCE, b=0)
         box(V((0, 0, 2.38)), (4.0, 0.05, 0.05), STEEL, b=0)
         for k in range(10):                                                                    # razor wire on top
-            bpy.ops.mesh.primitive_torus_add(major_radius=0.2, minor_radius=0.012, location=(-1.8 + k * 0.4, 0, 2.6), rotation=(0, math.radians(90), 0))
+            bpy.ops.mesh.primitive_torus_add(major_radius=0.2, minor_radius=0.012, major_segments=12, minor_segments=4, location=(-1.8 + k * 0.4, 0, 2.6), rotation=(0, math.radians(90), 0))
             bpy.context.active_object.data.materials.append(STEEL)
     O["chain_fence"] = ("철망 펜스", "벽·담", "chain", chain_fence)
     def wall_broken():

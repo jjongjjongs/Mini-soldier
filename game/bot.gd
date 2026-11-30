@@ -110,7 +110,7 @@ func _enemy(c: Node) -> bool:
 func _sees(c: Node3D) -> bool:
 	var from := global_position + Vector3(0, 1.6, 0)
 	var q := PhysicsRayQueryParameters3D.create(from, c.global_position + Vector3(0, _aim_h(c) + 0.25, 0))
-	q.exclude = [self]
+	q.exclude = [self]; q.collision_mask = 1   # (see / shoot through chain-link fences)
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
 	return h.is_empty() or h.collider == c
 
@@ -670,7 +670,7 @@ func _has_los() -> bool:
 	var from := global_position + Vector3(0, 1.4, 0)
 	var to := _target.global_position + Vector3(0, _aim_h(_target) + 0.2, 0)
 	var q := PhysicsRayQueryParameters3D.create(from, to)
-	q.exclude = [self]
+	q.exclude = [self]; q.collision_mask = 1   # (see / shoot through chain-link fences)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	return hit.is_empty() or hit.collider == _target
 
@@ -733,7 +733,7 @@ func _fire_one(w: Dictionary) -> void:
 		dir = dir.rotated(global_transform.basis.x, randf_range(-s, s))
 		var to := from + dir * 120.0
 		var q := PhysicsRayQueryParameters3D.create(from, to)
-		q.exclude = [self]
+		q.exclude = [self]; q.collision_mask = 1   # (see / shoot through chain-link fences)
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		var end := to
 		if hit:
