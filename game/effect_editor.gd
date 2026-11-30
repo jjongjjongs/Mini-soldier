@@ -28,6 +28,9 @@ var _stage: Node3D
 var _dirty := 0.0
 var _kill_t := 0.0
 var _walk := 0.0
+var _oyaw := 0.0                  # preview camera orbit around the soldier (drag to turn it)
+var _opitch := 0.05
+var _ozoom := 1.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -53,7 +56,8 @@ func _ready() -> void:
 	var mid := WorkshopScreen.panel(Vector2(316, 84), Vector2(440, 610)); add_child(mid)
 	WorkshopScreen.fit(mid, Vector2(316, 84), Vector2(440, 610), "stretch")
 	var svc := SubViewportContainer.new(); svc.stretch = true
-	WorkshopScreen.fill(svc, 8, 8, 8, 42); mid.add_child(svc)
+	WorkshopScreen.fill(svc, 8, 8, 8, 56); mid.add_child(svc)
+	svc.gui_input.connect(_drag)
 	_vp = SubViewport.new(); _vp.own_world_3d = true; _vp.transparent_bg = false
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; svc.add_child(_vp)
 	_cam = Camera3D.new(); _cam.fov = 34.0; _vp.add_child(_cam)
@@ -63,8 +67,16 @@ func _ready() -> void:
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.5, 0.55, 0.6)
 	we.environment = e; _vp.add_child(we)
 	_stage = Node3D.new(); _vp.add_child(_stage)
-	var hint := WorkshopScreen.label("▶ 미리보기 · 쏘기 / 걷기 / 처치 반복", 14, DIM); mid.add_child(hint)
-	WorkshopScreen.fit(hint, Vector2(0, 578), Vector2(440, 24), "stretch", 440.0); hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var hint := WorkshopScreen.label("↻ 드래그: 돌려보기", 14, DIM); mid.add_child(hint)
+	WorkshopScreen.fit(hint, Vector2(12, 570), Vector2(140, 24), "left", 440.0)
+	var x := 440.0 - 8.0
+	for v in [["위", 0.0, 1.2], ["뒤", PI, 0.15], ["옆", PI * 0.5, 0.05], ["앞", 0.0, 0.05]]:   # quick views, right to left
+		x -= 58.0
+		var b := WorkshopScreen.button(v[0], false, 15); mid.add_child(b)
+		WorkshopScreen.fit(b, Vector2(x, 560), Vector2(52, 42), "right", 440.0)
+		var yv: float = v[1]; var pv: float = v[2]
+		b.pressed.connect(func() -> void:                     # relative to where the soldier faces (무기: turned side on)
+			Sfx.play("ui"); _oyaw = yv + (_soldier.rotation.y if is_instance_valid(_soldier) and _d["type"] == "wfx" else 0.0); _opitch = pv; _orbit())
 
 	var right := WorkshopScreen.panel(Vector2(768, 84), Vector2(488, 610)); add_child(right)
 	WorkshopScreen.fit(right, Vector2(768, 84), Vector2(488, 610), "right")
@@ -155,8 +167,7 @@ func _rebuild() -> void:
 	_soldier.rotation.y = 1.35 if _d["type"] == "wfx" else 0.0     # 무기: side on, the gun across the picture
 	_soldier.position = Vector3.ZERO
 	_walk = 0.0
-	if _d["type"] == "wfx": _cam.look_at_from_position(Vector3(-0.25, 1.25, -4.3), Vector3(-0.25, 1.05, 0))
-	else: _cam.look_at_from_position(Vector3(0, 1.3, -4.6), Vector3(0, 0.95, 0))
+	_orbit()
 	_kill_t = 0.3
 
 func _process(dt: float) -> void:
@@ -190,3 +201,38 @@ func _save() -> void:
 
 func _exit_tree() -> void:
 	FxCos.defs.erase("ws_preview")
+
+## the preview camera: on a sphere around the soldier (yaw 0 = in front, pitch up to looking down from above)
+func _orbit() -> void:
+	_opitch = clampf(_opitch, -0.25, 1.35)
+	var wfx: bool = _d["type"] == "wfx"
+	var t := Vector3(-0.25, 1.05, 0) if wfx else Vector3(0, 0.95, 0)
+	var dist := (4.3 if wfx else 4.6) * _ozoom
+	var dir := Vector3(-sin(_oyaw) * cos(_opitch), sin(_opitch), -cos(_oyaw) * cos(_opitch))
+	_cam.look_at_from_position(t + dir * dist, t)
+
+var _touch := {}
+func _drag(ev: InputEvent) -> void:
+	var rel := Vector2.ZERO
+	if ev is InputEventScreenTouch:
+		var t := ev as InputEventScreenTouch
+		if t.pressed: _touch[t.index] = t.position
+		else: _touch.erase(t.index)
+	elif ev is InputEventScreenDrag and _touch.size() >= 2:          # two fingers: pinch = zoom
+		var d := ev as InputEventScreenDrag
+		var other: Vector2 = _touch[_touch.keys()[1] if _touch.keys()[0] == d.index else _touch.keys()[0]]
+		var before := (_touch.get(d.index, d.position) as Vector2).distance_to(other)
+		_touch[d.index] = d.position
+		_ozoom = clampf(_ozoom * before / maxf(d.position.distance_to(other), 1.0), 0.45, 1.6); _orbit()
+		return
+	if ev is InputEventScreenDrag: rel = (ev as InputEventScreenDrag).relative
+	elif ev is InputEventMouseMotion and (ev as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT: rel = (ev as InputEventMouseMotion).relative
+	elif ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
+		var mb := ev as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP: _ozoom = clampf(_ozoom * 0.9, 0.45, 1.6); _orbit()
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN: _ozoom = clampf(_ozoom * 1.1, 0.45, 1.6); _orbit()
+	elif ev is InputEventMagnifyGesture:
+		_ozoom = clampf(_ozoom / (ev as InputEventMagnifyGesture).factor, 0.45, 1.6); _orbit()
+	if rel != Vector2.ZERO:
+		_oyaw -= rel.x * 0.012; _opitch += rel.y * 0.008
+		_orbit()
