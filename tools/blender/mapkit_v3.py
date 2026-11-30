@@ -263,13 +263,12 @@ def define(g):
     O["tunnel_corner"] = ("개구 · ㄱ자", "바닥·도로", "tunnel", tunnel_corner)
     CAM["tunnel_corner"] = (-0.95, 0.95)
     def tunnel_entrance(roof=True):
-        """a 3 m end piece: the passage (open to -x) and a portal at +x: thick header, angled wing walls, hazard stripes"""
+        """a 3 m end piece: the passage (open to -x) and a portal at +x: thick header and jambs, hazard stripes, exit sign"""
         tube(-1.5, 1.5, roof=roof)
         S = W_ + 2 * T_
         box(V((1.6, 0, H_ + 0.35)), (0.5, S + 0.6, 0.7), TC, b=0.05)                        # header
         for sd in (-1, 1):
             box(V((1.6, sd * (W_ / 2 + 0.3), H_ / 2)), (0.5, 0.6, H_), TC, b=0.04)          # portal jambs
-            o = box(V((2.6, sd * (W_ / 2 + 1.0), 0.8)), (2.2, 0.35, 1.6), TC, rz=sd * 0.5, b=0.04)   # wing walls
         for k in range(8): box(V((1.86, -1.05 + k * 0.3, H_ + 0.35)), (0.02, 0.15, 0.6), YEL if k % 2 else BLK, b=0)
         box(V((1.86, 0, H_ + 0.85)), (0.02, 1.4, 0.3), mat("tsign", (0.1, 0.6, 0.3), emit=1.5, grime=0), b=0)   # green exit sign
     O["tunnel_entrance"] = ("개구 · 입·출구", "바닥·도로", "tunnel", tunnel_entrance)
