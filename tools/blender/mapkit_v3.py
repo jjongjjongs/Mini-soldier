@@ -219,14 +219,14 @@ def define(g):
         rail(V((-3.0, 1.05, 6.0)), V((1.2, 1.05, 6.0)))                                    # stair side of the top deck: rail where no landing
         for x in (-2.8, 0, 2.8): box(V((x, -1.02, 1.5)), (2.8, 0.03, 0.03), P, ry=0.82, b=0)   # braces
         box(V((0, -1.08, 4.5)), (8.4, 0.02, 3.0), mat("mesh", (0.2, 0.6, 0.3), alpha=0.4, grime=0), b=0)   # safety net on the street side
-        y = 1.75
+        y = 2.25                                                                            # clear of the scaffold posts (bots' path width)
         steel_flight(-9.4, y, 3.0)                                                          # ground -> 3 m
-        box(V((-4.1, y, 2.97)), (2.2, 1.4, 0.06), STEEL, b=0)                               # landing 1, beside the 3 m deck
+        box(V((-4.1, 2.0, 2.97)), (2.2, 1.9, 0.06), STEEL, b=0)                             # landing 1, touching the 3 m deck
         steel_flight(-3.0, y, 3.0, z0=3.0)                                                  # 3 m -> 6 m
-        box(V((2.3, y, 5.97)), (2.2, 1.4, 0.06), STEEL, b=0)                                # landing 2, beside the 6 m deck
-        for (xa, xb, z) in [(-5.2, -3.0, 3.0), (1.2, 3.4, 6.0)]: rail(V((xa, y + 0.72, z)), V((xb, y + 0.72, z)))
-        rail(V((3.4, 1.05, 6.0)), V((3.4, 2.45, 6.0)))
-        for x in (-5.2, -3.0, 1.2, 3.4): cyl(V((x, y + 0.7, (3.0 if x < 0 else 6.0) / 2)), 0.05, 3.0 if x < 0 else 6.0, P, v=8)   # landing legs
+        box(V((2.3, 2.0, 5.97)), (2.2, 1.9, 0.06), STEEL, b=0)                              # landing 2, touching the 6 m deck
+        for (xa, xb, z) in [(-5.2, -3.0, 3.0), (1.2, 3.4, 6.0)]: rail(V((xa, 2.97, z)), V((xb, 2.97, z)))
+        rail(V((3.4, 1.05, 6.0)), V((3.4, 2.97, 6.0)))
+        for x in (-5.2, -3.0, 1.2, 3.4): cyl(V((x, 2.95, (3.0 if x < 0 else 6.0) / 2)), 0.05, 3.0 if x < 0 else 6.0, P, v=8)   # landing legs
     O["scaffold_stairs"] = ("공사장 비계 + 계단", "소품", "scaf", scaffold_stairs)
     CAM["scaffold_stairs"] = (-0.35, 1.25)
     # ---------------------------------------------------------------- 개구 (concrete box passage on the ground: 2.4 m wide, 2.6 m high inside)
