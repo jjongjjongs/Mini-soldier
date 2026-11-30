@@ -551,6 +551,77 @@ def define(g):
             for z in (1.0, 2.8, 4.6): box(V((x, -0.1, z)), (0.05, 0.22, 0.05), DSTEEL, b=0)              # wall brackets
         for k in range(18): cyl(V((0, -0.22, 0.3 + k * 0.3)), 0.022, 0.5, LM, rot=(0, math.radians(90), 0), v=8)
     O["ladder"] = ("사다리 (5m 벽)", "사다리", ladder)
+    # ================================================================ 사다리 길이 조절 + 들어갈 수 있는 헛간
+    LM = mat("ladder", (0.88, 0.52, 0.1), 0.5, 0.4, grime=0.1)
+    def place(fn, M):
+        before = set(bpy.data.objects); fn()
+        for o in set(bpy.data.objects) - before: o.matrix_world = M @ o.matrix_world
+    def ladder_len(L):
+        """ladder against a ledge L m high (ledge face at y = 0, ledge toward +y); rails go 0.9 m past the top and bend over it"""
+        for x in (-0.25, 0.25):
+            box(V((x, -0.22, (L + 0.9) / 2)), (0.06, 0.06, L + 0.9), LM, b=0)
+            box(V((x, 0.05, L + 0.87)), (0.06, 0.6, 0.06), LM, b=0)
+            for z in [1.0 + k * 1.8 for k in range(int(max(L - 0.4, 0) / 1.8) + 1) if 1.0 + k * 1.8 < L]: box(V((x, -0.1, z)), (0.05, 0.22, 0.05), DSTEEL, b=0)
+        n = int(round(L / 0.3))
+        for k in range(n): cyl(V((0, -0.22, 0.3 + k * 0.3)), 0.022, 0.5, LM, rot=(0, math.radians(90), 0), v=8)
+    def ladders():
+        for i, L in enumerate([1.0, 2.0, 3.0, 5.0, 8.0]):
+            x = -6 + i * 3.0
+            box(V((x, 1.2, L / 2)), (2.4, 2.4, L), CONC if i % 2 == 0 else CONC2, b=0.03)
+            place(lambda LL=L: ladder_len(LL), Matrix.Translation(V((x, 0, 0))))
+    O["ladders"] = ("사다리 길이 1 / 2 / 3 / 5 / 8 m", "사다리", ladders)
+    CAM["ladders"] = (0.55, -1.1, 0.85)
+    def barn_open(cut=False):
+        W, D, T, Hw = 8.0, 10.0, 0.2, 3.5
+        box(V((0, 0, 0.025)), (W, D, 0.05), CONC2, b=0)                                              # floor flush with the ground
+        box(V((-W / 2 + T / 2, 0, Hw / 2)), (T, D, Hw), BARNR, b=0)                                  # left wall
+        if not cut: box(V((W / 2 - T / 2, 0, Hw / 2)), (T, D, Hw), BARNR, b=0)
+        F, B = -D / 2 + T / 2, D / 2 - T / 2
+        for sd in (-1, 1): box(V((sd * 2.9, F, Hw / 2)), (2.2, T, Hw), BARNR, b=0)                   # front wall around a 3.6 x 3.0 door
+        box(V((0, F, 3.25)), (3.6, T, 0.5), BARNR, b=0)
+        box(V((-1.6, B, Hw / 2)), (4.8, T, Hw), BARNR, b=0); box(V((3.25, B, Hw / 2)), (1.5, T, Hw), BARNR, b=0)   # back wall + 1.4 m door
+        box(V((1.8, B, 2.85)), (1.4, T, 1.3), BARNR, b=0)
+        gp = [(-W / 2, Hw), (W / 2, Hw), (W / 2 - 1.0, 5.3), (0, 6.2), (-W / 2 + 1.0, 5.3)]
+        prism(gp, -D / 2, -D / 2 + T, BARNR); prism(gp, D / 2 - T, D / 2, BARNR)                     # gables only (hollow inside)
+        if not cut:
+            pts = [(-W / 2 - 0.3, 3.35), (-W / 2 + 0.95, 5.35), (0, 6.3), (W / 2 - 0.95, 5.35), (W / 2 + 0.3, 3.35)]
+            for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
+                L = math.hypot(x1 - x0, z1 - z0); box(V(((x0 + x1) / 2, 0, (z0 + z1) / 2)), (L + 0.1, D + 0.5, 0.14), ROOF, ry=-math.atan2(z1 - z0, x1 - x0), b=0)
+            box(V((0, 0, 6.55)), (1.0, 1.0, 0.7), WHITE, b=0); prism([(-0.7, 6.9), (0.7, 6.9), (0, 7.4)], -0.7, 0.7, ROOF)
+        else:
+            for k in range(6): box(V((0, -4 + k * 1.6, 5.0)), (W - 0.4, 0.15, 0.15), PLANKD, b=0)    # tie beams (roof lifted off)
+        for x in (-W / 2, W / 2):
+            for y in (-D / 2, D / 2):
+                if not (cut and x > 0): box(V((x, y, 1.75)), (0.22, 0.22, 3.5), WHITE, b=0)
+        Fo = -D / 2 - 0.05
+        box(V((0, Fo - 0.1, 3.1)), (8.0, 0.12, 0.12), DSTEEL, b=0)                                    # door rail; both doors slid open
+        for sd in (-1, 1):
+            c = V((sd * 2.9, Fo - 0.2, 1.55)); box(c, (1.8, 0.08, 2.9), PLANKD, b=0)
+            box(c + V((0, -0.05, 0)), (1.85, 0.04, 0.12), WHITE, b=0); sbox(c + V((-0.9, -0.06, -1.4)), c + V((0.9, -0.06, 1.4)), 0.04, 0.12, WHITE)
+        # loft over the back half, reached by a 3.5 m ladder
+        box(V((0, 2.4, Hw)), (W - 0.4, 4.8, 0.15), PLANK, b=0)
+        for x in (-2.0, 2.0): box(V((x, 0.1, Hw / 2)), (0.2, 0.2, Hw), PLANKD, b=0)
+        box(V((0, 0.1, Hw - 0.15)), (W - 0.4, 0.2, 0.2), PLANKD, b=0)
+        for x0, x1 in ((-2.6, 3.8),):
+            box(V(((x0 + x1) / 2, 0.05, Hw + 1.0)), (x1 - x0, 0.08, 0.08), PLANKD, b=0); box(V(((x0 + x1) / 2, 0.05, Hw + 0.5)), (x1 - x0, 0.06, 0.06), PLANKD, b=0)
+            for x in (x0, 0.6, x1): box(V((x, 0.05, Hw + 0.5)), (0.08, 0.08, 1.0), PLANKD, b=0)
+        place(lambda: ladder_len(Hw), Matrix.Translation(V((-3.2, 0.0, 0.05))))
+        for r, n in enumerate([3, 2]):                                                               # hay up in the loft
+            for k in range(n): box(V((1.5 + k * 1.05 + r * 0.5, 3.9, Hw + 0.3 + r * 0.45)), (1.0, 0.5, 0.45), HAY, rz=1.57, b=0)
+        for k in range(3):                                                                           # stalls on the left
+            y = -3.8 + k * 1.6; box(V((-3.1, y + 0.8, 0.7)), (1.6, 0.1, 1.3), PLANKD, b=0)
+        box(V((-3.1, -4.6 + 0.0, 0.7)), (1.6, 0.1, 1.3), PLANKD, b=0)
+        for k in range(3): box(V((-2.3, -3.8 + k * 1.6, 0.6)), (0.08, 1.4, 0.08), PLANKD, b=0)       # stall bars
+        lathe([(0, -0.6), (0.62, -0.6), (0.72, -0.5), (0.74, 0.0), (0.72, 0.5), (0.62, 0.6), (0, 0.6)], HAYR, V((0, 0, 0)), 28).location = (2.6, -2.8, 0.75)
+        bpy.context.scene.objects[-1].rotation_euler = (math.radians(90), 0, 0.4) if False else bpy.context.scene.objects[-1].rotation_euler
+        for k in range(2): box(V((2.8, -1.0 + k * 0.0, 0.25 + k * 0.45)), (1.0, 0.5, 0.45), HAY, b=0)
+        box(V((2.9, 2.0, 0.45)), (1.6, 0.7, 0.9), PLANKD, b=0)                                         # work bench + barrel
+        cyl(V((2.2, 4.2, 0.45)), 0.3, 0.9, RUST, v=16)
+        light(V((0, -1.0, 5.2)), (1.0, 0.85, 0.6), 600, size=0.3)
+        cyl(V((0, -1.0, 5.2)), 0.08, 0.15, emis("bulb", (1, 0.85, 0.6), 10), v=10)
+    O["barn_in"] = ("헛간 (문 열림)", "시골", lambda: barn_open(False))
+    O["barn_cut"] = ("헛간 내부 (지붕·벽 걷은 단면)", "시골", lambda: barn_open(True))
+    CAM["barn_in"] = (0.35, -1.25, 0.75); CAM["barn_cut"] = (1.0, -0.55, 0.75)
     for k in ["lamp_lit", "floodlight", "barrel_fire", "smoke", "neon"]: NIGHT.add(k)
     CAM.update({"lamp_lit": (0.9, -1.1, 0.95), "floodlight": (1.0, -0.9, 0.9), "smoke": (0.9, -1.1, 0.9), "crane": (0.75, -1.0, 0.75),
                 "tank": (0.9, -1.0), "barn": (0.8, -1.1), "ladder": (0.9, -1.0), "water": (0.7, -1.1), "neon": (0.4, -1.2, 0.75),
