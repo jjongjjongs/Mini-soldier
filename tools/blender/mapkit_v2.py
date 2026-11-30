@@ -5,6 +5,7 @@
 import bpy, math, os, random, re, sys
 from mathutils import Vector as V
 
+CAM2 = {}                          # a second mockup angle (-- render alt)
 CAM = {}                           # id -> camera direction (x, y) for the mockup render (default: from -y / +x)
 def define(g):
     box, cyl, mat = g["box"], g["cyl"], g["mat"]
@@ -12,20 +13,22 @@ def define(g):
     CONT = g["CONT"]; YEL = g["YELLOW"]; BRICK = g["BRICK"]; PL = g["PLAST"]; AWN = g["AWN"]; WHITE = g["WHITE"]
     RUSTR = mat("rustroof", (0.45, 0.42, 0.38), 0.7, 0.4, grime=0.5)
 
-    def container_shell(c, m, rz=0.0, door_open=True, ribs=True):
-        """a 6 x 2.4 x 2.6 m box container, walls 8 cm: floor, roof, sides, closed back, doors at +x"""
+    def container_shell(c, m, rz=0.0, door_open=True, ribs=True, both=False):
+        """a 6 x 2.4 x 2.6 m box container, walls 8 cm: floor, roof, sides, closed back, doors at +x
+        (both: doors at both ends, swung open - a tunnel you can run through)"""
         L, W, H, t = 6.0, 2.4, 2.6, 0.08
         f = V((math.cos(rz), math.sin(rz), 0)); s = V((-math.sin(rz), math.cos(rz), 0))
         box(c + V((0, 0, t / 2)), (L, W, t), m, rz=rz, b=0)                                   # floor
         box(c + V((0, 0, H - t / 2)), (L, W, t), m, rz=rz, b=0)                               # roof
         for sd in (-1, 1): box(c + s * sd * (W / 2 - t / 2) + V((0, 0, H / 2)), (L, t, H), m, rz=rz, b=0)   # side walls
-        box(c - f * (L / 2 - t / 2) + V((0, 0, H / 2)), (t, W, H), m, rz=rz, b=0)            # back
+        if not both: box(c - f * (L / 2 - t / 2) + V((0, 0, H / 2)), (t, W, H), m, rz=rz, b=0)            # back
         box(c + V((0, 0, 0.09)), (L - 0.2, W - 0.2, 0.02), mat("cfloor", (0.32, 0.26, 0.2)), rz=rz, b=0)   # plank floor
         if ribs:
             for k in range(10):
                 for sd in (-1, 1): box(c + f * (-2.7 + k * 0.6) + s * sd * (W / 2 + 0.02) + V((0, 0, H / 2)), (0.18, 0.04, H - 0.2), m, rz=rz, b=0)
         dw = W / 2 - 0.02
-        for sd in (-1, 1):                                                                    # the two door leaves
+        for e, sd in [(e, sd) for e in ((1, -1) if both else (1,)) for sd in (-1, 1)]:   # the door leaves (each end)
+            f = V((math.cos(rz), math.sin(rz), 0)) * e
             hinge = c + f * (L / 2) + s * sd * (W / 2)
             if door_open:                                                                     # swung right round against the side
                 p = hinge + s * sd * 0.06 - f * (dw / 2) + V((0, 0, H / 2)) + f * 0.0
@@ -60,6 +63,39 @@ def define(g):
                     box(base + f * (k * 0.3 + 0.15) + s * sd * (width / 2 + 0.1) + V((0, 0, h / 2)), (0.3, 0.2, h), CONC2, rz=rz, b=0)
         return n * 0.3
 
+    def prism(pts2, y0, y1, m, name="prism"):
+        """a solid from an outline in the x-z plane (pts2 [(x, z)...] counter-clockwise), between y0 and y1"""
+        me = bpy.data.meshes.new(name); n = len(pts2)
+        vs = [(x, y0, z) for x, z in pts2] + [(x, y1, z) for x, z in pts2]
+        fs = [list(range(n))[::-1], [n + i for i in range(n)]] + [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)]
+        me.from_pydata(vs, [], fs); me.update()
+        o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); o.data.materials.append(m)
+        return o
+
+    def stair_v2(x0, rise, width, top_len=2.2):
+        """concrete stairs along +x: treads with a dark nosing, smooth sloped side walls with a steel hand rail on top,
+        a landing slab on columns (open underneath) with rails on its far sides"""
+        n = int(round(rise / 0.2)); tr = 0.3; L = n * tr
+        NOSE = mat("nosing", (0.2, 0.2, 0.21), 0.6, 0.3, grime=0.2)
+        for k in range(n):
+            h = (k + 1) * 0.2
+            box(V((x0 + k * tr + tr / 2, 0, h / 2)), (tr, width, h), CONC, b=0)
+            box(V((x0 + k * tr + 0.03, 0, h + 0.005)), (0.06, width, 0.02), NOSE, b=0)
+        wt = 0.18
+        for sd in (-1, 1):
+            y = sd * (width / 2 + wt / 2)
+            prism([(x0, 0), (x0 + L, 0), (x0 + L, rise + 0.9), (x0, 0.9)], y - wt / 2, y + wt / 2, CONC2)
+            box(V((x0, y, 0.45)), (0.25, wt + 0.04, 0.9), CONC2, b=0)                          # end cap
+            ang = math.atan2(rise, L); mid = V((x0 + L / 2, y, rise / 2 + 1.0))
+            box(mid, (math.hypot(L, rise), 0.05, 0.05), STEEL, ry=-ang, b=0)                   # hand rail
+            for k in range(0, n + 1, 5): box(V((x0 + k * tr, y, k * 0.2 + 0.95)), (0.04, 0.04, 0.12), STEEL, b=0)
+        lx = x0 + L + top_len / 2                                                              # landing
+        box(V((lx, 0, rise - 0.15)), (top_len, width + 2 * wt, 0.3), CONC, b=0.03)
+        for cx in (lx - top_len / 2 + 0.2, lx + top_len / 2 - 0.2):
+            for cy in (-1, 1): box(V((cx, cy * (width / 2 + wt / 2), (rise - 0.3) / 2)), (0.3, 0.3, rise - 0.3), CONC2, b=0)
+        for sd in (-1, 1): rail(V((x0 + L, sd * (width / 2 + wt / 2), rise)), V((lx + top_len / 2, sd * (width / 2 + wt / 2), rise)), 1.0)
+        return L
+
     def rail(a, b_, h=1.0, m=None, post=1.5):
         m = m or STEEL; d = b_ - a; L = d.length; yaw = math.atan2(d.y, d.x)
         box((a + b_) / 2 + V((0, 0, h)), (L, 0.05, 0.05), m, rz=yaw, b=0)
@@ -71,6 +107,9 @@ def define(g):
     # ---------------------------------------------------------------- containers
     def container_open(): container_shell(V((0, 0, 0)), CONT[1])
     O["container_open"] = ("컨테이너 (문 열림)", "엄폐물", "k2", container_open)
+    def container_through(): container_shell(V((0, 0, 0)), CONT[0], both=True)
+    O["container_through"] = ("컨테이너 (앞뒤 열림)", "엄폐물", "k1", container_through)
+    CAM["container_through"] = (1.1, 0.75)
     CAM["container_open"] = (1.1, 0.75)
     def container_stack():
         container_shell(V((0, 0, 0)), CONT[0], door_open=False)
@@ -159,9 +198,9 @@ def define(g):
         box(V((0, 0, H + 0.05)), (L + 0.1, t + 0.08, 0.1), CONC, b=0)
     O["wall_window"] = ("창문 뚫린 벽", "벽·담", "brick", wall_window)
     # ---------------------------------------------------------------- stairs / footbridge
-    def stairs():
-        L = stair_block(V((-2.4, 0, 0)), 3.2, 2.0)
-        box(V((-2.4 + L + 1.0, 0, 1.6)), (2.0, 2.0, 3.2), CONC, b=0)                          # top landing (3.2 m = a 2F floor / container top)
+    def stairs(): stair_v2(-3.5, 3.2, 1.8)                                                 # 3.2 m = a 2F floor / container top
+    CAM["stairs"] = (-1.05, -0.75); CAM2["stairs"] = (0.9, 0.9)
+    CAM2["container_through"] = (1.3, 0.12)
     O["stairs"] = ("계단", "바닥·도로", "conc", stairs)
     def footbridge():
         h, span, w = 4.2, 10.0, 3.0
@@ -196,7 +235,7 @@ if __name__ == "__main__" and "render" in sys.argv:
     sc.view_settings.view_transform = "Filmic"; sc.view_settings.look = "Medium High Contrast"
     sc.eevee.use_gtao = True; sc.eevee.taa_render_samples = 32; sc.eevee.use_soft_shadows = True
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (0.55, 0.62, 0.72, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 0.9
-    which = [a for a in sys.argv[sys.argv.index("--") + 1:] if a != "render"] or list(O.keys())
+    which = [a for a in sys.argv[sys.argv.index("--") + 1:] if a not in ("render", "alt")] or list(O.keys())
     FIG = G["mat"]("fig", (0.95, 0.5, 0.15), grime=0)
     for oid in which:
         for o in list(bpy.data.objects): bpy.data.objects.remove(o)
@@ -213,9 +252,9 @@ if __name__ == "__main__" and "render" in sys.argv:
         r = max((mx - mn).length, 6.0)
         cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
         cam.data.lens = 35
-        cx, cy = CAM.get(oid, (0.85, -1.05))
+        cx, cy = (CAM2 if "alt" in sys.argv else CAM).get(oid, (0.85, -1.05))
         cam.location = ctr + V((r * cx, r * cy, r * 0.65))
         cam.rotation_euler = (ctr - cam.location).to_track_quat("-Z", "Y").to_euler()
-        sc.render.filepath = "/tmp/mk2/%s.png" % oid
+        sc.render.filepath = "/tmp/mk2/%s%s.png" % (oid, "_2" if "alt" in sys.argv else "")
         bpy.ops.render.render(write_still=True)
         print("RENDER", oid)
