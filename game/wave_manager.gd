@@ -29,6 +29,14 @@ var _alive := 0
 var _prep := PREP
 var zones: ZoneGates           # survival maps that open up area by area
 
+## bosses: one every 5th wave (endless: two from wave 20), drawn from a shuffled bag so each appears
+## once before any repeats
+const BOSSES := {"brute": "철근 거한"}
+var _bag: Array = []
+var _boss_due := 0
+var _boss_cd := 0.0
+var _bar: BossBar
+
 const MAX_ALIVE := 26          # long waves trickle in: never more than this many at once (phones)
 
 ## wave n (0-based): the hand-made five, then more / tougher / faster each wave
@@ -63,6 +71,9 @@ func _start_wave() -> void:
 	var cur: Dictionary = wave_def(_wave)
 	_to_spawn = int(cur["count"])
 	_spawn_cd = 0.3
+	if (_wave + 1) % 5 == 0:
+		_boss_due = 2 if (Controls.wave_mode == 0 and _wave + 1 >= 20) else 1
+		_boss_cd = 2.5
 	_state = "spawning"
 
 func _process(dt: float) -> void:
@@ -72,6 +83,12 @@ func _process(dt: float) -> void:
 			Controls.prep_left = maxf(0.0, _prep)
 			if _prep <= 0.0:
 				_start_wave()
+		"spawning", "fighting":
+			if _boss_due > 0:
+				_boss_cd -= dt
+				if _boss_cd <= 0.0:
+					_spawn_boss(); _boss_due -= 1; _boss_cd = 6.0
+	match _state:
 		"spawning":
 			_spawn_cd -= dt
 			if _spawn_cd <= 0.0 and _to_spawn > 0 and _alive < MAX_ALIVE:
@@ -80,10 +97,10 @@ func _process(dt: float) -> void:
 				_spawn_cd = float(wave_def(_wave)["interval"])
 				if _to_spawn == 0:
 					_state = "fighting"
-			Controls.zombies_left = _alive + _to_spawn
+			Controls.zombies_left = _alive + _to_spawn + _boss_due
 		"fighting":
-			Controls.zombies_left = _alive + _to_spawn
-			if _alive <= 0:
+			Controls.zombies_left = _alive + _to_spawn + _boss_due
+			if _alive <= 0 and _boss_due <= 0:
 				Controls.points += CLEAR_BONUS
 				_start_prep()
 
@@ -123,6 +140,24 @@ func _same_side(base: Vector3, pos: Vector3) -> bool:
 	var L := 0.0
 	for i in range(1, path.size()): L += path[i - 1].distance_to(path[i])
 	return L < nb.distance_to(np) * 1.6 + 1.0
+
+func _spawn_boss() -> void:
+	if _bag.is_empty():
+		_bag = BOSSES.keys(); _bag.shuffle()
+	var id: String = _bag.pop_back()
+	var b: Zombie = BruteBoss.new()        # (more boss kinds go here by id)
+	b.hp_scale = 1.0 + 0.3 * float((_wave + 1) / 5 - 1)
+	b.player = player
+	b.respawn_pts = spawn_points
+	var far: Array = spawn_points.filter(func(p: Vector3) -> bool: return p.distance_to(player.global_position) > 12.0)
+	var base: Vector3 = (far if not far.is_empty() else spawn_points)[randi() % (far.size() if not far.is_empty() else spawn_points.size())]
+	b.position = base + Vector3(0, 0.3, 0)
+	b.died.connect(_on_zombie_died)
+	arena.add_child(b)
+	_alive += 1
+	if _bar == null:
+		_bar = BossBar.new(); arena.add_child(_bar)
+	_bar.add_boss(b, BOSSES[id])
 
 func _on_zombie_died() -> void:
 	_alive -= 1

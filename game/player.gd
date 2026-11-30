@@ -19,6 +19,7 @@ const INVULN := 2.0
 
 var alive := true
 var invuln_t := 0.0
+var shove := Vector3.ZERO          # knocked back (boss charge / slam): added to walking, decays
 var team := -1   # -1 = FFA; 0/1 = teams
 var _spawn := Vector3.ZERO
 
@@ -232,8 +233,9 @@ func _physics_process(delta: float) -> void:
 		dir = dir.normalized()
 	var spd := 0.0 if frozen else SPEED * Controls.speed_mult * (CROUCH_SPEED if crouched else 1.0) \
 		* float(Weapons.get_w(_wid())["speed"]) * (0.6 if Controls.scoped else 1.0)
-	velocity.x = dir.x * spd
-	velocity.z = dir.z * spd
+	velocity.x = dir.x * spd + shove.x
+	velocity.z = dir.z * spd + shove.z
+	shove = shove.move_toward(Vector3.ZERO, delta * 18.0)
 	if Controls.consume_crouch():
 		_set_crouch(not crouched)
 	if is_on_floor():

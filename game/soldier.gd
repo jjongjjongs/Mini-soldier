@@ -98,7 +98,7 @@ var hand_back := 0.08              # wrist this far behind the grip point (big g
 # the five concept characters are built in Blender (tools/blender/build_mini_v3.py -- CLASS, rigged by rig_tripo.py OWN),
 # shading baked into vertex colours; only the "Team" material takes the team colour
 const CLASSES := ["rookie", "scout", "tech", "sniper", "heavy"]
-const BODIES := {"zombie": "res://assets/soldier/MiniZombie.glb",
+const BODIES := {"zombie": "res://assets/soldier/MiniZombie.glb", "brute": "res://assets/soldier/MiniBrute.glb",
 	"rookie": "res://assets/soldier/Rookie.glb", "scout": "res://assets/soldier/Scout.glb", "tech": "res://assets/soldier/Tech.glb",
 	"sniper": "res://assets/soldier/Sniper.glb", "heavy": "res://assets/soldier/Heavy.glb"}
 var gear := "helmet"               # (unused: the old Mini's head gear)
@@ -365,6 +365,7 @@ func _min_toe_y() -> float:
 
 func _team_tint(mi: MeshInstance3D) -> void:
 	if mi.mesh == null: return
+	if body == "brute": return                   # boss: its own fixed colours (grey shirt / jeans would match the gear tints)
 	var grey := Vector3(GEAR_GREY.r, GEAR_GREY.g, GEAR_GREY.b)
 	var dark := Vector3(0.192, 0.180, 0.169)
 	for s in mi.mesh.get_surface_count():

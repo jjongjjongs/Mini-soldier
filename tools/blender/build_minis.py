@@ -9,8 +9,8 @@ import bpy, bmesh, math
 from mathutils import Vector, Matrix
 
 SWAT = "/home/user/Reborn/game/assets/soldier/Swat.glb"
-STYLE = globals().get("STYLE", "soldier")      # soldier / swat / zombie
-OUT = "/home/user/Reborn/game/assets/soldier/%s.glb" % {"soldier": "MiniV3", "swat": "MiniSwat", "zombie": "MiniZombie"}[STYLE]
+STYLE = globals().get("STYLE", "soldier")      # soldier / swat / zombie / brute (boss: 철근 거한, scaled up in game)
+OUT = "/home/user/Reborn/game/assets/soldier/%s.glb" % {"soldier": "MiniV3", "swat": "MiniSwat", "zombie": "MiniZombie", "brute": "MiniBrute"}[STYLE]
 
 for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
 for m in list(bpy.data.meshes): bpy.data.meshes.remove(m)
@@ -166,7 +166,7 @@ MOUTH = mat("Mouth", (0.18, 0.04, 0.04, 1))
 HC = 1.80                       # head centre
 HR = (0.290, 0.278, 0.302)      # head radii
 FY = -0.0135                    # head centre y
-if STYLE == "zombie":
+if STYLE in ("zombie", "brute"):
     SKIN = mat("ZSkin", (0.25, 0.42, 0.18, 1))
     UNIFORM = mat("ZShirt", (0.05, 0.20, 0.08, 1))
     PANTS = mat("ZPants", (0.20, 0.12, 0.06, 1))
@@ -238,6 +238,7 @@ def zombie_face():
     for (px, pz, r) in ((0.17, HC - 0.06, 0.05), (-0.20, HC + 0.08, 0.04), (0.05, HC + 0.2, 0.035)):
         ellipsoid((px, surf_y(px, pz) + 0.012, pz), (r, 0.015, r * 0.8), PATCH, "Head")
     BRAIN = mat("Brain", (0.80, 0.32, 0.42, 1), 0.5)
+    if STYLE == "brute": return                     # under the hard hat
     for (bx, by, bz, r) in ((0.06, 0.02, HC + 0.275, 0.085), (0.13, 0.04, HC + 0.25, 0.065), (0.02, 0.08, HC + 0.26, 0.06)):
         ellipsoid((bx, by, bz), (r, r * 0.9, r * 0.7), BRAIN, "Head")
 
@@ -345,6 +346,73 @@ elif STYLE == "swat":
     rbox((0, 0.137, 1.22), (0.17, 0.012, 0.05), WHITE, "Torso", bevel=0.008)                                   # SWAT band (back)
     rbox((-0.12, -0.212, 1.37), (0.06, 0.03, 0.08), KIT, "Chest", bevel=0.015)                                  # radio
     limbs()
+elif STYLE == "brute":
+    # 철근 거한 (boss): hulking site worker - small head sunk under a shoulder hump, hard hat, hi-vis vest,
+    # one huge bare fist, the other forearm cased in a concrete block with rebar; spine torn open on the back (weak point)
+    VEST = mat("BVest", (0.95, 0.30, 0.03, 1), 0.6); REFL = mat("BReflect", (0.75, 0.78, 0.75, 1), 0.25)
+    SHIRT = mat("BShirt", (0.20, 0.20, 0.19, 1)); JEANS = mat("BJeans", (0.06, 0.10, 0.20, 1)); WBOOT = mat("BBoot", (0.16, 0.08, 0.03, 1), 0.7)
+    HAT = mat("BHat", (0.95, 0.58, 0.02, 1), 0.35); CONC = mat("BConcrete", (0.38, 0.36, 0.33, 1), 0.95); REBAR = mat("BRebar", (0.22, 0.08, 0.03, 1), 0.6)
+    BONE = mat("BBone", (0.78, 0.72, 0.55, 1), 0.5); WOUND = mat("BWound", (0.32, 0.02, 0.03, 1), 0.4)
+    WEAK = mat("BWeak", (1.0, 0.25, 0.08, 1), 0.4)
+    WEAK.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (1.0, 0.3, 0.08, 1)
+    WEAK.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 3.0
+    HC = 1.70; HR = (0.235, 0.225, 0.235); FY = -0.07          # smaller head, sunk and pushed forward
+    head("zombie")
+    SP = [(0, -0.05, 0.894), (0, -0.045, 0.999), (0, -0.045, 1.161), (0, -0.04, 1.377), (0, -0.04, 1.511)]
+    o = tube([(0, -0.03, 0.88), (0, -0.02, 0.98), (0, -0.0, 1.15), (0, 0.01, 1.34), (0, 0.02, 1.5)], None, SHIRT,
+             ell=[(0.25, 0.19), (0.30, 0.23), (0.33, 0.26), (0.34, 0.26), (0.24, 0.18)], segs=28, cap0=0.3)
+    soft.append((o, SP, ["Hips", "Abdomen", "Torso", "Chest"]))
+    o = tube([(0, -0.02, 1.0), (0, -0.0, 1.15), (0, 0.01, 1.34), (0, 0.02, 1.47)], None, VEST,
+             ell=[(0.315, 0.245), (0.345, 0.272), (0.355, 0.272), (0.30, 0.22)], segs=28)
+    soft.append((o, SP[1:], ["Abdomen", "Torso", "Chest"]))
+    for (z, bn, rx, ry) in ((1.13, "Torso", 0.347, 0.274), (1.30, "Chest", 0.357, 0.276)):
+        ring((0, 0.0, z), rx, ry, 0.028, REFL, bn)                                                           # reflective bands
+    ellipsoid((0, 0.06, 1.52), (0.38, 0.27, 0.17), SHIRT, "Chest", seg=28, rings=14)                        # shoulder hump (head sits in front)
+    ellipsoid((0, 0.05, 1.50), (0.36, 0.25, 0.14), VEST, "Chest", seg=28, rings=14)
+    ring((0, -0.02, 0.93), 0.265, 0.205, 0.03, mat("BBelt", (0.08, 0.05, 0.03, 1)), "Hips")
+    rbox((0, -0.235, 0.93), (0.08, 0.02, 0.06), BADGE, "Hips", bevel=0.012)
+    o = tube([(0, -0.03, 0.86), (0, -0.03, 0.95)], None, JEANS, ell=[(0.25, 0.19), (0.26, 0.2)], segs=24, cap0=0.3, cap1=0.2)
+    soft.append((o, [(0, -0.05, 0.85), (0, -0.05, 0.98)], ["Hips"]))
+    # hard hat: dome + brim + ridge, a crack
+    dome((0, FY + 0.01, HC + 0.07), (0.27, 0.275, 0.22), HC + 0.04, HAT, "Head", "Mini_Body")
+    ring((0, FY - 0.01, HC + 0.045), 0.29, 0.30, 0.022, HAT, "Head")
+    rbox((0, FY + 0.01, HC + 0.24), (0.05, 0.42, 0.06), HAT, "Head", bevel=0.02)
+    rbox((0.09, FY - 0.26, HC + 0.15), (0.012, 0.01, 0.08), BROW, "Head", bevel=0.002)
+    # back: vest + shirt torn open over the spine, glowing vertebrae = the weak point
+    ellipsoid((0, 0.255, 1.25), (0.13, 0.04, 0.22), WOUND, "Torso", seg=20, rings=12)
+    for k in range(5):
+        z = 1.06 + k * 0.085
+        ellipsoid((0, 0.285, z), (0.06, 0.03, 0.03), BONE, "Torso" if z < 1.3 else "Chest")
+    ellipsoid((0, 0.275, 1.25), (0.05, 0.02, 0.15), WEAK, "Torso")
+    for (x, z, r) in ((0.16, 1.18, 0.4), (-0.15, 1.33, -0.5)):                                                 # torn flaps
+        rbox((x, 0.27, z), (0.09, 0.02, 0.05), VEST, "Torso", bevel=0.01)
+    for s_ in (1, -1):
+        L = "L" if s_ > 0 else "R"
+        apts = [(0.0, -0.06, 1.42), (0.15 * s_, -0.06, 1.42), (0.334 * s_, -0.056, 1.432), (0.568 * s_, -0.086, 1.432)]
+        o = tube([(0.14 * s_, -0.04, 1.43), (0.334 * s_, -0.056, 1.432), (0.56 * s_, -0.08, 1.432)], [0.18, 0.15, 0.15], SKIN, segs=20)
+        soft.append((o, apts, ["Chest", "UpperArm." + L, "LowerArm." + L]))
+        o = tube([(0.14 * s_, -0.04, 1.43), (0.31 * s_, -0.05, 1.432)], [0.2, 0.175], SHIRT, segs=20, cap1=0.25)   # short sleeve
+        soft.append((o, apts, ["Chest", "UpperArm." + L, "LowerArm." + L]))
+        ellipsoid((0.25 * s_, -0.05, 1.48), (0.15, 0.15, 0.13), SHIRT, "Chest")                                  # deltoid under the sleeve
+        ellipsoid((0.46 * s_, -0.09, 1.432), (0.12, 0.155, 0.165), SKIN, "LowerArm." + L)                           # big forearm
+        lpts = [(0.121 * s_, -0.045, 1.05), (0.121 * s_, -0.045, 0.964), (0.121 * s_, -0.087, 0.533), (0.121 * s_, -0.062, 0.023)]
+        o = tube([(0.13 * s_, -0.04, 0.96), (0.13 * s_, -0.087, 0.533), (0.125 * s_, -0.07, 0.19)], [0.16, 0.145, 0.14], JEANS, segs=20, cap0=0.5)
+        soft.append((o, lpts, ["Hips", "UpperLeg." + L, "LowerLeg." + L]))
+        rbox((0.13 * s_, -0.12, 0.09), (0.23, 0.38, 0.18), WBOOT, "Foot." + L, bevel=0.08)
+        ring((0.13 * s_, -0.075, 0.2), 0.11, 0.11, 0.03, WBOOT, "LowerLeg." + L)
+        rbox((0.13 * s_, -0.22, 0.03), (0.24, 0.16, 0.05), mat("BSole", (0.05, 0.04, 0.03, 1)), "Foot." + L, bevel=0.02)
+    # right (-x): huge bare fist with knuckles
+    ellipsoid((-0.67, -0.10, 1.43), (0.16, 0.15, 0.15), SKIN, "Hand.R", seg=22, rings=14)
+    for k in range(4): ellipsoid((-0.79, -0.19 + k * 0.06, 1.47 - k * 0.012), (0.04, 0.03, 0.035), mat("ZPatch", (0.14, 0.28, 0.10, 1)), "Hand.R")
+    ellipsoid((-0.62, -0.21, 1.40), (0.045, 0.05, 0.04), SKIN, "Hand.R")
+    # left (+x): concrete block cast over the fist, rebar sticking out
+    rbox((0.68, -0.10, 1.43), (0.34, 0.32, 0.34), CONC, "Hand.L", bevel=0.05)
+    for (dx, dy, dz) in ((0.1, -0.12, 0.13), (-0.12, 0.1, -0.12), (0.14, 0.12, -0.1)):
+        ellipsoid((0.68 + dx, -0.10 + dy, 1.43 + dz), (0.08, 0.07, 0.07), CONC, "Hand.L")
+    for (dz, dy, rx, rz, L_) in ((0.08, -0.05, 0.6, 0.3, 0.5), (-0.06, 0.05, -0.5, -0.5, 0.45), (0.0, -0.08, 1.2, 0.9, 0.42), (0.1, 0.08, 0.2, 1.3, 0.5)):
+        cyl((0.72, -0.10 + dy, 1.43 + dz), 0.016, L_, REBAR, "Hand.L", rot=(rx, 0.4, rz), verts=8)
+    for (px, pz, r) in ((0.40, 1.47, 0.04), (-0.47, 1.40, 0.035)):
+        ellipsoid((px, -0.17, pz), (r, 0.015, r * 0.8), mat("ZPatch2", (0.14, 0.28, 0.10, 1)), "LowerArm.L" if px > 0 else "LowerArm.R")
 else:
     head("zombie")
     body(vest=False, backpack=False)

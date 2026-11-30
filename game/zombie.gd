@@ -12,6 +12,13 @@ const MAX_HP := 60.0
 signal died
 
 var hp_scale := 1.0
+var body_id := "zombie"             # Soldier.BODIES key (bosses: their own body)
+var body_scale := 1.0
+var cap_r := 0.4
+var cap_h := 2.1
+var max_hp := MAX_HP
+var kill_points := 10
+var reach_pose := true             # arms reaching forward (zombie); bosses swing their arms
 var spd_scale := 1.0
 var hp := MAX_HP
 var _atk_cd := 0.0
@@ -42,17 +49,18 @@ func _ready() -> void:
 	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING
 	set_collision_mask_value(2, true)   # invisible zone walls (layer 2) stop bodies, not shots
 	add_to_group("zombie")
-	hp = MAX_HP * hp_scale * Difficulty.v("z_hp")
+	hp = max_hp * hp_scale * Difficulty.v("z_hp")
 	# body: the soldier rig with the zombie mesh, arms reaching forward (the pistol-ready pose, gun hidden)
-	_body = Soldier.new(); _body.body = "zombie"; _body.cheap = true
-	add_child(_body)
+	_body = Soldier.new(); _body.body = body_id; _body.cheap = true
+	add_child(_body); _body.scale = Vector3.ONE * body_scale
 	_body.setup(Color(0.35, 0.55, 0.28))
-	_body.set_weapon("pistol")
-	if _body._wmodel: _body._wmodel.visible = false
+	if reach_pose:
+		_body.set_weapon("pistol")
+		if _body._wmodel: _body._wmodel.visible = false
 	_body.drive(0.0, true)
 	var col := CollisionShape3D.new()
-	var cs := CapsuleShape3D.new(); cs.radius = 0.4; cs.height = 2.1
-	col.shape = cs; col.position = Vector3(0, 1.05, 0)
+	var cs := CapsuleShape3D.new(); cs.radius = cap_r; cs.height = cap_h
+	col.shape = cs; col.position = Vector3(0, cap_h * 0.5, 0)
 	add_child(col)
 	_agent = NavigationAgent3D.new()
 	_agent.path_desired_distance = 0.5
@@ -262,7 +270,7 @@ func _die() -> void:
 	if _climb_tw and _climb_tw.is_valid(): _climb_tw.kill()
 	Controls.kills += 1
 	Missions.add("kill"); if Controls.weapon_id == "knife": Missions.add("knife_kill")
-	Controls.points += 10
+	Controls.points += kill_points
 	if _last_head:
 		Controls.points += 5
 		Controls.headshots += 1
