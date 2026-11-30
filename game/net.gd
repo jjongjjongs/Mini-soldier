@@ -21,7 +21,7 @@ var lobby := {}                   # peer id -> {"name", "ready", "load": [primar
 ## mode: coop (survival) | tdm | dm | bomb; bots: AI players the host added ([{"team": 0/1}]), diff = their difficulty
 var settings := {"mode": "coop", "map": "ruins", "diff": "reg", "waves": 10, "bots": []}
 const MODES := {"coop": {"name": "협동 서바이벌", "sub": "2~6명 · 좀비 방어", "scene": "res://Main.tscn", "teams": 1, "cap": 6, "ready": true},
-	"dm": {"name": "데스매치", "sub": "개인전 · 최대 12명", "scene": "res://Deathmatch.tscn", "teams": 1, "cap": 12, "ready": false},
+	"dm": {"name": "데스매치", "sub": "개인전 · 최대 12명", "scene": "res://Deathmatch.tscn", "teams": 1, "cap": 12, "ready": true},
 	"tdm": {"name": "팀 데스매치", "sub": "최대 6 vs 6", "scene": "res://TeamDeathmatch.tscn", "teams": 2, "cap": 6, "ready": true},
 	"bomb": {"name": "폭파미션", "sub": "최대 6 vs 6 · 설치/해체", "scene": "res://BombMode.tscn", "teams": 2, "cap": 6, "ready": false}}
 var rooms := {}                   # host ip -> {"name", "map", "diff", "waves", "count", "playing", "t"}

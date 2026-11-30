@@ -156,6 +156,8 @@ func _show_room() -> void:
 	if Net.teams() == 2:
 		for t in 2:
 			_team_panel(t, Vector2(276 + t * 494, 84), Vector2(482, 330), ids)
+	elif m == "dm":                                   # free for all: up to 12, two columns of 6
+		for c in 2: _ffa_panel(c * 6, Vector2(276 + c * 494, 84), Vector2(482, 330), ids)
 	else:
 		_team_panel(0, Vector2(276, 84), Vector2(482, 330), ids)
 		var c2 := _panel(Vector2(770, 84), Vector2(482, 330)); _body.add_child(c2)
@@ -259,6 +261,42 @@ func _team_panel(t: int, pos: Vector2, size: Vector2, ids: Array) -> void:
 			if host:
 				var ai := _small_btn("＋ AI", Vector2(row.size.x - 86, (rh - 6 - 26) * 0.5), Vector2(78, 26)); ai.add_theme_font_size_override("font_size", 13)
 				ai.pressed.connect(func() -> void: Sfx.play("ui"); Net.add_bot(t)); row.add_child(ai)
+
+## 데스매치: everyone in one list (people first, then AI, then free slots), shown as two columns of 6
+func _ffa_panel(first: int, pos: Vector2, size: Vector2, ids: Array) -> void:
+	var host := Net.is_host()
+	var p := _panel(pos, size); _body.add_child(p)
+	var nb := Net.bots().size()
+	var h := _label("참가자 %d~%d" % [first + 1, first + 6], 18, FG); h.position = Vector2(14, 10); p.add_child(h)
+	if first == 0:
+		var hs := _label("사람 %d · AI %d · 최대 %d" % [ids.size(), nb, Net.cap()], 12, MUTED); hs.position = Vector2(14 + h.get_minimum_size().x + 10, 16); p.add_child(hs)
+	var rh := 46.0
+	for k in 6:
+		var i := first + k
+		var row := Panel.new(); row.position = Vector2(12, 44 + k * rh); row.size = Vector2(size.x - 24, rh - 6); p.add_child(row)
+		var y := (rh - 6 - 18) * 0.5
+		if i < ids.size():
+			var e: Dictionary = Net.lobby[ids[i]]
+			row.add_theme_stylebox_override("panel", _sb(CARD, LINE, 1, 8))
+			row.add_child(_avatar(String(e["name"]).substr(0, 1), AV_COLS[i % 6], Vector2(8, (rh - 6 - 26) * 0.5), 26.0))
+			var n := _label(String(e["name"]) + ("  (나)" if ids[i] == Net.me() else "") + ("  방장" if ids[i] == 1 else ""), 15, FG); n.position = Vector2(44, y - 1); row.add_child(n)
+			var rd: bool = e.get("ready", false)
+			var tg := _label("준비" if rd else "대기", 13, GREEN if rd else Color(0.88, 0.66, 0.41)); tg.position = Vector2(row.size.x - 50, y); row.add_child(tg)
+		elif i < ids.size() + nb:
+			row.add_theme_stylebox_override("panel", _sb(CARD, LINE, 1, 8))
+			row.add_child(_avatar("AI", MUTED, Vector2(8, (rh - 6 - 26) * 0.5), 26.0))
+			var n2 := _label("봇 · %s" % _diff_name(String(Net.settings.get("diff", "reg"))), 15, Color(0.75, 0.8, 0.85)); n2.position = Vector2(44, y - 1); row.add_child(n2)
+			if host:
+				var x := _small_btn("✕ 빼기", Vector2(row.size.x - 86, (rh - 6 - 26) * 0.5), Vector2(78, 26)); x.add_theme_font_size_override("font_size", 12)
+				x.add_theme_color_override("font_color", MUTED)
+				for kk in ["normal", "hover", "pressed"]: x.add_theme_stylebox_override(kk, _sb(Color(0, 0, 0, 0), LINE, 1, 7))
+				x.pressed.connect(func() -> void: Sfx.play("ui"); Net.remove_bot(0)); row.add_child(x)
+		else:
+			row.add_theme_stylebox_override("panel", _sb(Color(0, 0, 0, 0), LINE, 1, 8))
+			var e2 := _label("빈 자리", 14, Color(0.4, 0.44, 0.48)); e2.position = Vector2(14, y); row.add_child(e2)
+			if host:
+				var ai := _small_btn("＋ AI", Vector2(row.size.x - 86, (rh - 6 - 26) * 0.5), Vector2(78, 26)); ai.add_theme_font_size_override("font_size", 13)
+				ai.pressed.connect(func() -> void: Sfx.play("ui"); Net.add_bot(0)); row.add_child(ai)
 
 ## bot difficulty picker (host)
 func _diff_popup() -> void:

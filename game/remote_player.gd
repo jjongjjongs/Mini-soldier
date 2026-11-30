@@ -120,7 +120,7 @@ func take_damage(dmg: int) -> void:
 	if alive and Net.is_host(): Net.damage.rpc_id(peer, dmg, Vector3.ZERO)
 func hit(dmg: int, is_head := false, attacker = null) -> void:
 	if not combat or not alive: return               # co-op: no friendly fire
-	if attacker != null and "team" in attacker and int(attacker.team) == team: return
+	if team != -1 and attacker != null and "team" in attacker and int(attacker.team) == team: return
 	Radar.contact(attacker, self)
 	if Net.game and Net.game.has_method("route_hit"): Net.game.route_hit(peer, dmg, is_head, attacker)
 

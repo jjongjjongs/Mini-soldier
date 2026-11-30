@@ -12,7 +12,8 @@ const SEND_HZ := 20.0
 const BLUE_TAG := Color(0.45, 0.7, 1.0)
 const RED_TAG := Color(1.0, 0.5, 0.42)
 
-var scene: Node                        # the mode scene (team_deathmatch.gd) - _on_died, _score, _end_match, _make_bot
+var scene: Node                        # the mode scene: _on_died, _make_bot, spawn_for, net_score / net_set_score, net_end, _over
+var ffa := false                       # 데스매치: everyone for themselves (team -1)
 var player: PlayerBody
 var puppets := {}                      # key (peer id, or -AI id) -> RemotePlayer
 var bots := {}                         # host: AI id -> BotPlayer
@@ -28,27 +29,29 @@ func setup(sc: Node, p: PlayerBody) -> NetPvP:
 
 func _ready() -> void:
 	Net.game = self
-	var me_team := scene_team(int(Net.lobby.get(Net.me(), {}).get("team", 0)))
+	ffa = Net.teams() < 2
+	var me_team := -1 if ffa else scene_team(int(Net.lobby.get(Net.me(), {}).get("team", 0)))
 	var ids := Net.lobby.keys(); ids.sort()
 	for id in ids:
 		if id == Net.me(): continue
-		var t := scene_team(int(Net.lobby[id].get("team", 0)))
-		var rp := RemotePlayer.new().setup(id, Net.lobby[id], BLUE_TAG if t == 1 else RED_TAG)
-		rp.combat = true; rp.team = t; rp.ally = t == me_team; rp.use_pvp_load = true
-		scene.add_child(rp); rp.global_position = scene._free_spawn(t)
+		var t := -1 if ffa else scene_team(int(Net.lobby[id].get("team", 0)))
+		var rp := RemotePlayer.new().setup(id, Net.lobby[id], Color(1.0, 0.75, 0.4) if ffa else (BLUE_TAG if t == 1 else RED_TAG))
+		rp.combat = true; rp.team = t; rp.ally = not ffa and t == me_team; rp.use_pvp_load = true
+		scene.add_child(rp); rp.global_position = scene.spawn_for(t)
 		puppets[id] = rp
 	var bl: Array = Net.bots()
 	for k in bl.size():
 		var aid := k + 1
-		var t := scene_team(int(bl[k]["team"]))
+		var t := -1 if ffa else scene_team(int(bl[k]["team"]))
+		var tagc := Color(0.8, 0.8, 0.8) if ffa else (BLUE_TAG if t == 1 else RED_TAG)
 		if Net.is_host():
-			var b: BotPlayer = scene._make_bot(t, "AI %d" % aid, Color(0.33, 0.55, 0.88) if t == 1 else Color(0.86, 0.40, 0.33), aid)
+			var b: BotPlayer = scene._make_bot(t, "AI %d" % aid, Color(0.6, 0.6, 0.62) if ffa else (Color(0.33, 0.55, 0.88) if t == 1 else Color(0.86, 0.40, 0.33)), aid)
 			bots[aid] = b
 		else:
 			var body: String = Soldier.CLASSES[(aid - 1) % Soldier.CLASSES.size()]
-			var rp2 := RemotePlayer.new().setup(-aid, {"name": "AI %d" % aid, "body": body, "load": ["m4"]}, BLUE_TAG if t == 1 else RED_TAG)
-			rp2.combat = true; rp2.team = t; rp2.ally = t == me_team
-			scene.add_child(rp2); rp2.global_position = scene._free_spawn(t)
+			var rp2 := RemotePlayer.new().setup(-aid, {"name": "AI %d" % aid, "body": body, "load": ["m4"]}, tagc)
+			rp2.combat = true; rp2.team = t; rp2.ally = not ffa and t == me_team
+			scene.add_child(rp2); rp2.global_position = scene.spawn_for(t)
 			puppets[-aid] = rp2
 
 func peer_left(id: int) -> void:
@@ -86,7 +89,7 @@ func _physics_process(dt: float) -> void:
 		_score_t -= dt
 		if _score_t <= 0.0:
 			_score_t = 0.5
-			Net.h_event.rpc("score", [scene._score[0], scene._score[1]])
+			Net.h_event.rpc("score", scene.net_score())
 
 func on_player_state(id: int, d: PackedFloat32Array, w: String) -> void:
 	if puppets.has(id): (puppets[id] as RemotePlayer).state(d, w)
@@ -129,17 +132,23 @@ func credit(attacker: Node) -> void:
 	if Net.is_host() and attacker is RemotePlayer and (attacker as RemotePlayer).peer > 0:
 		Net.h_event.rpc_id((attacker as RemotePlayer).peer, "kill", [false])
 
+## host: the match is over - `winner` is a team (team modes) or a player key (데스매치)
 func end_match(winner: int) -> void:
 	if Net.is_host(): Net.h_event.rpc("end", [winner])
 
+func name_of(k: int) -> String:
+	if k == Net.me(): return "나"
+	if k < 0: return "AI %d" % -k
+	return String(Net.lobby.get(k, {}).get("name", "?"))
+
 func on_hevent(kind: String, a: Array) -> void:
 	match kind:
-		"score": scene._score = [int(a[0]), int(a[1])]
+		"score": scene.net_set_score(a)
 		"kill":
 			Controls.kills += 1
 			Missions.add("kill")
 		"end":
-			if not scene._over: scene._end_match(int(a[0]))
+			if not scene._over: scene.net_end(int(a[0]))
 
 func on_damage(_dmg: int, _shove: Vector3) -> void: pass
 func on_wstate(_d: Array) -> void: pass

@@ -23,6 +23,8 @@ var _respawn_lbl: Label
 var _result: Control
 
 var _saved_primary := ""
+var _net: NetPvP                   # LAN match
+var _nkills := {}                  # LAN host: player key -> kills (everyone: humans by peer id, AI by -id)
 
 func _ready() -> void:
 	# 스나전 map: sniper rifles only (player and bots); the saved loadout comes back afterwards
@@ -42,7 +44,29 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	var good: Array[Vector3] = []
 	good.assign(SpawnUtil.grounded(get_world_3d(), _spawns)); _spawns = good
-	_spawn_bots()
+	if Net.active():
+		_net = NetPvP.new().setup(self, player); add_child(_net)       # LAN: people + the room's AI
+		player.global_position = _free_spawn()
+	else:
+		_spawn_bots()
+
+## LAN hooks (NetPvP)
+func spawn_for(_t: int) -> Vector3: return _free_spawn()
+func _make_bot(_team: int, nm: String, tint: Color, net_id := 0) -> BotPlayer:
+	var b := BotPlayer.new()
+	b.bot_name = nm; b.tint = tint; b.net_id = net_id
+	b.position = _free_spawn()
+	b.died.connect(_on_died.bind(b))
+	add_child(b); _bots.append(b)
+	return b
+func net_score() -> Array:
+	var out := []
+	for k in _nkills: out.append_array([k, _nkills[k]])
+	return out
+func net_set_score(a: Array) -> void:
+	_nkills = {}
+	for i in range(0, a.size() - 1, 2): _nkills[int(a[i])] = int(a[i + 1])
+func net_end(k: int) -> void: _end_match(_net.node_of(k) if _net.node_of(k) else null, k)
 
 func _build_world() -> void:
 	var info := MapBuilder.build(Controls.sel_map, self)
@@ -90,13 +114,24 @@ func _on_died(attacker, victim) -> void:
 		return
 	if victim == player:
 		_player_resp = RESPAWN_DELAY
+	if _net and not Net.is_host():                   # LAN client: the host counts the kills; I only respawn myself
+		if victim == player:
+			_net.i_died(attacker)
+			get_tree().create_timer(RESPAWN_DELAY).timeout.connect(func() -> void:
+				if not _over and is_instance_valid(player): player.respawn_at(_free_spawn()))
+		return
 	# credit the killer
 	var killer_kills := -1
+	if _net and attacker != null and attacker != victim:
+		var k := _net.key_of(attacker)
+		if k != 0:
+			_nkills[k] = int(_nkills.get(k, 0)) + 1; killer_kills = _nkills[k]
+			_net.credit(attacker)
 	if attacker == player:
 		Controls.kills += 1; FxCos.my_kill(victim)
 		Missions.add("kill"); if Controls.weapon_id == "knife": Missions.add("knife_kill")
 		killer_kills = Controls.kills
-	elif attacker is BotPlayer and attacker != victim:
+	elif attacker is BotPlayer and attacker != victim and not _net:
 		attacker.kills += 1
 		killer_kills = attacker.kills
 	if killer_kills >= KILL_TARGET:
@@ -110,6 +145,10 @@ func _on_died(attacker, victim) -> void:
 func _leader() -> Array:   # [name, kills]
 	var best_name := "나"
 	var best := Controls.kills
+	if _net:
+		for k in _nkills:
+			if int(_nkills[k]) > best: best = int(_nkills[k]); best_name = _net.name_of(k)
+		return [best_name, best]
 	for b in _bots:
 		if b.kills > best:
 			best = b.kills; best_name = b.bot_name
@@ -135,11 +174,12 @@ func _process(dt: float) -> void:
 		var ld := _leader()
 		_top_lbl.text = "데스매치 · 목표 %d · 1위 %s %d" % [KILL_TARGET, ld[0], ld[1]]
 
-func _end_match(winner) -> void:
+func _end_match(winner, wkey := 0) -> void:
 	_over = true
+	if _net and Net.is_host(): _net.end_match(_net.key_of(winner) if winner else 0)
 	Pause.disarm()
 	get_tree().paused = true
-	var win: bool = (winner == player)
+	var win: bool = (winner == player) or (_net != null and wkey == Net.me())
 	Missions.add("match")
 	if win: Missions.add("win")
 	Missions.record("데스매치", SortieScreen.map_name(Controls.sel_map), "%s · 처치 %d" % ["1위" if win else "패배", Controls.kills], win, "1위" if win else "패배",
@@ -210,13 +250,18 @@ func _build_result(layer: CanvasLayer) -> void:
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(s)
 	var btn := Button.new(); btn.text = "다시 시작"; btn.add_theme_font_size_override("font_size", 30)
 	btn.custom_minimum_size = Vector2(280, 66); btn.process_mode = Node.PROCESS_MODE_ALWAYS
+	if Net.active(): btn.text = "대기실로"
 	btn.pressed.connect(func() -> void:
-		Controls.reset(); get_tree().paused = false; get_tree().reload_current_scene())
+		Controls.reset(); get_tree().paused = false
+		if Net.active(): Net.back_to_room(); return
+		get_tree().reload_current_scene())
 	v.add_child(btn)
 	var mb := Button.new(); mb.text = "메뉴"; mb.add_theme_font_size_override("font_size", 26)
 	mb.custom_minimum_size = Vector2(280, 56); mb.process_mode = Node.PROCESS_MODE_ALWAYS
 	mb.pressed.connect(func() -> void:
-		Controls.reset(); get_tree().paused = false; get_tree().change_scene_to_file("res://Menu.tscn"))
+		Controls.reset(); get_tree().paused = false
+		if Net.active(): Net.leave()
+		get_tree().change_scene_to_file("res://Menu.tscn"))
 	v.add_child(mb)
 	_result.visible = false
 	layer.add_child(_result)

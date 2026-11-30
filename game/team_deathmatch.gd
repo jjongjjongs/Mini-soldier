@@ -68,6 +68,12 @@ func _make_bot(team: int, nm: String, tint: Color, net_id := 0) -> BotPlayer:
 	_bots.append(b)
 	return b
 
+## LAN hooks (NetPvP)
+func spawn_for(t: int) -> Vector3: return _free_spawn(t)
+func net_score() -> Array: return [_score[0], _score[1]]
+func net_set_score(a: Array) -> void: _score = [int(a[0]), int(a[1])]
+func net_end(x: int) -> void: _end_match(x)
+
 func _spawns_for(team: int) -> Array[Vector3]:
 	return _red_spawns if team == RED else _blue_spawns
 
