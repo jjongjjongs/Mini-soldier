@@ -6,6 +6,7 @@ from mathutils import Vector as V
 
 HEIGHTS = [0.4, 1.0, 1.6, 3.2]
 CAM = {}
+SKIP = set()
 def define(g):
     box, mat = g["box"], g["mat"]
     CONC, CONC2, STEEL = g["CONC"], g["CONC2"], g["STEEL"]
@@ -28,14 +29,13 @@ def define(g):
             box(V((x0 + k * 0.3 + 0.15, 0, hk / 2)), (0.3, width, hk), CONC, b=0)
             box(V((x0 + k * 0.3 + 0.03, 0, hk + 0.005)), (0.06, width, 0.02), NOSE, b=0)
         if walls and h > 0.5:
-            for sd in (-1, 1):                                                                # low cheek walls with a rail
+            for sd in (-1, 1):                                                                # low cheek walls (no hand rail)
                 y = sd * (width / 2 + 0.1)
                 me = bpy.data.meshes.new("cheek"); t = 0.1
                 pts = [(x0, 0), (0, 0), (0, h + 0.5), (x0, 0.5)]
                 vs = [(x, y - t, z) for x, z in pts] + [(x, y + t, z) for x, z in pts]
                 fs = [[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]
                 me.from_pydata(vs, [], fs); o = bpy.data.objects.new("cheek", me); bpy.context.scene.collection.objects.link(o); o.data.materials.append(CONC2)
-                ang = math.atan2(h, L); box(V((x0 / 2, y, h / 2 + 1.0)), (math.hypot(L, h), 0.05, 0.05), mat("rail", (0.55, 0.56, 0.58), 0.35, 0.8, grime=0.3), ry=-ang, b=0)
         slope(V((x0 - 0.3, 0, 0)), 0.0, L, h, width)
     O = {}
     for h in HEIGHTS:
@@ -57,6 +57,7 @@ def define(g):
         place(lambda: slab(0.4), V((-2, -5, 0))); place(lambda: stairs(0.4, 2.0, False), V((-4, -5, 0)))
         place(lambda: slab(1.0), V((4, -5, 0))); place(lambda: stairs(1.0), V((2, -5, 0)))
     O["floors_demo"] = ("조합 예", "", "", demo)
+    SKIP.add("floors_demo")
     CAM["floors_demo"] = (-0.75, -1.0)
     return O
 

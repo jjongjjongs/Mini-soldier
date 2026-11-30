@@ -180,6 +180,15 @@ for oid, (name, cat, main, fn) in mapkit_v3.define(g).items():
     if sl: META[oid]["slopes"] = sl
     if oid in mapkit_v3.SOLID: META[oid]["solid"] = mapkit_v3.SOLID[oid]
     if oid == "utility_pole": META[oid]["wire"] = [[-1.0, 8.64, 0.0], [0.0, 8.64, 0.0], [1.0, 8.64, 0.0]]   # insulators (game axes)
+# ---------------------------------------------------------------- raised floors + stairs per height (tools/blender/mapkit_floors.py)
+import mapkit_floors
+for oid, (name, cat, main, fn) in mapkit_floors.define(g).items():
+    if oid in mapkit_floors.SKIP: continue
+    random.seed(4); g["SLOPES"] = []
+    fn()
+    sl = list(g["SLOPES"])
+    export(oid, name, cat, main)
+    if sl: META[oid]["slopes"] = sl
 # ---------------------------------------------------------------- doors: a frame object + a leaf model the game moves (tools/blender/mapkit_doors.py)
 import mapkit_doors
 DN = mapkit_doors.define(g)
