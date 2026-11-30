@@ -52,17 +52,22 @@ def define(g):
     def carton(c, s, m=None, rz=0.0):
         box(c, s, m or random.choice([CARD, CARD2]), rz=rz, b=0)
         box(c + V((0, 0, s[2] / 2 + 0.003)), (s[0] * 1.01, 0.06, 0.006), TAPE, rz=rz, b=0)
-    def shelf(W=2.0, D=0.6, H=2.2, n=4, seed=3):
+    def shelf(W=2.0, D=0.6, H=2.2, n=4, seed=3, closed=False):
         random.seed(seed)
+        if closed:                                                                          # rectangular steel box: sides, back, top (open front)
+            for sd in (-1, 1): box(V((sd * W / 2, 0, H / 2)), (0.03, D + 0.04, H), RACKB if False else mat("shelfgrey", (0.5, 0.53, 0.56), 0.45, 0.5, grime=0.08), b=0)
+            box(V((0, D / 2 + 0.01, H / 2)), (W + 0.03, 0.02, H), mat("shelfgrey", (0.5, 0.53, 0.56)), b=0)
+            box(V((0, 0, H + 0.015)), (W + 0.06, D + 0.06, 0.03), mat("shelfgrey", (0.5, 0.53, 0.56)), b=0)
+            box(V((0, -D / 2 + 0.02, 0.05)), (W, 0.03, 0.1), mat("shelfgrey", (0.5, 0.53, 0.56)), b=0)
         for x in (-W / 2, W / 2):
             for y in (-D / 2, D / 2): box(V((x, y, H / 2)), (0.04, 0.04, H), GALV, b=0)
         zs = [0.1 + k * (H - 0.2) / (n - 1) for k in range(n)]
         for z in zs:
             box(V((0, 0, z)), (W + 0.04, D + 0.04, 0.03), GALV, b=0)
             for y in (-D / 2, D / 2): box(V((0, y, z - 0.03)), (W + 0.04, 0.03, 0.06), GALV, b=0)
-        for sd in (-1, 1): sbox(V((-W / 2, D / 2 + 0.01, 0.1)), V((W / 2, D / 2 + 0.01, H - 0.1)) if sd > 0 else V((-W / 2, D / 2 + 0.01, H - 0.1)), 0.02, 0.02, GALV) if False else None
-        sbox(V((-W / 2, D / 2 + 0.01, 0.15)), V((W / 2, D / 2 + 0.01, H - 0.15)), 0.015, 0.015, GALV)   # back X brace
-        sbox(V((W / 2, D / 2 + 0.01, 0.15)), V((-W / 2, D / 2 + 0.01, H - 0.15)), 0.015, 0.015, GALV)
+        if not closed:
+            sbox(V((-W / 2, D / 2 + 0.01, 0.15)), V((W / 2, D / 2 + 0.01, H - 0.15)), 0.015, 0.015, GALV)   # back X brace
+            sbox(V((W / 2, D / 2 + 0.01, 0.15)), V((-W / 2, D / 2 + 0.01, H - 0.15)), 0.015, 0.015, GALV)
         for z in zs[:-1] + ([zs[-1]] if random.random() < 0.6 else []):                    # a few boxes per shelf, some gaps
             x = -W / 2 + 0.1
             gap = (zs[1] - zs[0]) - 0.08
@@ -74,6 +79,8 @@ def define(g):
                 if h < gap * 0.5 and random.random() < 0.5: carton(V((x + w / 2, 0, z + 0.015 + h + 0.12)), (w * 0.8, d * 0.8, 0.22), None, random.uniform(-.15, .15))
                 x += w + random.uniform(0.02, 0.1)
     O["shelf_boxes"] = ("철제 선반 + 상자", "소품", "galv", lambda: shelf())
+    O["shelf_closed"] = ("철제 선반 (옆·뒤 막힘, 직사각형)", "소품", "shelfgrey", lambda: shelf(2.0, 0.6, 2.0, 4, 5, True))
+    O["shelf_long"] = ("낮고 긴 철제 선반 (가로 3m)", "소품", "shelfgrey", lambda: shelf(3.0, 0.5, 1.2, 3, 6, True))
     def pallet_rack(W=2.8, D=1.1, H=3.6, seed=4):
         random.seed(seed)
         for x in (-W / 2, W / 2):                                                           # blue uprights with bracing
@@ -127,7 +134,7 @@ def define(g):
     O["window"] = ("창문 벽 (유리 깨짐)", "벽·담", "wallp", lambda: window_wall(False))
     O["window_broken"] = ("창문 벽 · 깨진 뒤", "", "", lambda: window_wall(True))
     # ---------------------------------------------------------------- 사물함
-    def locker_bank(n=3, open_k=1):
+    def locker_bank(n=3, open_k=-1):
         w, d, h = 0.45, 0.5, 1.85
         for k in range(n):
             x = (k - (n - 1) / 2) * w
@@ -156,18 +163,12 @@ def define(g):
         for k in range(3): box(V((-W / 2 + 0.25, -D / 2 + 0.02, 0.12 + k * 0.22)), (0.42, 0.01, 0.19), STEEL, b=0); box(V((-W / 2 + 0.25, -D / 2, 0.2 + k * 0.22)), (0.12, 0.02, 0.02), BLK, b=0)
         box(V((W / 2 - 0.03, 0, (H - 0.04) / 2)), (0.04, D - 0.05, H - 0.04), DST, b=0)
         box(V((0.2, D / 2 - 0.04, 0.45)), (W - 0.6, 0.02, 0.5), DST, b=0)                         # modesty panel
-        box(V((0.15, 0.15, H + 0.02)), (0.3, 0.2, 0.02), BLK, b=0); box(V((0.15, 0.2, H + 0.12)), (0.04, 0.04, 0.2), BLK, b=0)   # monitor
-        box(V((0.15, 0.2, H + 0.38)), (0.62, 0.03, 0.38), BLK, b=0); box(V((0.15, 0.185, H + 0.38)), (0.58, 0.005, 0.34), mat("screen", (0.1, 0.25, 0.35), emit=0.6, grime=0), b=0)
-        box(V((0.15, -0.15, H + 0.01)), (0.45, 0.15, 0.02), mat("kb", (0.2, 0.2, 0.22)), b=0)
-        for k in range(3): box(V((-0.55, -0.1, H + 0.01 + k * 0.012)), (0.3, 0.22, 0.01), mat("paper", (0.9, 0.9, 0.86), grime=0), rz=k * 0.1, b=0)
-        cyl(V((0.6, 0.0, H + 0.05)), 0.04, 0.1, RED, v=12)                                         # mug
     O["desk_office"] = ("사무용 책상", "소품", "laminate", office_desk)
     def school_desk(at=V((0, 0, 0))):
         box(at + V((0, 0, 0.72)), (0.65, 0.48, 0.025), WOODT, b=0)
         box(at + V((0, 0.02, 0.6)), (0.6, 0.4, 0.015), DST, b=0)                                    # book tray
         for sx in (-0.29, 0.29):
             for sy in (-0.2, 0.2): box(at + V((sx, sy, 0.36)), (0.03, 0.03, 0.72), DST, b=0)
-        box(at + V((0.05, -0.05, 0.74)), (0.22, 0.3, 0.02), mat("book", (0.6, 0.15, 0.12)), rz=0.2, b=0)
     O["desk_school"] = ("학교 책상", "소품", "desktop", lambda: school_desk())
     # ---------------------------------------------------------------- 의자
     def office_chair(at=V((0, 0, 0)), rz=0.0):
@@ -194,11 +195,11 @@ def define(g):
         o_before = set(bpy.data.objects); office_desk()
         for o in set(bpy.data.objects) - o_before: o.location += V((-2.4, 0.6, 0))
         office_chair(V((-2.25, -0.15, 0)), 0.3)
-        o_before = set(bpy.data.objects); locker_bank(3, 1)
+        o_before = set(bpy.data.objects); locker_bank(3)
         for o in set(bpy.data.objects) - o_before: o.location += V((-2.2, 2.2, 0)); o.rotation_euler.z += math.pi
     O["room_demo"] = ("배치 예: 사무실·교실", "", "", classroom)
     CAM.update({"drum1": (0.9, -1.1, 0.8), "shelf_boxes": (0.6, -1.2, 0.9), "pallet_rack": (0.6, -1.2, 0.9), "window": (0.4, -1.2, 0.85),
-                "window_broken": (-0.4, 1.2, 0.85), "lockers": (0.6, -1.1, 0.85), "desk_office": (0.7, -1.1, 0.75), "desk_school": (0.8, -1.1, 0.8),
+                "window_broken": (-0.4, 1.2, 0.85), "lockers": (0.6, -1.1, 0.85), "desk_office": (0.7, -1.1, 0.75), "desk_school": (0.8, -1.1, 0.8), "shelf_closed": (0.6, -1.2, 0.9), "shelf_long": (0.5, -1.2, 0.9),
                 "chair_office": (0.8, -1.1, 0.8), "chair_fold": (0.8, -1.0, 0.8), "room_demo": (0.5, -1.1, 0.75), "drum_colors": (0.4, -1.1, 0.8)})
     return O
 
