@@ -26,6 +26,7 @@ var _respawn_lbl: Label
 var _result: Control
 
 var _saved_primary := ""
+var _net: NetPvP                   # LAN match
 
 func _ready() -> void:
 	# 스나전 map: sniper rifles only (player and bots); the saved loadout comes back afterwards
@@ -34,8 +35,8 @@ func _ready() -> void:
 		_saved_primary = Controls.loadout[0]; Controls.loadout[0] = Controls.lock_primary
 	_build_world()
 	player = PlayerBody.new()
-	player.team = RED
-	player.position = _red_spawns[0]
+	player.team = NetPvP.scene_team(int(Net.lobby.get(Net.me(), {}).get("team", 0))) if Net.active() else RED
+	player.position = _spawns_for(player.team)[0]
 	player.died.connect(_on_died.bind(player))
 	add_child(player)
 	cam = Camera3D.new(); cam.fov = 65.0; cam.current = true; cam.position = Vector3(0, 2, 5)
@@ -46,7 +47,11 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	var r: Array[Vector3] = []; r.assign(SpawnUtil.grounded(get_world_3d(), _red_spawns)); _red_spawns = r
 	var bl: Array[Vector3] = []; bl.assign(SpawnUtil.grounded(get_world_3d(), _blue_spawns)); _blue_spawns = bl
-	_spawn_bots()
+	if Net.active():
+		_net = NetPvP.new().setup(self, player); add_child(_net)       # LAN: people + the room's AI
+		player.global_position = _free_spawn(player.team)
+	else:
+		_spawn_bots()
 
 func _spawn_bots() -> void:
 	for i in Controls.team_size - 1:          # team size picked on the sortie screen (3..6)
@@ -54,13 +59,14 @@ func _spawn_bots() -> void:
 	for i in Controls.team_size:
 		_make_bot(BLUE, "적군 %d" % (i + 1), Color(0.33, 0.55, 0.88))
 
-func _make_bot(team: int, nm: String, tint: Color) -> void:
+func _make_bot(team: int, nm: String, tint: Color, net_id := 0) -> BotPlayer:
 	var b := BotPlayer.new()
-	b.team = team; b.bot_name = nm; b.tint = tint
+	b.team = team; b.bot_name = nm; b.tint = tint; b.net_id = net_id
 	b.position = _free_spawn(team)
 	b.died.connect(_on_died.bind(b))
 	add_child(b)
 	_bots.append(b)
+	return b
 
 func _spawns_for(team: int) -> Array[Vector3]:
 	return _red_spawns if team == RED else _blue_spawns
@@ -80,8 +86,8 @@ func _free_spawn(team: int) -> Vector3:
 
 func _team_of(n) -> int:
 	if n == player:
-		return RED
-	if n is BotPlayer:
+		return player.team
+	if n is BotPlayer or n is RemotePlayer:
 		return n.team
 	return -1
 
@@ -90,12 +96,19 @@ func _on_died(attacker, victim) -> void:
 		return
 	if victim == player:
 		_player_resp = RESPAWN_DELAY
+	if _net and not Net.is_host():                   # LAN client: the host keeps the score; I only respawn myself
+		if victim == player:
+			_net.i_died(attacker)
+			get_tree().create_timer(RESPAWN_DELAY).timeout.connect(func() -> void:
+				if not _over and is_instance_valid(player): player.respawn_at(_free_spawn(player.team)))
+		return
 	var kt := _team_of(attacker)
 	if attacker != null and attacker != victim and kt != -1 and kt != _team_of(victim):
 		_score[kt] += 1
 		if attacker == player:
 			Controls.kills += 1; FxCos.my_kill(victim)
 			Missions.add("kill"); if Controls.weapon_id == "knife": Missions.add("knife_kill")
+		elif _net: _net.credit(attacker)
 		if _score[kt] >= TEAM_TARGET:
 			_end_match(kt)
 			return
@@ -122,16 +135,18 @@ func _process(dt: float) -> void:
 
 func _end_match(winner_team: int) -> void:
 	_over = true
+	if _net: _net.end_match(winner_team)
+	var mine: int = player.team
 	Pause.disarm()
 	get_tree().paused = true
 	Controls.hide_play_hud()
 	_result.visible = true
 	var v := _result.get_node("v")
-	(v.get_node("t") as Label).text = "승리!" if winner_team == RED else "패배"
+	(v.get_node("t") as Label).text = "승리!" if winner_team == mine else "패배"
 	Missions.add("match")
-	if winner_team == RED: Missions.add("win")
-	Missions.record("팀 데스매치", SortieScreen.map_name(Controls.sel_map), "%s %d : %d · 처치 %d" % ["승리" if winner_team == RED else "패배", _score[RED], _score[BLUE], Controls.kills], winner_team == RED, "",
-		Missions.match_reward(20, Controls.kills, 50, winner_team == RED))
+	if winner_team == mine: Missions.add("win")
+	Missions.record("팀 데스매치", SortieScreen.map_name(Controls.sel_map), "%s %d : %d · 처치 %d" % ["승리" if winner_team == mine else "패배", _score[RED], _score[BLUE], Controls.kills], winner_team == mine, "",
+		Missions.match_reward(20, Controls.kills, 50, winner_team == mine))
 	(v.get_node("s") as Label).text = "레드 %d : %d 블루\n내 처치 %d\n목표 %d 선취" % [
 		_score[RED], _score[BLUE], Controls.kills, TEAM_TARGET] + "\n획득 코인 +%d" % Missions.last_reward
 
@@ -198,13 +213,18 @@ func _build_result(layer: CanvasLayer) -> void:
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(s)
 	var btn := Button.new(); btn.text = "다시 시작"; btn.add_theme_font_size_override("font_size", 30)
 	btn.custom_minimum_size = Vector2(280, 66); btn.process_mode = Node.PROCESS_MODE_ALWAYS
+	if Net.active(): btn.text = "대기실로"
 	btn.pressed.connect(func() -> void:
-		Controls.reset(); get_tree().paused = false; get_tree().reload_current_scene())
+		Controls.reset(); get_tree().paused = false
+		if Net.active(): Net.back_to_room(); return
+		get_tree().reload_current_scene())
 	v.add_child(btn)
 	var mb := Button.new(); mb.text = "메뉴"; mb.add_theme_font_size_override("font_size", 26)
 	mb.custom_minimum_size = Vector2(280, 56); mb.process_mode = Node.PROCESS_MODE_ALWAYS
 	mb.pressed.connect(func() -> void:
-		Controls.reset(); get_tree().paused = false; get_tree().change_scene_to_file("res://Menu.tscn"))
+		Controls.reset(); get_tree().paused = false
+		if Net.active(): Net.leave()
+		get_tree().change_scene_to_file("res://Menu.tscn"))
 	v.add_child(mb)
 	_result.visible = false
 	layer.add_child(_result)

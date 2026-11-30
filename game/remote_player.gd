@@ -5,6 +5,12 @@ extends CharacterBody3D
 ## zombie deals to it is sent to that teammate's phone. No collider: bullets pass through teammates.
 
 var peer := 0
+var combat := false                # PvP: a target (collider, team, hit -> host) instead of a ghost
+var team := -1
+var ally := true                   # on my side: name tag through walls; enemies only in sight
+var use_pvp_load := false
+var aim_h := 1.1
+var invuln_t := 0.0
 var pname := "?"
 var color := Color.WHITE
 var alive := true
@@ -44,7 +50,7 @@ func setup(id: int, entry: Dictionary, col: Color) -> RemotePlayer:
 	var suit: Color = Profile.item(String(entry.get("suit", ""))).get("col", Color(0.95, 0.62, 0.24))
 	var kit: Color = Profile.item(String(entry.get("kit", ""))).get("col", Color(0, 0, 0, 0))
 	_body.setup(suit, kit)
-	var load: Array = entry.get("load", ["m4"])
+	var load: Array = entry.get("pload" if use_pvp_load else "load", entry.get("load", ["m4"]))
 	_set_weapon(String(load[0]) if load.size() else "m4")
 	_tag = Label3D.new(); _tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _tag.no_depth_test = true; _tag.fixed_size = true
 	_tag.pixel_size = 0.0012; _tag.font_size = 28; _tag.outline_size = 8; _tag.modulate = col; _tag.text = pname
@@ -56,6 +62,13 @@ func setup(id: int, entry: Dictionary, col: Color) -> RemotePlayer:
 func _ready() -> void:
 	add_to_group("teammate")
 	_from = global_transform; _to = global_transform
+	if combat:
+		add_to_group("combatant")
+		collision_layer = 1; collision_mask = 0
+		var col := CollisionShape3D.new(); var cs := CapsuleShape3D.new(); cs.radius = 0.4; cs.height = 2.15
+		col.shape = cs; col.position = Vector3(0, 1.075, 0); col.name = "Col"; add_child(col)
+		_tag.no_depth_test = ally                     # enemies' names only when you can see them
+		if not ally: _bar.visible = false
 
 func _set_weapon(w: String) -> void:
 	if w == _weapon or w == "": return
@@ -73,6 +86,9 @@ func state(d: PackedFloat32Array, w: String) -> void:
 	_crouch = f & 1 != 0; _firing = f & 2 != 0
 	var was_down := downed
 	downed = f & 4 != 0; alive = f & 8 == 0 and not downed
+	aim_h = 0.75 if f & 1 != 0 else 1.1
+	if combat and has_node("Col"): ($Col as CollisionShape3D).disabled = not alive
+	if combat: visible = alive
 	net_floor = f & 16 != 0
 	hp = int(d[7])
 	_set_weapon(w)
@@ -102,5 +118,11 @@ func shot(a: Vector3, b: Vector3) -> void:
 ## zombies on the host hurt teammates through this (the hit lands on the teammate's own phone)
 func take_damage(dmg: int) -> void:
 	if alive and Net.is_host(): Net.damage.rpc_id(peer, dmg, Vector3.ZERO)
-func hit(_dmg: int, _is_head := false, _attacker = null) -> void:
-	pass                                            # no friendly fire
+func hit(dmg: int, is_head := false, attacker = null) -> void:
+	if not combat or not alive: return               # co-op: no friendly fire
+	if attacker != null and "team" in attacker and int(attacker.team) == team: return
+	Radar.contact(attacker, self)
+	if Net.game and Net.game.has_method("route_hit"): Net.game.route_hit(peer, dmg, is_head, attacker)
+
+func respawn_at(_pos: Vector3) -> void:
+	pass                                            # a phone respawns its own soldier

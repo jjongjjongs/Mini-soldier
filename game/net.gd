@@ -365,6 +365,14 @@ func w_state(d: Array) -> void:
 func h_event(kind: String, a: Array) -> void:
 	if game: game.on_hevent(kind, a)
 
+## PvP: a client hit someone (host routes it) / the host tells a phone its player was hit
+@rpc("any_peer", "reliable")
+func pvp_hit(k: int, dmg: int, head: bool) -> void:
+	if game and mode == "host" and game.has_method("on_pvp_hit"): game.on_pvp_hit(multiplayer.get_remote_sender_id(), k, dmg, head)
+@rpc("authority", "reliable")
+func pvp_damage(dmg: int, head: bool, attacker_key: int) -> void:
+	if game and game.has_method("on_pvp_damage"): game.on_pvp_damage(dmg, head, attacker_key)
+
 @rpc("authority", "reliable")
 func damage(dmg: int, shove: Vector3) -> void:
 	if game: game.on_damage(dmg, shove)

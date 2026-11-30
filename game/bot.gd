@@ -29,6 +29,7 @@ var invuln_t := 0.0
 var team := -1   # -1 = FFA; 0/1 = teams
 var kills := 0
 var bot_name := "BOT"
+var net_id := 0                     # LAN PvP: the host's AI id (its shots / state go to the other phones)
 var tint := Color(0.80, 0.32, 0.30)
 
 var _agent: NavigationAgent3D
@@ -368,9 +369,9 @@ func _ready() -> void:
 	add_to_group("combatant")
 	_soldier = Soldier.new()
 	add_child(_soldier)
-	_soldier.body = Soldier.CLASSES.pick_random()       # bots wear the five concept characters, any skin
+	_soldier.body = Soldier.CLASSES[(net_id - 1) % Soldier.CLASSES.size()] if net_id > 0 else Soldier.CLASSES.pick_random()       # bots wear the five concept characters, any skin
 	_soldier.lod = true                                 # light model: up to 11 bots on a phone
-	_soldier.skin = Profile.skin_mats(Profile.skins_of(_soldier.body).pick_random())
+	if net_id == 0: _soldier.skin = Profile.skin_mats(Profile.skins_of(_soldier.body).pick_random())
 	_soldier.setup(tint)
 	loadout = [Weapons.ORDER_PRIMARY.pick_random(), Weapons.ORDER_SECONDARY.pick_random(), "knife"]
 	if Controls.lock_primary != "": loadout[0] = Controls.lock_primary     # 스나전
@@ -744,6 +745,7 @@ func _fire_one(w: Dictionary) -> void:
 				col.hit(maxi(1, int(dmg)), is_head, self)
 		if p == 0 or randf() < 0.3:
 			_tracer(from, end)
+			if net_id > 0 and Net.game: Net.a_shot.rpc(net_id, from, end)
 
 func _tracer(a: Vector3, b: Vector3) -> void:
 	var m := MeshInstance3D.new()
