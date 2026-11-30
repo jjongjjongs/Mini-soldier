@@ -1,0 +1,551 @@
+class_name MapEditor
+extends Control
+## 제작 · 맵 (시안 7): build a map in 3D on the phone.
+##  view   : one finger / pen drag = turn the view, two fingers = move + zoom (mouse: wheel zoom, right drag move)
+##  objects: tap a catalogue card -> it lands in the middle of the view; tap an object = select it, drag it = move it
+##           (snaps to the 1 m grid), 회전 tool: drag sideways = turn it (15° steps); the right panel sets x / y / z,
+##           turn, size, colour and whether it is solid (collides) or decoration only
+##  checks : 점검 bakes the navmesh like the game does and walks a path between every spawn / site (bots use the same)
+##  play   : 바로 플레이 = a deathmatch / team match on this map with bots, 걸어보기 = alone, then back here
+
+const ACCENT := WorkshopScreen.ACCENT
+const FG := WorkshopScreen.FG
+const MUTED := WorkshopScreen.MUTED
+const DIM := WorkshopScreen.DIM
+const LINE := WorkshopScreen.LINE
+const CARD := WorkshopScreen.CARD
+const OK := WorkshopScreen.OK
+const BAD := WorkshopScreen.BAD
+const COLS := ["", "#5f6b3c", "#e0dccf", "#2f3440", "#b8402e", "#d9a82a", "#3c6fd8", "#8a7a5a", "#55585c", "#a8c8e8"]
+
+static var test_id := ""          # play-testing this map: the menu reopens the editor afterwards
+static var test_bots := -1        # deathmatch: bots in a play test (-1 = the sortie setting)
+
+var ws_id := ""
+var _d := {}
+var _sel := -1
+var _tool := "move"
+var _grid := true
+var _cat := "전체"
+var _undo: Array = []
+var _redo: Array = []
+# view
+var _vp: SubViewport
+var _cam: Camera3D
+var _world: Node3D
+var _objs_root: NavigationRegion3D
+var _nodes: Array = []
+var _selbox: MeshInstance3D
+var _sel_lbl: Label3D
+var _ground: StaticBody3D
+var _edge: Node3D
+var _target := Vector3.ZERO
+var _yaw := 0.6
+var _pitch := -0.75
+var _dist := 30.0
+var _touch := {}
+var _press_pos := Vector2.ZERO
+var _press_obj := -1
+var _moved := false
+var _drag_start_obj := Vector3.ZERO
+var _drag_start_yaw := 0.0
+var _drag_hit0 := Vector3.ZERO
+var _pinch0 := 0.0
+# panels
+var _name: LineEdit
+var _cards: GridContainer
+var _cat_box: HFlowContainer
+var _right: VBoxContainer
+var _tool_btns := {}
+var _check_lbl: Label
+var _view_box: HBoxContainer
+var _hint: Label
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var it := Workshop.get_item(ws_id)
+	_d = {"size": 60, "theme": "city", "objs": []}
+	if not it.is_empty(): _d.merge((it["data"] as Dictionary).duplicate(true), true)
+	_build_world()
+	_build_ui(String(it.get("name", Workshop.next_name("map"))))
+	_rebuild()
+	_view("3d")
+
+# ---------------------------------------------------------------- 3D world
+func _build_world() -> void:
+	var svc := SubViewportContainer.new(); svc.stretch = true
+	svc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); svc.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(svc)
+	svc.gui_input.connect(_input_view)
+	_vp = SubViewport.new(); _vp.own_world_3d = true; _vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	svc.add_child(_vp)
+	_world = Node3D.new(); _vp.add_child(_world)
+	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-52, -35, 0); sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 80.0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; _world.add_child(sun)
+	var we := WorldEnvironment.new(); var e := Environment.new()
+	var sky := ProceduralSkyMaterial.new(); sky.sky_top_color = Color(0.42, 0.52, 0.64); sky.sky_horizon_color = Color(0.72, 0.78, 0.84)
+	var s := Sky.new(); s.sky_material = sky; s.radiance_size = Sky.RADIANCE_SIZE_32
+	e.background_mode = Environment.BG_SKY; e.sky = s
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.78, 0.8, 0.84)
+	we.environment = e; _world.add_child(we)
+	_cam = Camera3D.new(); _cam.fov = 50.0; _cam.far = 400.0; _world.add_child(_cam)
+	_objs_root = NavigationRegion3D.new(); _world.add_child(_objs_root)
+	_selbox = MeshInstance3D.new()
+	var bm := BoxMesh.new(); _selbox.mesh = bm
+	var sm := StandardMaterial3D.new(); sm.albedo_color = Color(1.0, 0.48, 0.1, 0.22); sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.no_depth_test = true; _selbox.material_override = sm
+	_world.add_child(_selbox); _selbox.visible = false
+	_sel_lbl = Label3D.new(); _sel_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _sel_lbl.no_depth_test = true; _sel_lbl.fixed_size = true
+	_sel_lbl.pixel_size = 0.0015; _sel_lbl.font_size = 30; _sel_lbl.outline_size = 8; _sel_lbl.modulate = ACCENT; _world.add_child(_sel_lbl)
+
+func _make_ground() -> void:
+	if is_instance_valid(_ground): _ground.queue_free()
+	if is_instance_valid(_edge): _edge.queue_free()
+	var S := float(_d["size"])
+	_ground = StaticBody3D.new()
+	var mi := MeshInstance3D.new(); var pm := BoxMesh.new(); pm.size = Vector3(S, 0.2, S); mi.mesh = pm; mi.position.y = -0.1
+	var img := Image.create(64, 64, false, Image.FORMAT_RGB8); img.fill(Color(0.38, 0.38, 0.37))
+	for k in 64: img.set_pixel(k, 0, Color(0.3, 0.3, 0.3)); img.set_pixel(0, k, Color(0.3, 0.3, 0.3))
+	var m := StandardMaterial3D.new(); m.albedo_texture = ImageTexture.create_from_image(img); m.roughness = 0.95
+	m.uv1_triplanar = true; m.uv1_world_triplanar = true; m.uv1_scale = Vector3.ONE * (1.0 if _grid else 0.0)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	mi.material_override = m
+	var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = pm.size; cs.shape = bs; cs.position.y = -0.1
+	_ground.add_child(mi); _ground.add_child(cs); _objs_root.add_child(_ground)
+	_edge = Node3D.new(); _world.add_child(_edge)
+	var em := StandardMaterial3D.new(); em.albedo_color = Color(1.0, 0.48, 0.1); em.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for i in 4:
+		var b := MeshInstance3D.new(); var bb := BoxMesh.new()
+		bb.size = Vector3(S, 0.3, 0.15) if i < 2 else Vector3(0.15, 0.3, S); b.mesh = bb; b.material_override = em
+		b.position = Vector3(0, 0.15, (-1 if i == 0 else 1) * S * 0.5) if i < 2 else Vector3((-1 if i == 2 else 1) * S * 0.5, 0.15, 0)
+		_edge.add_child(b)
+
+## everything from _d (after undo / size change); single edits use _refresh_obj
+func _rebuild() -> void:
+	for n in _nodes: if is_instance_valid(n): n.queue_free()
+	_nodes = []
+	_make_ground()
+	for o in _d["objs"]:
+		var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
+	if _sel >= _nodes.size(): _sel = -1
+	_update_sel()
+
+func _refresh_obj(i: int, remake := false) -> void:
+	var o: Array = _d["objs"][i]
+	if remake:
+		_nodes[i].queue_free()
+		_nodes[i] = MapKit.make(o, true); _objs_root.add_child(_nodes[i])
+	else:
+		var n: Node3D = _nodes[i]
+		n.position = Vector3(float(o[1]), float(o[2]), float(o[3])); n.rotation_degrees.y = float(o[4]); n.scale = Vector3.ONE * float(o[5])
+	_update_sel()
+
+func _obb(i: int) -> Array:              # [centre, basis (scaled), half size]
+	var o: Array = _d["objs"][i]
+	var inf := MapKit.info(String(o[0]))
+	var s: Array = inf.get("size", [1, 1, 1]); var off: Array = inf.get("off", [0, 0])
+	var k := float(o[5])
+	var b := Basis(Vector3.UP, deg_to_rad(float(o[4])))
+	var h := Vector3(float(s[0]), maxf(float(s[1]), 0.3), float(s[2])) * 0.5 * k
+	var c := Vector3(float(o[1]), float(o[2]), float(o[3])) + b * (Vector3(float(off[0]), 0, float(off[1])) * k) + Vector3(0, h.y, 0)
+	return [c, b, h]
+
+func _update_sel() -> void:
+	_selbox.visible = _sel >= 0
+	_sel_lbl.visible = _sel >= 0
+	if _sel >= 0:
+		var ob := _obb(_sel)
+		_selbox.global_transform = Transform3D((ob[1] as Basis).scaled(ob[2] * 2.0 + Vector3.ONE * 0.1), ob[0])
+		var o: Array = _d["objs"][_sel]
+		_sel_lbl.text = "%s · %d°" % [MapKit.info(String(o[0])).get("name", "?"), int(float(o[4]))]
+		_sel_lbl.global_position = (ob[0] as Vector3) + Vector3(0, (ob[2] as Vector3).y + 0.8, 0)
+	if is_inside_tree() and _right: _panel_right()
+
+# ---------------------------------------------------------------- camera
+func _place_cam() -> void:
+	_pitch = clampf(_pitch, -1.55, -0.12)
+	_dist = clampf(_dist, 4.0, float(_d["size"]) * 1.6)
+	var S := float(_d["size"]) * 0.5
+	_target.x = clampf(_target.x, -S, S); _target.z = clampf(_target.z, -S, S)
+	var dir := Vector3(cos(_pitch) * sin(_yaw), -sin(_pitch), cos(_pitch) * cos(_yaw))
+	_cam.global_position = _target + dir * _dist
+	_cam.look_at(_target, Vector3.UP if _pitch > -1.5 else Vector3(-sin(_yaw), 0, -cos(_yaw)))
+
+func _view(v: String) -> void:
+	match v:
+		"top": _pitch = -1.55; _dist = float(_d["size"]) * 1.05; _target = Vector3.ZERO
+		"3d": _pitch = -0.75; _dist = float(_d["size"]) * 0.55
+	_place_cam()
+	if _view_box:
+		for b in _view_box.get_children(): _style_on(b, (b as Button).get_meta("v") == v)
+
+func _ray(p: Vector2) -> Array:
+	var sp := p * Vector2(_vp.size) / size
+	return [_cam.project_ray_origin(sp), _cam.project_ray_normal(sp)]
+
+func _ground_hit(p: Vector2, y := 0.0) -> Variant:
+	var r := _ray(p)
+	var o: Vector3 = r[0]; var d: Vector3 = r[1]
+	if absf(d.y) < 0.0001: return null
+	var t := (y - o.y) / d.y
+	return o + d * t if t > 0 else null
+
+func _pick(p: Vector2) -> int:
+	var r := _ray(p)
+	var best := -1; var bt := 1e9
+	for i in _d["objs"].size():
+		var ob := _obb(i)
+		var b: Basis = ob[1]; var inv := b.inverse()
+		var o: Vector3 = inv * ((r[0] as Vector3) - (ob[0] as Vector3)); var d: Vector3 = inv * (r[1] as Vector3)
+		var h: Vector3 = ob[2]
+		var t0 := -1e9; var t1 := 1e9; var ok := true
+		for a in 3:
+			if absf(d[a]) < 1e-6:
+				if absf(o[a]) > h[a]: ok = false
+				continue
+			var ta := (-h[a] - o[a]) / d[a]; var tb := (h[a] - o[a]) / d[a]
+			t0 = maxf(t0, minf(ta, tb)); t1 = minf(t1, maxf(ta, tb))
+		if ok and t1 >= t0 and t1 > 0 and t0 < bt:
+			if MapKit.is_marker(String(_d["objs"][i][0])) or float(MapKit.info(String(_d["objs"][i][0]))["size"][1]) < 0.5: t0 -= 2.0   # flat things win over what is behind
+			bt = t0; best = i
+	return best
+
+# ---------------------------------------------------------------- input (finger, pen, mouse)
+func _input_view(ev: InputEvent) -> void:
+	if ev is InputEventScreenTouch:
+		var t := ev as InputEventScreenTouch
+		if t.pressed: _touch[t.index] = t.position
+		else: _touch.erase(t.index)
+		if t.index == 0: _press(t.position, t.pressed)
+		if _touch.size() == 2: _pinch0 = (_touch.values()[0] as Vector2).distance_to(_touch.values()[1])
+	elif ev is InputEventScreenDrag:
+		var dr := ev as InputEventScreenDrag
+		if _touch.size() >= 2:
+			var old: Vector2 = _touch[dr.index]
+			_touch[dr.index] = dr.position
+			var a: Vector2 = _touch.values()[0]; var b: Vector2 = _touch.values()[1]
+			var dd := a.distance_to(b)
+			if _pinch0 > 1.0: _dist *= _pinch0 / maxf(dd, 1.0)
+			_pinch0 = dd
+			_pan((dr.position - old) * 0.5)
+			_moved = true; _place_cam()
+		else:
+			_touch[dr.index] = dr.position
+			if dr.index == 0: _drag(dr.position, dr.relative)
+	elif ev is InputEventMouseButton:
+		var mb := ev as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed: _dist *= 0.9; _place_cam()
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed: _dist *= 1.1; _place_cam()
+		elif mb.button_index == MOUSE_BUTTON_LEFT and not DisplayServer.is_touchscreen_available(): _press(mb.position, mb.pressed)
+	elif ev is InputEventMouseMotion:
+		var mm := ev as InputEventMouseMotion
+		if mm.button_mask & MOUSE_BUTTON_MASK_RIGHT: _pan(mm.relative); _place_cam()
+		elif mm.button_mask & MOUSE_BUTTON_MASK_LEFT and not DisplayServer.is_touchscreen_available(): _drag(mm.position, mm.relative)
+
+func _press(p: Vector2, down: bool) -> void:
+	if down:
+		_press_pos = p; _moved = false
+		_press_obj = _pick(p) if _sel >= 0 else -1
+		if _press_obj != _sel: _press_obj = -1             # only the selected object follows a drag
+		if _press_obj >= 0:
+			var o: Array = _d["objs"][_press_obj]
+			_drag_start_obj = Vector3(float(o[1]), float(o[2]), float(o[3])); _drag_start_yaw = float(o[4])
+			var h = _ground_hit(p, float(o[2]))
+			_drag_hit0 = h if h != null else _drag_start_obj
+			_push_undo()
+	else:
+		if not _moved and _touch.size() <= 1:              # a tap: select (or deselect)
+			_sel = _pick(p); _update_sel()
+		_press_obj = -1
+
+func _drag(p: Vector2, rel: Vector2) -> void:
+	if p.distance_to(_press_pos) > 8.0: _moved = true
+	if not _moved: return
+	if _press_obj >= 0:
+		var o: Array = _d["objs"][_press_obj]
+		if _tool == "rotate":
+			var a := _drag_start_yaw - (p.x - _press_pos.x) * 0.6
+			o[4] = fposmod(round(a / 15.0) * 15.0, 360.0)
+		else:
+			var h = _ground_hit(p, _drag_start_obj.y)
+			if h != null:
+				var np: Vector3 = _drag_start_obj + ((h as Vector3) - _drag_hit0)
+				if _grid: np.x = round(np.x * 2.0) * 0.5; np.z = round(np.z * 2.0) * 0.5
+				var S := float(_d["size"]) * 0.5
+				o[1] = clampf(np.x, -S, S); o[3] = clampf(np.z, -S, S)
+		_refresh_obj(_press_obj)
+	else:
+		_yaw -= rel.x * 0.006; _pitch -= rel.y * 0.005
+		_place_cam()
+
+func _pan(rel: Vector2) -> void:
+	var k := _dist * 0.0022
+	var right := Vector3(cos(_yaw), 0, -sin(_yaw)); var fwd := Vector3(-sin(_yaw), 0, -cos(_yaw))
+	_target -= right * rel.x * k
+	_target += fwd * rel.y * k * (1.0 if _pitch > -1.5 else 1.0)
+
+# ---------------------------------------------------------------- edits
+func _push_undo() -> void:
+	_undo.append(JSON.stringify(_d)); _redo.clear()
+	if _undo.size() > 60: _undo.pop_front()
+
+func _undo_do(redo: bool) -> void:
+	var src: Array = _redo if redo else _undo
+	if src.is_empty(): return
+	(_undo if redo else _redo).append(JSON.stringify(_d))
+	_d = JSON.parse_string(src.pop_back())
+	_rebuild()
+
+func add_obj(id: String) -> void:
+	if _d["objs"].size() >= MapKit.MAX_OBJS:
+		WorkshopScreen.toast(self, "오브젝트는 %d개까지예요 (폰 성능)" % MapKit.MAX_OBJS); return
+	_push_undo()
+	var p := _target
+	if _grid: p.x = round(p.x); p.z = round(p.z)
+	var o := [id, snappedf(p.x, 0.5), 0.0, snappedf(p.z, 0.5), 0.0, 1.0, "", true]
+	if MapKit.is_marker(id): o[7] = false
+	_d["objs"].append(o)
+	var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
+	_sel = _d["objs"].size() - 1
+	_update_sel()
+
+func _dup() -> void:
+	if _sel < 0: return
+	_push_undo()
+	var o: Array = (_d["objs"][_sel] as Array).duplicate()
+	o[1] = float(o[1]) + 2.0; o[3] = float(o[3]) + 2.0
+	_d["objs"].append(o)
+	var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
+	_sel = _d["objs"].size() - 1; _update_sel()
+
+func _del() -> void:
+	if _sel < 0: return
+	_push_undo()
+	_d["objs"].remove_at(_sel); _nodes[_sel].queue_free(); _nodes.remove_at(_sel)
+	_sel = -1; _update_sel()
+
+func _setv(k: int, v, remake := false) -> void:
+	if _sel < 0: return
+	_push_undo()
+	_d["objs"][_sel][k] = v
+	_refresh_obj(_sel, remake)
+
+# ---------------------------------------------------------------- UI
+func _build_ui(nm: String) -> void:
+	var top := PanelContainer.new(); top.add_theme_stylebox_override("panel", WorkshopScreen.sb(Color(0.05, 0.06, 0.08, 0.85), Color(0, 0, 0, 0), 0, 0))
+	top.position = Vector2(0, 0); top.size = Vector2(1280, 64); add_child(top)
+	top.set_anchors_preset(Control.PRESET_TOP_WIDE); top.custom_minimum_size = Vector2(0, 64)
+	var back := WorkshopScreen.button("‹ 제작", false, 20); back.position = Vector2(16, 10); back.size = Vector2(96, 44); add_child(back)
+	back.pressed.connect(func() -> void: Sfx.play("ui"); queue_free())
+	_name = LineEdit.new(); _name.text = nm; _name.max_length = 24; _name.position = Vector2(122, 10); _name.size = Vector2(220, 44)
+	_name.add_theme_font_size_override("font_size", 20); _name.add_theme_stylebox_override("normal", WorkshopScreen.sb(Color(0, 0, 0, 0.3), LINE, 1, 8))
+	add_child(_name)
+	var x := 356.0
+	for t in [["move", "이동"], ["rotate", "회전"], ["dup", "복제"], ["del", "삭제"], ["undo", "↶"], ["redo", "↷"], ["grid", "격자 1m"]]:
+		var b := WorkshopScreen.button(t[1], false, 16); b.position = Vector2(x, 10); b.size = Vector2(70 if t[0] != "grid" else 92, 44)
+		x += b.size.x + 6
+		add_child(b); _tool_btns[t[0]] = b
+		var key: String = t[0]
+		b.pressed.connect(func() -> void:
+			Sfx.play("ui")
+			match key:
+				"move", "rotate": _tool = key
+				"dup": _dup()
+				"del": _del()
+				"undo": _undo_do(false)
+				"redo": _undo_do(true)
+				"grid": _grid = not _grid; _make_ground()
+			_tools())
+	_tools()
+
+	var left := WorkshopScreen.panel(Vector2(12, 74), Vector2(262, 520)); add_child(left)
+	left.self_modulate = Color(1, 1, 1, 0.94)
+	var lt := WorkshopScreen.label("오브젝트  · 기존 맵에서 쓰는 것", 15, FG); lt.position = Vector2(12, 8); left.add_child(lt)
+	_cat_box = HFlowContainer.new(); _cat_box.position = Vector2(8, 34); _cat_box.size = Vector2(246, 120)
+	_cat_box.add_theme_constant_override("h_separation", 4); _cat_box.add_theme_constant_override("v_separation", 4); left.add_child(_cat_box)
+	var sc := ScrollContainer.new(); sc.position = Vector2(8, 162); sc.size = Vector2(246, 350)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; left.add_child(sc)
+	_cards = GridContainer.new(); _cards.columns = 2
+	_cards.add_theme_constant_override("h_separation", 6); _cards.add_theme_constant_override("v_separation", 6); sc.add_child(_cards)
+	_catalog()
+
+	_view_box = HBoxContainer.new(); _view_box.position = Vector2(12, 606); _view_box.add_theme_constant_override("separation", 6); add_child(_view_box)
+	for v in [["top", "위에서"], ["3d", "3D"], ["walk", "걸어보기"]]:
+		var b := WorkshopScreen.button(v[1], false, 16); b.custom_minimum_size = Vector2(84, 44); b.set_meta("v", v[0])
+		var key: String = v[0]
+		b.pressed.connect(func() -> void: Sfx.play("ui"); _play(0) if key == "walk" else _view(key))
+		_view_box.add_child(b)
+	_hint = WorkshopScreen.label("한 손가락: 화면 회전 · 두 손가락: 이동 / 확대·축소\nS펜·손가락: 탭 = 선택 · 선택한 것을 끌면 옮기기 (회전 도구: 좌우로 끌기)", 13, FG)
+	_hint.position = Vector2(290, 650); add_child(_hint)
+
+	var right := WorkshopScreen.panel(Vector2(1000, 74), Vector2(268, 634)); add_child(right)
+	right.self_modulate = Color(1, 1, 1, 0.94)
+	_right = VBoxContainer.new(); _right.position = Vector2(12, 8); _right.size = Vector2(244, 500)
+	_right.add_theme_constant_override("separation", 6); right.add_child(_right)
+	var pl := WorkshopScreen.button("▶ 바로 플레이 (봇과 시험)", false, 16); pl.position = Vector2(12, 520); pl.size = Vector2(244, 46); right.add_child(pl)
+	pl.pressed.connect(func() -> void: Sfx.play("ui"); _play(-1))
+	var sv := WorkshopScreen.button("저장", true, 20); sv.position = Vector2(12, 574); sv.size = Vector2(244, 50); right.add_child(sv)
+	sv.pressed.connect(func() -> void: Sfx.play("ui"); _save(); WorkshopScreen.toast(self, "저장했어요"))
+	_panel_right()
+
+func _tools() -> void:
+	for k in _tool_btns:
+		_style_on(_tool_btns[k], (k == _tool) or (k == "grid" and _grid))
+
+func _style_on(b: Button, on: bool) -> void:
+	var bg := ACCENT if on else Color(0.05, 0.06, 0.08, 0.7)
+	for s in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(s, WorkshopScreen.sb(bg, ACCENT, 2, 10))
+	b.add_theme_color_override("font_color", Color(0.08, 0.06, 0.04) if on else ACCENT)
+	b.add_theme_color_override("font_hover_color", Color(0.08, 0.06, 0.04) if on else ACCENT)
+
+func _catalog() -> void:
+	for c in _cat_box.get_children(): c.queue_free()
+	for c in MapKit.CATS:
+		var b := WorkshopScreen.button(c, c == _cat, 14); b.custom_minimum_size = Vector2(56, 34)
+		b.pressed.connect(func() -> void: Sfx.play("ui"); _cat = c; _catalog())
+		_cat_box.add_child(b)
+	for c in _cards.get_children(): c.queue_free()
+	for id in MapKit.ids(_cat):
+		var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(118, 100)
+		for s in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(s, WorkshopScreen.sb(CARD, LINE, 1, 8))
+		var path := "res://assets/mapkit/thumbs/%s.png" % id
+		if ResourceLoader.exists(path):
+			var tr := TextureRect.new(); tr.texture = load(path); tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; tr.position = Vector2(4, 2); tr.size = Vector2(110, 72)
+			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(tr)
+		else:
+			var cr := ColorRect.new(); cr.color = MapKit.MARKERS.get(id, {}).get("col", Color.GRAY); cr.position = Vector2(34, 14); cr.size = Vector2(50, 50)
+			cr.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(cr)
+		var l := WorkshopScreen.label(String(MapKit.info(id)["name"]), 13, FG); l.position = Vector2(6, 76); l.size = Vector2(108, 20)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.clip_text = true; b.add_child(l)
+		b.pressed.connect(func() -> void: Sfx.play("ui"); add_obj(id))
+		_cards.add_child(b)
+
+func _row(label: String) -> HBoxContainer:
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 4)
+	var l := WorkshopScreen.label(label, 14, MUTED); l.custom_minimum_size = Vector2(52, 0); h.add_child(l)
+	_right.add_child(h)
+	return h
+
+func _small(h: Container, t: String, cb: Callable, w := 44) -> Button:
+	var b := WorkshopScreen.button(t, false, 15); b.custom_minimum_size = Vector2(w, 36)
+	b.pressed.connect(func() -> void: Sfx.play("ui"); cb.call())
+	h.add_child(b); return b
+
+func _panel_right() -> void:
+	for c in _right.get_children(): c.queue_free()
+	if _sel >= 0:
+		var o: Array = _d["objs"][_sel]
+		var inf := MapKit.info(String(o[0]))
+		_right.add_child(WorkshopScreen.label("선택: " + String(inf.get("name", "?")), 18, FG))
+		var st := 1.0 if _grid else 0.5
+		for a in [["X", 1], ["높이", 2], ["Z", 3]]:
+			var h := _row(String(a[0]))
+			var k: int = a[1]
+			var step := 0.5 if k == 2 else st
+			_small(h, "－", func() -> void: _setv(k, maxf(-50.0, float(o[k]) - step)))
+			var v := WorkshopScreen.label("%.1f m" % float(o[k]), 16, FG); v.custom_minimum_size = Vector2(84, 0); v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(v)
+			_small(h, "＋", func() -> void: _setv(k, minf(50.0, float(o[k]) + step)))
+		var hr := _row("회전")
+		_small(hr, "↺15", func() -> void: _setv(4, fposmod(float(o[4]) + 15.0, 360.0)), 56)
+		var rv := WorkshopScreen.label("%d°" % int(float(o[4])), 16, FG); rv.custom_minimum_size = Vector2(48, 0); rv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hr.add_child(rv)
+		_small(hr, "↻15", func() -> void: _setv(4, fposmod(float(o[4]) - 15.0, 360.0)), 56)
+		var hs := _row("크기")
+		_small(hs, "－", func() -> void: _setv(5, maxf(0.5, snappedf(float(o[5]) - 0.1, 0.1))))
+		var sv := WorkshopScreen.label("%d%%" % int(round(float(o[5]) * 100.0)), 16, FG); sv.custom_minimum_size = Vector2(84, 0); sv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hs.add_child(sv)
+		_small(hs, "＋", func() -> void: _setv(5, minf(2.0, snappedf(float(o[5]) + 0.1, 0.1))))
+		if not MapKit.is_marker(String(o[0])):
+			_right.add_child(WorkshopScreen.label("색  (첫 칸 = 원래 색)", 14, MUTED))
+			var g := GridContainer.new(); g.columns = 5; g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6)
+			_right.add_child(g)
+			for h2 in COLS:
+				var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(42, 32)
+				var on: bool = String(o[6]) == h2
+				var c := Color.from_string(h2, Color(0.2, 0.2, 0.2)) if h2 != "" else Color(0.2, 0.22, 0.25)
+				for s in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(s, WorkshopScreen.sb(c, FG if on else Color(0, 0, 0, 0.4), 3 if on else 1, 6))
+				if h2 == "": b.text = "원래"; b.add_theme_font_size_override("font_size", 12)
+				var hv: String = h2
+				b.pressed.connect(func() -> void: Sfx.play("ui"); _setv(6, hv, true))
+				g.add_child(b)
+			_right.add_child(WorkshopScreen.label("성질", 14, MUTED))
+			var hp := HBoxContainer.new(); hp.add_theme_constant_override("separation", 6); _right.add_child(hp)
+			for t in [[true, "단단함 (막음)"], [false, "장식만 (통과)"]]:
+				var on: bool = bool(o[7]) == t[0]
+				var b := WorkshopScreen.button(t[1], on, 13); b.custom_minimum_size = Vector2(118, 36)
+				var val: bool = t[0]
+				b.pressed.connect(func() -> void: Sfx.play("ui"); _setv(7, val, true))
+				hp.add_child(b)
+		else:
+			_right.add_child(WorkshopScreen.label("게임용 표시 · 경기에서는 안 보여요", 13, MUTED))
+		return
+	# nothing selected: the map itself
+	_right.add_child(WorkshopScreen.label("맵 설정", 18, FG))
+	var hz := _row("크기")
+	for s in MapCustom.SIZES:
+		var b := WorkshopScreen.button("%d" % s, int(_d["size"]) == s, 14); b.custom_minimum_size = Vector2(56, 34)
+		var sv2: int = s
+		b.pressed.connect(func() -> void: Sfx.play("ui"); _push_undo(); _d["size"] = sv2; _rebuild(); _view("3d"))
+		hz.add_child(b)
+	var ht := _row("시간")
+	for t in MapCustom.THEMES:
+		var b := WorkshopScreen.button(t[1], String(_d["theme"]) == t[0], 13); b.custom_minimum_size = Vector2(44, 34)
+		var tv: String = t[0]
+		b.pressed.connect(func() -> void: Sfx.play("ui"); _d["theme"] = tv; _panel_right())
+		ht.add_child(b)
+	_right.add_child(WorkshopScreen.label("오브젝트 %d / %d" % [_d["objs"].size(), MapKit.MAX_OBJS], 14, MUTED))
+	_right.add_child(WorkshopScreen.label("쓸 수 있는 모드", 16, FG))
+	var md := MapCustom.modes(_d)
+	for m in [["dm", "데스매치 (스폰 2곳 이상)"], ["tdm", "팀 데스매치 (레드·블루 스폰)"], ["bomb", "폭파미션 (스폰 + A·B 사이트)"]]:
+		_right.add_child(WorkshopScreen.label(("✓ " if md[m[0]] else "✕ ") + m[1], 13, OK if md[m[0]] else MUTED))
+	var ck := WorkshopScreen.button("점검 · 봇 길찾기", false, 15); ck.custom_minimum_size = Vector2(244, 40); _right.add_child(ck)
+	ck.pressed.connect(func() -> void: Sfx.play("ui"); check())
+	_check_lbl = WorkshopScreen.label("", 13, MUTED); _check_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_check_lbl.custom_minimum_size = Vector2(244, 0); _right.add_child(_check_lbl)
+
+## bake the navmesh exactly like the game (from solid colliders) and walk between every spawn / site
+func check() -> Dictionary:
+	var pts := []
+	for o in _d["objs"]:
+		if MapKit.is_marker(String(o[0])): pts.append([String(MapKit.info(String(o[0]))["name"]), Vector3(float(o[1]), float(o[2]), float(o[3]))])
+	if pts.size() < 2:
+		if _check_lbl: _check_lbl.text = "스폰을 2곳 이상 놓으면 점검할 수 있어요"
+		return {"ok": false, "bad": []}
+	var nm := NavigationMesh.new()
+	nm.cell_size = 0.25; nm.cell_height = 0.25; nm.agent_radius = 0.5; nm.agent_height = 1.8; nm.agent_max_climb = 0.25; nm.agent_max_slope = 40.0
+	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	_objs_root.navigation_mesh = nm
+	_objs_root.bake_navigation_mesh(false)
+	var map := _objs_root.get_navigation_map()
+	NavigationServer3D.map_force_update(map)
+	var bad := []
+	for i in pts.size():
+		for j in range(i + 1, pts.size()):
+			var a: Vector3 = NavigationServer3D.map_get_closest_point(map, pts[i][1])
+			var b: Vector3 = pts[j][1]
+			var path := NavigationServer3D.map_get_path(map, a, b, true)
+			if path.is_empty() or Vector2(path[path.size() - 1].x - b.x, path[path.size() - 1].z - b.z).length() > 1.5 or a.distance_to(pts[i][1]) > 1.5:
+				bad.append("%s ↔ %s" % [pts[i][0], pts[j][0]])
+	if _check_lbl:
+		if bad.is_empty():
+			_check_lbl.text = "● 모든 스폰·사이트가 서로 이어져요 (봇이 다닐 수 있어요)"
+			_check_lbl.add_theme_color_override("font_color", OK)
+		else:
+			_check_lbl.text = "● 길이 막힘: " + ", ".join(bad.slice(0, 4)) + ("…" if bad.size() > 4 else "") + "\n  벽 사이를 1m 이상 띄우거나 경사로를 놓아 주세요"
+			_check_lbl.add_theme_color_override("font_color", BAD)
+	return {"ok": bad.is_empty(), "bad": bad}
+
+func _save() -> String:
+	ws_id = Workshop.save_item("map", _name.text, _d.duplicate(true), ws_id)
+	return ws_id
+
+## play test: deathmatch (or team match when it only has team spawns) on this map; the menu brings the editor back
+func _play(bots: int) -> void:
+	var md := MapCustom.modes(_d)
+	if not md["dm"]:
+		WorkshopScreen.toast(self, "스폰을 2곳 이상 놓아 주세요 (게임 칸)"); return
+	_save()
+	test_id = ws_id; test_bots = bots
+	Controls.sel_map = ws_id
+	Controls.reset()
+	get_tree().change_scene_to_file("res://Deathmatch.tscn")

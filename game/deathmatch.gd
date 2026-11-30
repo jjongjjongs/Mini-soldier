@@ -87,7 +87,7 @@ func _add_box(parent: Node, size: Vector3, pos: Vector3, c: Color) -> void:
 func _spawn_bots() -> void:
 	var tints := [Color(0.82, 0.32, 0.30), Color(0.30, 0.55, 0.85), Color(0.55, 0.40, 0.80),
 		Color(0.30, 0.70, 0.45), Color(0.80, 0.60, 0.25)]
-	for i in Controls.dm_count - 1:           # players picked on the sortie screen (6..12, incl. you)
+	for i in (Controls.dm_count - 1 if MapEditor.test_bots < 0 else MapEditor.test_bots):           # players picked on the sortie screen (6..12, incl. you)
 		var b := BotPlayer.new()
 		b.bot_name = "봇 %d" % (i + 1)
 		b.tint = tints[i % tints.size()]

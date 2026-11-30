@@ -24,6 +24,11 @@ func _on_update_checked(has_update: bool, latest: int) -> void:
 
 func _ready() -> void:
 	if Net.active(): call_deferred("add_child", CoopScreen.new())      # after a co-op match: back to the room
+	if MapEditor.test_id != "":                                        # after a play test: back into the map editor
+		var ws := WorkshopScreen.new(); var me := MapEditor.new(); me.ws_id = MapEditor.test_id
+		MapEditor.test_id = ""; MapEditor.test_bots = -1
+		ws.tree_exited.connect(func() -> void: if is_inside_tree(): get_tree().change_scene_to_file.call_deferred("res://Menu.tscn"))
+		call_deferred("add_child", ws); ws.ready.connect(func() -> void: ws.add_child(me), CONNECT_ONE_SHOT)
 	Controls.set_zmode(false)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()

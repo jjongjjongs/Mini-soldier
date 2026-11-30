@@ -15,6 +15,10 @@ static func build(id: String, parent: Node3D) -> Dictionary:
 	var b := MapBuilder.new()
 	b.root = parent
 	Radar.overview = null      # plan maps set their drawn overview; others are baked by the radar
+	if id.begins_with("ws_") and not MapCustom.def_of(id).is_empty():     # made in 제작 · 맵
+		var mc := MapCustom.new()
+		mc.root = parent
+		return mc.build_custom(id)
 	match id:
 		"range":
 			var tr := MapTraining.new()

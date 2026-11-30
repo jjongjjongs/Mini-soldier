@@ -14,7 +14,7 @@ const OK := Color(0.21, 0.83, 0.61)
 const BAD := Color(0.94, 0.36, 0.32)
 
 const TABS := [["", "전체"], ["skin", "스킨"], ["effect", "이펙트"], ["gun", "조립"], ["map", "맵"]]
-const READY := ["skin", "effect", "gun"]                 # kinds whose editor is in this build
+const READY := ["skin", "effect", "gun", "map"]                 # kinds whose editor is in this build
 
 var _kind := ""
 var _sel := ""
@@ -135,6 +135,9 @@ func _side_panel() -> void:
 
 func _equip(it: Dictionary) -> void:
 	match String(it["kind"]):
+		"map":
+			Controls.sel_map = String(it["id"]); Controls.save_settings()
+			WorkshopScreen.toast(self, "출격 화면 맵 목록에 들어 있어요 (스폰에 맞는 모드)")
 		"gun":
 			Controls.loadout[0] = String(it["id"]); Controls.save_settings()
 			WorkshopScreen.toast(self, "주무기에 장착했어요")
@@ -173,6 +176,10 @@ func _open_editor(kind: String, id: String) -> void:
 			var ed := SkinEditor.new(); ed.ws_id = id
 			ed.tree_exited.connect(func() -> void: if is_inside_tree(): _sel = ed.ws_id if ed.ws_id != "" else _sel; _refresh())
 			add_child(ed)
+		"map":
+			var me := MapEditor.new(); me.ws_id = id
+			me.tree_exited.connect(func() -> void: if is_inside_tree(): _sel = me.ws_id if me.ws_id != "" else _sel; _refresh())
+			add_child(me)
 		"gun":
 			var ge := GunEditor.new(); ge.ws_id = id
 			ge.tree_exited.connect(func() -> void: if is_inside_tree(): _sel = ge.ws_id if ge.ws_id != "" else _sel; _refresh())
@@ -286,6 +293,11 @@ static func describe(it: Dictionary) -> String:
 			var sh := ""
 			for x in FxCos.SHAPES: if x[0] == d.get("shape", ""): sh = x[1]
 			return "%s 이펙트 · %s" % [{"wfx": "무기", "cfx": "캐릭터", "killfx": "처치"}.get(String(d.get("type", "")), "?"), sh]
+		"map":
+			var md := MapCustom.modes(it["data"])
+			var ms := []
+			for k in [["dm", "데스"], ["tdm", "팀데스"], ["bomb", "폭파"]]: if md[k[0]]: ms.append(k[1])
+			return "%dm · %s" % [int(it["data"].get("size", 60)), " ".join(ms) if ms.size() else "스폰 없음"]
 		"gun":
 			var b := String(it["data"].get("base", "m4"))
 			return "%s 성능" % Weapons.W.get(b, Weapons.W["m4"])["name"]
@@ -303,6 +315,12 @@ static func thumb(it: Dictionary, sz: Vector2) -> Control:
 		tr.position = Vector2(sz.x * 0.5 - sz.y * 0.65, -sz.y * 0.15); tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(tr)
 		var tr2 := TextureRect.new(); tr2.texture = FxCos.tex("core" if d.get("shape") != "star" else "star"); tr2.modulate = c1; tr2.size = Vector2(sz.y * 0.7, sz.y * 0.7)
 		tr2.position = Vector2(sz.x * 0.5 - sz.y * 0.35, sz.y * 0.15); tr2.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr2.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(tr2)
+	if String(it["kind"]) == "map":              # footprints from above
+		bg.color = Color(0.36, 0.36, 0.35)
+		for r in MapCustom.card_rects(it["data"]):
+			var rr := ColorRect.new(); rr.color = Color(String(r[4])); rr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			rr.position = Vector2(float(r[0]) * sz.x / 100.0, float(r[1]) * sz.y / 100.0); rr.size = Vector2(maxf(2, float(r[2]) * sz.x / 100.0), maxf(2, float(r[3]) * sz.y / 100.0))
+			c.add_child(rr)
 	if String(it["kind"]) == "gun":              # the gun itself, rendered once into a small viewport
 		var svc := SubViewportContainer.new(); svc.stretch = true; svc.size = sz; svc.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(svc)
 		var vp := SubViewport.new(); vp.own_world_3d = true; vp.transparent_bg = true; vp.render_target_update_mode = SubViewport.UPDATE_ONCE; svc.add_child(vp)

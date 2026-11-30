@@ -47,6 +47,7 @@ const KIND_COL := {"street": "8c8678", "plaza": "b9b2a6", "siteA": "ff7a1a", "si
 	"room": "5f5a52", "tunnel": "1d4a63", "water": "1d4a63"}
 
 static func map_name(id: String) -> String:
+	if Workshop.is_ws(id): return String(Workshop.get_item(id).get("name", "제작 맵"))
 	for m in BOMB_MAPS + MAPS + TRAIN_MAPS + ZOMBIE_MAPS + MINI_MAPS:
 		if m["id"] == id: return m["name"]
 	return id
@@ -221,7 +222,18 @@ static func maps_for(k: String) -> Array:
 	if k == "training": return TRAIN_MAPS
 	if k == "minigame": return MINI_MAPS
 	if k == "survival": return ZOMBIE_MAPS
-	return BOMB_MAPS if k == "bomb" else MAPS
+	return (BOMB_MAPS if k == "bomb" else MAPS) + custom_maps(k)
+
+## maps made in 제작 · 맵 that have the markers this mode needs
+static func custom_maps(k: String) -> Array:
+	var out := []
+	var key := "bomb" if k == "bomb" else ("tdm" if k in ["tdm", "team"] else "dm")
+	for it in Workshop.items("map"):
+		var d: Dictionary = it["data"]
+		if not MapCustom.modes(d).get(key, false): continue
+		out.append({"id": it["id"], "name": it["name"], "en": "제작 맵", "size": "%d×%dm · 내 맵" % [int(d.get("size", 60)), int(d.get("size", 60))],
+			"tag": "오브젝트 %d개" % (d.get("objs", []) as Array).size(), "ready": true, "ground": Color("3a3b3d"), "rects": MapCustom.card_rects(d)})
+	return out
 
 ## the same map card the sortie screen shows (for the multiplayer room): `on_pick` gets the map id
 static func card(k: String, m: Dictionary, on_pick: Callable) -> Button:

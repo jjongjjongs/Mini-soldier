@@ -1,0 +1,158 @@
+class_name MapCustom
+extends MapPlan
+## A map made in 제작 · 맵: ground + edge walls of the chosen size, the placed catalogue objects (solid ones collide),
+## then the same machinery as the Blender plan maps: crate stairs onto reachable roofs (_auto_routes), the navmesh baked
+## from the colliders, MapIntel's cover / chokepoint analysis for the bots, a radar picture, spawns and bomb sites.
+## data: {"size": metres, "theme": MapPlan.ENVS key, "objs": [[id, x, y, z, yaw, scale, "#col", solid], ...]}
+
+static var defs := {}            # maps sent by the room host (id -> data)
+
+const THEMES := [["city", "낮"], ["dusk", "노을"], ["old", "흐림"], ["desert", "사막"]]
+const SIZES := [40, 60, 80]
+
+static func def_of(id: String) -> Dictionary:
+	if defs.has(id): return defs[id]
+	var it := Workshop.get_item(id)
+	return it.get("data", {}) if it.get("kind", "") == "map" else {}
+
+## which game modes a map can host (its markers)
+static func modes(d: Dictionary) -> Dictionary:
+	var c := counts(d)
+	return {"tdm": c["sp_red"] > 0 and c["sp_blue"] > 0, "dm": c["sp_ffa"] + c["sp_red"] + c["sp_blue"] >= 2,
+		"bomb": c["sp_red"] > 0 and c["sp_blue"] > 0 and c["site_a"] > 0 and c["site_b"] > 0}
+
+static func counts(d: Dictionary) -> Dictionary:
+	var c := {"sp_red": 0, "sp_blue": 0, "sp_ffa": 0, "site_a": 0, "site_b": 0}
+	for o in d.get("objs", []):
+		if c.has(String(o[0])): c[String(o[0])] += 1
+	return c
+
+func build_custom(id: String) -> Dictionary:
+	var d := def_of(id)
+	var S := float(d.get("size", 60))
+	_hw = S * 0.5; _hh = S * 0.5; _bx = _hw; _bz = _hh
+	var e: Array = ENVS.get(String(d.get("theme", "city")), ENVS["city"])
+	_env(e[0], e[1], 1.0, e[2], e[3], e[4], e[5], float(e[6]) if e.size() > 6 else 0.006)
+	_ground(S)
+	var w := _hw + 1.0
+	solid(-w, -w, w, -_hh, 30); solid(-w, _hh, w, w, 30); solid(-w, -_hh, -_hw, _hh, 30); solid(_hw, -_hh, w, _hh, 30)
+	var pts := {"sp_red": [], "sp_blue": [], "sp_ffa": [], "site_a": [], "site_b": []}
+	for o in d.get("objs", []):
+		var k := String(o[0])
+		if pts.has(k): pts[k].append(Vector3(float(o[1]), float(o[2]), float(o[3]))); continue
+		nav.add_child(MapKit.make(o))
+	# plan-style lists in plan coordinates (0..S) for _auto_routes' "not next to a spawn" check
+	plan = {"name": "custom", "att_spawns": _pc(pts["sp_red"]), "def_spawns": _pc(pts["sp_blue"]), "ffa_spawns": _pc(pts["sp_ffa"])}
+	if not MapBuilder.backdrop: _auto_routes(2)
+	var bomb: bool = pts["site_a"].size() > 0 and pts["site_b"].size() > 0
+	var sa: Vector3 = pts["site_a"][0] if bomb else Vector3.ZERO
+	var sb: Vector3 = pts["site_b"][0] if bomb else Vector3.ZERO
+	if bomb:
+		_site_mark("A", sa + Vector3(0, 0.06, 0), Vector2(8, 8)); _site_mark("B", sb + Vector3(0, 0.06, 0), Vector2(8, 8))
+	_bake_colliders()
+	if not MapBuilder.backdrop: MapIntel.analyze(nav.get_world_3d(), Rect2(-_hw, -_hh, _hw * 2.0, _hh * 2.0))
+	Radar.overview = overview(d)
+	var up := func(a: Array) -> Array[Vector3]:
+		var r: Array[Vector3] = []
+		for p in a: r.append((p as Vector3) + Vector3(0, 1.0, 0))
+		return r
+	var red: Array[Vector3] = up.call(pts["sp_red"]); var blue: Array[Vector3] = up.call(pts["sp_blue"]); var ffa: Array[Vector3] = up.call(pts["sp_ffa"])
+	ffa = ffa + red + blue                           # free-for-all: every spawn the map has ...
+	if ffa.size() < 14: ffa += _open_spots(14 - ffa.size(), ffa)     # ... plus open ground, so 12 players never share 2 spots
+	if ffa.is_empty(): ffa = [Vector3(0, 1, 0)] as Array[Vector3]
+	if red.is_empty(): red = ffa
+	if blue.is_empty(): blue = ffa
+	var out := {"att": red, "def": blue, "red": red, "blue": blue, "ffa": ffa, "zombie": ffa, "player": ffa[0],
+		"bounds": Rect2(-_hw, -_hh, _hw * 2.0, _hh * 2.0), "mid": Vector3(0, 0.5, 0)}
+	if bomb:
+		out["site_a"] = Rect2(sa.x - 4, sa.z - 4, 8, 8); out["site_b"] = Rect2(sb.x - 4, sb.z - 4, 8, 8)
+		out["site_a_poly"] = _sq(sa); out["site_b_poly"] = _sq(sb)
+		out["mid"] = (sa + sb) * 0.5 + Vector3(0, 0.5, 0)
+	return out
+
+## free ground away from objects and from the spawns already there (ray down from above on a 5 m grid)
+func _open_spots(n: int, have: Array[Vector3]) -> Array[Vector3]:
+	var sp := nav.get_world_3d().direct_space_state
+	var cands: Array[Vector3] = []
+	var x := -_hw + 3.0
+	while x <= _hw - 3.0:
+		var z := -_hh + 3.0
+		while z <= _hh - 3.0:
+			var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 30, z), Vector3(x, -5, z)))
+			if h and (h["position"] as Vector3).y < 0.2:
+				var clear := true
+				for d in [Vector3(1.5, 0, 0), Vector3(-1.5, 0, 0), Vector3(0, 0, 1.5), Vector3(0, 0, -1.5)]:
+					var hh := sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 30, z) + d, Vector3(x, -5, z) + d))
+					if not hh or (hh["position"] as Vector3).y > 0.2: clear = false
+				if clear: cands.append(Vector3(x, 1.0, z))
+			z += 5.0
+		x += 5.0
+	var out: Array[Vector3] = []
+	while out.size() < n and not cands.is_empty():       # farthest-point picks: spread over the map
+		var best := 0; var bd := -1.0
+		for i in cands.size():
+			var dmin := 1e9
+			for q in have + out: dmin = minf(dmin, (q as Vector3).distance_to(cands[i]))
+			if have.is_empty() and out.is_empty(): dmin = randf()
+			if dmin > bd: bd = dmin; best = i
+		out.append(cands[best]); cands.remove_at(best)
+	return out
+
+func _pc(a: Array) -> Array:
+	return a.map(func(p: Vector3) -> Array: return [p.x + _hw, p.z + _hh])
+
+static func _sq(c: Vector3) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(c.x - 4, c.z - 4), Vector2(c.x + 4, c.z - 4), Vector2(c.x + 4, c.z + 4), Vector2(c.x - 4, c.z + 4)])
+
+func _ground(S: float) -> void:
+	var sb := StaticBody3D.new()
+	var mi := MeshInstance3D.new(); var pm := BoxMesh.new(); pm.size = Vector3(S + 2.0, 0.2, S + 2.0); mi.mesh = pm
+	mi.position.y = -0.1
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.36, 0.35, 0.34); m.roughness = 0.95
+	m.albedo_texture = MapKit._grime_tex(); m.uv1_triplanar = true; m.uv1_world_triplanar = true; m.uv1_scale = Vector3.ONE * 0.08
+	mi.material_override = m
+	var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = pm.size; cs.shape = bs; cs.position.y = -0.1
+	sb.add_child(mi); sb.add_child(cs); nav.add_child(sb)
+
+## radar / card picture: object footprints from above
+const OVPX := 6.0
+static func overview(d: Dictionary) -> ImageTexture:
+	var S := float(d.get("size", 60))
+	var n := int(S * OVPX)
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.55, 0.55, 0.53))
+	for o in d.get("objs", []):
+		var id := String(o[0])
+		var inf := MapKit.info(id)
+		if inf.is_empty(): continue
+		var sz: Array = inf["size"]
+		var k := float(o[5])
+		var hx := float(sz[0]) * k * 0.5; var hz := float(sz[2]) * k * 0.5
+		var yaw := deg_to_rad(float(o[4]))
+		var c := Vector2(float(o[1]), float(o[3])) + Vector2(S, S) * 0.5
+		var col: Color = Color(0.25, 0.27, 0.3) if float(sz[1]) > 2.5 else Color(0.4, 0.37, 0.33)
+		if MapKit.is_marker(id): col = MapKit.MARKERS[id]["col"]
+		elif id.begins_with("floor") or id == "ramp": col = Color(0.62, 0.62, 0.6)
+		# fill the rotated rectangle
+		var ax := Vector2(cos(yaw), -sin(yaw)); var az := Vector2(sin(yaw), cos(yaw))
+		var r := maxf(hx, hz) * 1.5
+		for py in range(int((c.y - r) * OVPX), int((c.y + r) * OVPX) + 1):
+			for px in range(int((c.x - r) * OVPX), int((c.x + r) * OVPX) + 1):
+				if px < 0 or py < 0 or px >= n or py >= n: continue
+				var q := Vector2(px / OVPX, py / OVPX) - c
+				if absf(q.dot(ax)) <= hx and absf(q.dot(az)) <= hz: img.set_pixel(px, py, col)
+	return ImageTexture.create_from_image(img)
+
+## the sortie / room card: footprints as rects in 0..100
+static func card_rects(d: Dictionary) -> Array:
+	var S := float(d.get("size", 60)); var out := []
+	for o in d.get("objs", []):
+		var inf := MapKit.info(String(o[0]))
+		if inf.is_empty() or String(o[0]).begins_with("floor"): continue
+		var sz: Array = inf["size"]; var k := float(o[5])
+		var rot := int(round(float(o[4]) / 90.0)) % 2 != 0
+		var w := float(sz[2] if rot else sz[0]) * k; var h := float(sz[0] if rot else sz[2]) * k
+		var x := (float(o[1]) + S * 0.5 - w * 0.5) / S * 100.0; var y := (float(o[3]) + S * 0.5 - h * 0.5) / S * 100.0
+		var col := "#" + ((MapKit.MARKERS[String(o[0])]["col"] as Color).to_html(false) if MapKit.is_marker(String(o[0])) else ("40444a" if float(sz[1]) > 2.5 else "6a6258"))
+		out.append([x, y, w / S * 100.0, h / S * 100.0, col])
+	return out

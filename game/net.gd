@@ -308,11 +308,14 @@ func all_ready() -> bool:
 func start_match() -> void:
 	if mode != "host" or not all_ready(): return
 	lobby[1]["load"] = _zload(); lobby[1]["pload"] = _pload()
+	settings.erase("map_data")
+	if Workshop.is_ws(String(settings["map"])): settings["map_data"] = MapCustom.def_of(String(settings["map"]))   # my 제작 map: everyone gets it
 	_go.rpc(lobby, settings)
 
 @rpc("authority", "reliable", "call_local")
 func _go(l: Dictionary, s: Dictionary) -> void:
 	lobby = l; settings = s
+	if s.get("map_data") is Dictionary: MapCustom.defs[String(s["map"])] = s["map_data"]
 	playing = true
 	browse_stop()
 	Controls.reset()

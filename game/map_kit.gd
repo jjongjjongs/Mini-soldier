@@ -1,0 +1,111 @@
+class_name MapKit
+## 제작 · 맵: the object catalogue (assets/mapkit, built by tools/blender/build_mapkit.py from the ruined-downtown
+## map's own builders) + markers for spawns / bomb sites. A placed object is [id, x, y, z, yaw°, scale, "#colour" or "", solid].
+
+const DIR := "res://assets/mapkit/"
+const CATS := ["전체", "건물", "벽·담", "차량", "엄폐물", "소품", "자연", "바닥·도로", "게임"]
+## markers (category 게임): not models - flat discs / letters in the editor, data in the game
+const MARKERS := {
+	"sp_red": {"name": "레드 스폰", "cat": "게임", "col": Color(0.95, 0.35, 0.3), "size": [1.2, 0.1, 1.2]},
+	"sp_blue": {"name": "블루 스폰", "cat": "게임", "col": Color(0.3, 0.55, 1.0), "size": [1.2, 0.1, 1.2]},
+	"sp_ffa": {"name": "개인전 스폰", "cat": "게임", "col": Color(0.95, 0.8, 0.3), "size": [1.2, 0.1, 1.2]},
+	"site_a": {"name": "A 사이트", "cat": "게임", "col": Color(1.0, 0.55, 0.15), "size": [8.0, 0.1, 8.0]},
+	"site_b": {"name": "B 사이트", "cat": "게임", "col": Color(0.98, 0.78, 0.25), "size": [8.0, 0.1, 8.0]},
+	"ramp": {"name": "경사로", "cat": "바닥·도로", "col": Color(0.55, 0.54, 0.5), "size": [3.0, 1.6, 5.0]},
+}
+const MAX_OBJS := 300
+
+static var _meta := {}
+static var _grime: NoiseTexture2D
+
+static func meta() -> Dictionary:
+	if _meta.is_empty():
+		_meta = JSON.parse_string(FileAccess.get_file_as_string(DIR + "mapkit.json"))
+		for k in MARKERS: _meta[k] = MARKERS[k]
+	return _meta
+
+static func info(id: String) -> Dictionary: return meta().get(id, {})
+static func is_marker(id: String) -> bool: return id.begins_with("sp_") or id.begins_with("site_")
+
+static func ids(cat: String) -> Array:
+	var out := []
+	for k in meta():
+		if cat == "전체" and meta()[k]["cat"] != "게임" or meta()[k]["cat"] == cat: out.append(k)
+	return out
+
+## one placed object as a node: the model (+ colliders when solid) or a marker
+static func make(o: Array, editor := false) -> Node3D:
+	var id := String(o[0])
+	var root := Node3D.new(); root.name = "Obj"
+	root.position = Vector3(float(o[1]), float(o[2]), float(o[3]))
+	root.rotation_degrees.y = float(o[4])
+	root.scale = Vector3.ONE * float(o[5])
+	var col := Color.from_string(String(o[6]), Color(0, 0, 0, 0)) if String(o[6]) != "" else Color(0, 0, 0, 0)
+	var solid := bool(o[7]) if o.size() > 7 else true
+	if id == "ramp":
+		root.add_child(_ramp(col if col.a > 0 else Color(0.55, 0.54, 0.5), solid))
+		return root
+	if is_marker(id):
+		if editor: root.add_child(_marker(id))
+		return root
+	if not ResourceLoader.exists(DIR + id + ".glb"): return root
+	var m: Node3D = (load(DIR + id + ".glb") as PackedScene).instantiate()
+	root.add_child(m)
+	var main := String(info(id).get("main", ""))
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		var g := mi as MeshInstance3D
+		var is_col := String(g.name).begins_with("Col")
+		if not is_col: g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for s in g.mesh.get_surface_count():
+			var sm := g.mesh.surface_get_material(s) as StandardMaterial3D
+			if sm == null or sm.emission_enabled or sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: continue
+			var dm := sm.duplicate() as StandardMaterial3D
+			if col.a > 0 and sm.resource_name.split(".")[0] == main: dm.albedo_color = col
+			dm.albedo_texture = _grime_tex(); dm.uv1_triplanar = true; dm.uv1_world_triplanar = true; dm.uv1_scale = Vector3.ONE * 0.12
+			g.set_surface_override_material(s, dm)
+		if is_col and solid: g.create_trimesh_collision()
+	return root
+
+## a concrete ramp (wedge) rising toward local -Z: walkable slope, the way onto platforms / containers
+static func _ramp(c: Color, solid: bool) -> Node3D:
+	var n := Node3D.new()
+	var s: Array = MARKERS["ramp"]["size"]
+	var w := float(s[0]); var h := float(s[1]); var l := float(s[2])
+	var pts := PackedVector3Array([Vector3(-w / 2, 0, l / 2), Vector3(w / 2, 0, l / 2), Vector3(-w / 2, 0, -l / 2), Vector3(w / 2, 0, -l / 2),
+		Vector3(-w / 2, h, -l / 2), Vector3(w / 2, h, -l / 2)])
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for t in [[0, 1, 5], [0, 5, 4], [2, 4, 5], [2, 5, 3], [0, 4, 2], [1, 3, 5], [0, 2, 3], [0, 3, 1]]:
+		for i in t: st.add_vertex(pts[i])
+	st.generate_normals()
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit()
+	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.9; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_texture = _grime_tex(); m.uv1_triplanar = true; m.uv1_world_triplanar = true; m.uv1_scale = Vector3.ONE * 0.12
+	mi.material_override = m; n.add_child(mi)
+	if solid:
+		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := ConvexPolygonShape3D.new(); sh.points = pts
+		cs.shape = sh; sb.add_child(cs); n.add_child(sb)
+	return n
+
+static func _marker(id: String) -> Node3D:
+	var d: Dictionary = MARKERS[id]
+	var n := Node3D.new()
+	var mi := MeshInstance3D.new()
+	var c: Color = d["col"]
+	if id.begins_with("site_"):
+		var bm := BoxMesh.new(); bm.size = Vector3(8, 0.06, 8); mi.mesh = bm
+	else:
+		var cm := CylinderMesh.new(); cm.top_radius = 0.6; cm.bottom_radius = 0.6; cm.height = 0.08; mi.mesh = cm
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(c.r, c.g, c.b, 0.55); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mi.material_override = m; mi.position.y = 0.04
+	n.add_child(mi)
+	var lb := Label3D.new(); lb.text = String(d["name"]); lb.font_size = 64; lb.pixel_size = 0.01; lb.outline_size = 12
+	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lb.modulate = c; lb.position = Vector3(0, 1.6, 0); lb.no_depth_test = true
+	n.add_child(lb)
+	if not id.begins_with("site_"):            # a standing soldier-height post so spawns read from far away
+		var p := MeshInstance3D.new(); var pc := CylinderMesh.new(); pc.top_radius = 0.06; pc.bottom_radius = 0.06; pc.height = 1.4
+		p.mesh = pc; p.position.y = 0.7; p.material_override = m; n.add_child(p)
+	return n
+
+static func _grime_tex() -> NoiseTexture2D:
+	if _grime == null: _grime = MapZCity._grime_tex()
+	return _grime
