@@ -16,13 +16,21 @@ def define(g):
     FENCE = mat("chain", (0.6, 0.62, 0.65), 0.4, 0.7, grime=0, alpha=0.35)
     O = {}
 
-    def sandbag_run(a, b_, rows=3):
-        d = b_ - a; L = d.length; yaw = math.atan2(d.y, d.x); f = d.normalized(); n = max(1, int(L / 0.85))
+    def sandbag_run(a, b_, rows=4, lines=2):
+        """a dense sandbag wall from a to b: bags 0.84 x 0.5 x 0.27 m overlapping 25 %, two lines thick, each row
+        staggered by half a bag, the top row a little narrower - about 1.05 m high, no gaps to see through"""
+        d = b_ - a; L = d.length; yaw = math.atan2(d.y, d.x); f = d.normalized(); sd = V((-f.y, f.x, 0)); step = 0.62
         for r in range(rows):
-            for k in range(n):
-                p = a + f * ((k + 0.5 + 0.5 * (r % 2)) * (L / n)) + V((0, 0, 0.2 + r * 0.33))
-                if (k + 0.5 + 0.5 * (r % 2)) * (L / n) > L: continue
-                sph(p, 0.45, SAND, (1.0, 0.55, 0.38), 1).rotation_euler.z = yaw
+            nl = lines if r < rows - 1 else 1
+            for li in range(nl):
+                off = (li - (nl - 1) / 2) * 0.44
+                n = int(L / step) + 1
+                for k in range(n):
+                    t = k * step + (step / 2 if (r + li) % 2 else 0.0)
+                    if t > L: continue
+                    p = a + f * t + sd * off + V((0, 0, 0.14 + r * 0.25))
+                    o = sph(p, 0.42, SAND, (1.0, 0.6, 0.32), 2)
+                    o.rotation_euler = (random.uniform(-0.05, 0.05), random.uniform(-0.06, 0.06), yaw + random.uniform(-0.08, 0.08))
     def rail(a, b_, h=1.0, post=1.5):
         m = mat("rail", (0.55, 0.56, 0.58), 0.35, 0.8, grime=0.3); d = b_ - a; L = d.length; yaw = math.atan2(d.y, d.x)
         box((a + b_) / 2 + V((0, 0, h)), (L, 0.05, 0.05), m, rz=yaw, b=0)
@@ -39,6 +47,8 @@ def define(g):
             a0 = k / n * math.tau; a1 = (k + 1) / n * math.tau
             sandbag_run(V((math.cos(a0) * 2.2, math.sin(a0) * 2.2, 0)), V((math.cos(a1) * 2.2, math.sin(a1) * 2.2, 0)))
     O["sandbag_ring"] = ("모래주머니 원형 진지", "엄폐물", "sand", sandbag_ring)
+    def sandbag_line(): sandbag_run(V((-2.0, 0, 0)), V((2.0, 0, 0)))
+    O["sandbag_line"] = ("모래주머니 (일자, 촘촘)", "엄폐물", "sand", sandbag_line)
     def barrier_arm():
         box(V((-2.6, 0, 0.5)), (0.5, 0.5, 1.0), CONC, b=0.05); box(V((-2.6, 0, 1.05)), (0.3, 0.3, 0.1), BLK, b=0)
         for k in range(10): box(V((-2.2 + k * 0.45 + 0.22, 0, 0.95)), (0.45, 0.1, 0.1), RED if k % 2 else WHITE, b=0)   # the striped arm
@@ -133,8 +143,31 @@ def define(g):
         box(V((0, 0, 8.4)), (2.4, 0.12, 0.12), mat("pole", (0.42, 0.4, 0.38)), b=0)
         for x in (-1.0, 0, 1.0): cyl(V((x, 0, 8.55)), 0.04, 0.18, WHITE, v=8)
         cyl(V((0.35, 0, 7.4)), 0.3, 0.7, mat("trafo", (0.5, 0.52, 0.54), 0.5, 0.6), v=14)
-        for x in (-1.0, 0, 1.0): box(V((x, 4.0, 8.4)), (0.02, 8.0, 0.02), BLK, rx=0.02, b=0)    # wires running off one way
     O["utility_pole"] = ("전봇대", "소품", "pole", utility_pole)
+    def pole_at(p, yaw=0.0):
+        PM = mat("pole", (0.42, 0.4, 0.38), grime=0.4)
+        cyl(p + V((0, 0, 4.5)), 0.14, 9.0, PM, v=10)
+        box(p + V((0, 0, 8.4)), (2.4, 0.12, 0.12), PM, rz=yaw, b=0)
+        for x in (-1.0, 0, 1.0): cyl(p + V((math.cos(yaw) * x, math.sin(yaw) * x, 8.55)), 0.04, 0.18, WHITE, v=8)
+    def wire(a, b_, sag=0.6, n=14):
+        """the game draws these itself: a sagging line between the same insulator on two neighbouring poles"""
+        pts = [a.lerp(b_, i / n) - V((0, 0, sag * 4 * (i / n) * (1 - i / n))) for i in range(n + 1)]
+        for i in range(n):
+            d = pts[i + 1] - pts[i]
+            o = box((pts[i] + pts[i + 1]) / 2, (d.length, 0.025, 0.025), BLK, b=0)
+            o.rotation_euler = (0, -math.atan2(d.z, math.hypot(d.x, d.y)), math.atan2(d.y, d.x))
+    def pole_demo():
+        P = [V((0, 0, 0)), V((14, 3, 0)), V((26, -4, 0))]
+        for i, p in enumerate(P):
+            nb = P[i + 1] if i + 1 < len(P) else P[i - 1]
+            pole_at(p, math.atan2((nb - p).y, (nb - p).x) + math.pi / 2)
+        for i in range(len(P) - 1):
+            a, b_ = P[i], P[i + 1]
+            for x in (-1.0, 0, 1.0):
+                ya = math.atan2((b_ - a).y, (b_ - a).x) + math.pi / 2
+                wire(a + V((math.cos(ya) * x, math.sin(ya) * x, 8.62)), b_ + V((math.cos(ya) * x, math.sin(ya) * x, 8.62)))
+    O["pole_demo"] = ("전봇대 3개 · 전선 자동 연결", "소품", "pole", pole_demo)
+    CAM["pole_demo"] = (0.2, -1.0)
     def traffic_light():
         cyl(V((0, 0, 2.2)), 0.09, 4.4, mat("tl", (0.15, 0.15, 0.15)), v=8)
         box(V((1.2, 0, 4.4)), (2.4, 0.1, 0.1), mat("tl", (0.15, 0.15, 0.15)), b=0)
