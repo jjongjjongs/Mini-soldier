@@ -86,14 +86,14 @@ func _build_world() -> void:
 	_vp = SubViewport.new(); _vp.own_world_3d = true; _vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	svc.add_child(_vp)
 	_world = Node3D.new(); _vp.add_child(_world)
-	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-52, -35, 0); sun.shadow_enabled = true
+	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-52, -35, 0); sun.shadow_enabled = true; _sun = sun
 	sun.directional_shadow_max_distance = 80.0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; _world.add_child(sun)
 	var we := WorldEnvironment.new(); var e := Environment.new()
 	var sky := ProceduralSkyMaterial.new(); sky.sky_top_color = Color(0.42, 0.52, 0.64); sky.sky_horizon_color = Color(0.72, 0.78, 0.84)
 	var s := Sky.new(); s.sky_material = sky; s.radiance_size = Sky.RADIANCE_SIZE_32
 	e.background_mode = Environment.BG_SKY; e.sky = s
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.78, 0.8, 0.84)
-	we.environment = e; _world.add_child(we)
+	we.environment = e; _world.add_child(we); _envr = e
 	_cam = Camera3D.new(); _cam.fov = 50.0; _cam.far = 400.0; _world.add_child(_cam)
 	_objs_root = NavigationRegion3D.new(); _world.add_child(_objs_root)
 	_selbox = MeshInstance3D.new()
@@ -103,6 +103,18 @@ func _build_world() -> void:
 	_world.add_child(_selbox); _selbox.visible = false
 	_sel_lbl = Label3D.new(); _sel_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _sel_lbl.no_depth_test = true; _sel_lbl.fixed_size = true
 	_sel_lbl.pixel_size = 0.0015; _sel_lbl.font_size = 30; _sel_lbl.outline_size = 8; _sel_lbl.modulate = ACCENT; _world.add_child(_sel_lbl)
+
+var _sun: DirectionalLight3D
+var _envr: Environment
+## '밤': the editor shows it dark, with the lamps / fires / signs lit (as in the match)
+func _apply_time() -> void:
+	var night := String(_d.get("theme", "city")) == "night"
+	MapKit.reset(night)
+	_sun.light_energy = 0.3 if night else 1.0; _sun.light_color = Color(0.62, 0.72, 1.0) if night else Color(1, 1, 1)
+	_envr.ambient_light_color = Color(0.3, 0.34, 0.48) if night else Color(0.78, 0.8, 0.84)
+	var sky := _envr.sky.sky_material as ProceduralSkyMaterial
+	sky.sky_top_color = Color(0.04, 0.05, 0.1) if night else Color(0.42, 0.52, 0.64)
+	sky.sky_horizon_color = Color(0.1, 0.12, 0.2) if night else Color(0.72, 0.78, 0.84)
 
 func _make_ground() -> void:
 	if is_instance_valid(_ground): _ground.get_parent().remove_child(_ground); _ground.queue_free()   # out of the tree now (점검 may bake this frame)
@@ -117,6 +129,7 @@ func _rebuild() -> void:
 			if n.get_parent(): n.get_parent().remove_child(n)
 			n.queue_free()
 	_nodes = []
+	_apply_time()
 	_make_ground()
 	for o in _d["objs"]:
 		var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
@@ -137,6 +150,7 @@ func _obb(i: int) -> Array:              # [centre, basis (scaled), half size]
 	var o: Array = _d["objs"][i]
 	var inf := MapKit.info(String(o[0]))
 	var s: Array = inf.get("size", [1, 1, 1]); var off: Array = inf.get("off", [0, 0])
+	if String(o[0]) == "ladder": s = [0.7, MapKit.ladder_len(o) + 0.9, 0.6]
 	var k := float(o[5])
 	var b := MapKit.basis_of(o)
 	var h := Vector3(float(s[0]), maxf(float(s[1]), 0.3), float(s[2])) * 0.5 * k
@@ -313,6 +327,7 @@ func add_obj(id: String) -> void:
 	var p := _target
 	if _grid: p.x = round(p.x); p.z = round(p.z)
 	var o := [id, snappedf(p.x, 0.5), 0.0, snappedf(p.z, 0.5), 0.0, 1.0, "", MapKit.default_mode(id)]
+	if id == "ladder": o += [0.0, 0.0, 0.0, 0.0, 3.0]               # (length 3 m)
 	_d["objs"].append(o)
 	var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
 	_sel = _d["objs"].size() - 1
@@ -372,9 +387,9 @@ func _build_ui(nm: String) -> void:
 	var left := WorkshopScreen.panel(Vector2(12, 74), Vector2(262, 520)); add_child(left)
 	left.self_modulate = Color(1, 1, 1, 0.94)
 	var lt := WorkshopScreen.label("오브젝트  · 기존 맵에서 쓰는 것", 15, FG); lt.position = Vector2(12, 8); left.add_child(lt)
-	_cat_box = HFlowContainer.new(); _cat_box.position = Vector2(8, 34); _cat_box.size = Vector2(246, 120)
+	_cat_box = HFlowContainer.new(); _cat_box.position = Vector2(8, 32); _cat_box.size = Vector2(246, 136)
 	_cat_box.add_theme_constant_override("h_separation", 4); _cat_box.add_theme_constant_override("v_separation", 4); left.add_child(_cat_box)
-	var sc := ScrollContainer.new(); sc.position = Vector2(8, 162); sc.size = Vector2(246, 350)
+	var sc := ScrollContainer.new(); sc.position = Vector2(8, 176); sc.size = Vector2(246, 336)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; left.add_child(sc)
 	_cards = GridContainer.new(); _cards.columns = 2
 	_cards.add_theme_constant_override("h_separation", 6); _cards.add_theme_constant_override("v_separation", 6); sc.add_child(_cards)
@@ -415,7 +430,7 @@ func _style_on(b: Button, on: bool) -> void:
 func _catalog() -> void:
 	for c in _cat_box.get_children(): c.queue_free()
 	for c in MapKit.CATS:
-		var b := WorkshopScreen.button(c, c == _cat, 14); b.custom_minimum_size = Vector2(56, 34)
+		var b := WorkshopScreen.button(c, c == _cat, 13); b.custom_minimum_size = Vector2(44, 30)   # (16 categories: 4 rows)
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _cat = c; _catalog())
 		_cat_box.add_child(b)
 	for c in _cards.get_children(): c.queue_free()
@@ -481,7 +496,17 @@ func _panel_right() -> void:
 			var gb := WorkshopScreen.button("바닥에 붙이기", false, 13); gb.custom_minimum_size = Vector2(106, 34); hb.add_child(gb)
 			gb.pressed.connect(func() -> void: Sfx.play("ui"); _setv(2, snappedf(-MapKit.lowest(o), 0.01)))   # lowest corner onto the ground
 		var is_site := String(o[0]).begins_with("site_")
+		if String(o[0]) == "ladder":                    # 사다리: length 1 - 10 m instead of a size %
+			var hl := _row("길이")
+			var L := MapKit.ladder_len(o)
+			var setl := func(v: float) -> void: _setv(MapKit.LADDER_LEN, clampf(snappedf(v, 0.01), Ladder.MIN_LEN, Ladder.MAX_LEN), true)
+			_small(hl, "-.5", func() -> void: setl.call(L - 0.5), 36); _small(hl, "-.1", func() -> void: setl.call(L - 0.1), 36)
+			var lv := WorkshopScreen.label("%.1fm" % L, 15, FG); lv.custom_minimum_size = Vector2(46, 0); lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hl.add_child(lv)
+			_small(hl, "+.1", func() -> void: setl.call(L + 0.1), 36); _small(hl, "+.5", func() -> void: setl.call(L + 0.5), 36)
+			var ln := WorkshopScreen.label("오를 곳 높이에 맞춰 주세요. 위쪽 손잡이가 꺾인 쪽을\n벽·단상에 붙이면 위로 넘어갈 수 있어요", 13, MUTED)
+			ln.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ln.custom_minimum_size = Vector2(240, 0); _right.add_child(ln)
 		var hs := _row("설치 구역" if is_site else "크기")
+		if String(o[0]) == "ladder": hs.visible = false
 		var hi := 2.5 if is_site else 2.0
 		_small(hs, "－", func() -> void: _setv(5, maxf(0.5, snappedf(float(o[5]) - (0.125 if is_site else 0.1), 0.005))))
 		var sv := WorkshopScreen.label(("%.0f×%.0fm" % [MapCustom.SITE * float(o[5]), MapCustom.SITE * float(o[5])]) if is_site else "%d%%" % int(round(float(o[5]) * 100.0)), 16, FG); sv.custom_minimum_size = Vector2(84, 0); sv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hs.add_child(sv)
@@ -515,8 +540,9 @@ func _panel_right() -> void:
 				var hv: String = h2
 				b.pressed.connect(func() -> void: Sfx.play("ui"); _setv(6, hv, true))
 				g.add_child(b)
-			_right.add_child(WorkshopScreen.label("성질 · 철망: 사람만 막고 총알은 통과", 14, MUTED))
+			var pl := WorkshopScreen.label("성질 · 철망: 사람만 막고 총알은 통과", 14, MUTED); _right.add_child(pl)
 			var hp := HBoxContainer.new(); hp.add_theme_constant_override("separation", 6); _right.add_child(hp)
+			if String(o[0]) == "ladder": pl.visible = false; hp.visible = false
 			for t in [[1, "단단함"], [2, "철망"], [0, "장식만"]]:
 				var on: bool = int(o[7]) == t[0]
 				var b := WorkshopScreen.button(t[1], on, 13); b.custom_minimum_size = Vector2(76, 36)
@@ -581,11 +607,15 @@ func _panel_right() -> void:
 		var fk: String = k
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _ground_set("floor", fk))
 		gf.add_child(b)
-	var ht := _row("시간")
+	_right.add_child(WorkshopScreen.label("시간  (밤: 가로등·불·간판이 켜져요)", 14, MUTED))
+	var ht := HBoxContainer.new(); ht.add_theme_constant_override("separation", 4); _right.add_child(ht)
 	for t in MapCustom.THEMES:
-		var b := WorkshopScreen.button(t[1], String(_d["theme"]) == t[0], 13); b.custom_minimum_size = Vector2(44, 34)
+		var b := WorkshopScreen.button(t[1], String(_d["theme"]) == t[0], 13); b.custom_minimum_size = Vector2(46, 34)
 		var tv: String = t[0]
-		b.pressed.connect(func() -> void: Sfx.play("ui"); _d["theme"] = tv; _panel_right())
+		b.pressed.connect(func() -> void:
+			Sfx.play("ui"); var was_night := String(_d["theme"]) == "night"; _d["theme"] = tv
+			if was_night != (tv == "night"): _rebuild()                 # lights on / off
+			_panel_right())
 		ht.add_child(b)
 	_right.add_child(WorkshopScreen.label("오브젝트 %d / %d" % [_d["objs"].size(), MapKit.MAX_OBJS], 14, MUTED))
 	var off := 0

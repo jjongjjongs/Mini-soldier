@@ -3,7 +3,7 @@ class_name MapKit
 ## map's own builders) + markers for spawns / bomb sites. A placed object is [id, x, y, z, yaw°, scale, "#colour" or "", solid].
 
 const DIR := "res://assets/mapkit/"
-const CATS := ["전체", "건물", "벽·담", "문", "차량", "엄폐물", "소품", "자연", "바닥·도로", "게임"]
+const CATS := ["전체", "건물", "벽·담", "문", "차량", "엄폐물", "소품", "자연", "바닥·도로", "지형", "군사기지", "산업", "항구", "시골", "조명", "게임"]
 ## markers (category 게임): not models - flat discs / letters in the editor, data in the game
 const MARKERS := {
 	"sp_red": {"name": "레드 스폰", "cat": "게임", "col": Color(0.95, 0.35, 0.3), "size": [1.2, 0.1, 1.2]},
@@ -12,7 +12,27 @@ const MARKERS := {
 	"site_a": {"name": "A 사이트", "cat": "게임", "col": Color(1.0, 0.55, 0.15), "size": [8.0, 0.1, 8.0]},
 	"site_b": {"name": "B 사이트", "cat": "게임", "col": Color(0.98, 0.78, 0.25), "size": [8.0, 0.1, 8.0]},
 	"ramp": {"name": "경사로", "cat": "바닥·도로", "col": Color(0.55, 0.54, 0.5), "size": [3.0, 1.6, 5.0]},
+	"ladder": {"name": "사다리", "cat": "지형", "col": Color(0.88, 0.52, 0.1), "size": [0.7, 3.9, 0.6], "off": [0, 0.1]},
 }
+const LADDER_LEN := 12            # index of a ladder's length (m) in a placed object
+const MAX_LIGHTS := 14            # real lights at night (each lamp / fire / sign; the rest only glow) - phone budget
+
+static var lights_on := false     # '밤' map: lamps, fires and signs light their surroundings
+static var _lights := 0
+static var waters: Array = []     # [world -> local transform, half x, half z, surface y] of the shallow water in this match
+
+## new match: forget the last one's water / ladders / light count
+static func reset(night: bool) -> void:
+	lights_on = night; _lights = 0; waters.clear(); Ladder.all.clear()
+
+static func ladder_len(o: Array) -> float: return float(o[LADDER_LEN]) if o.size() > LADDER_LEN else 3.0
+
+## feet in shallow water? (players / bots wade at 60 % speed)
+static func in_water(p: Vector3) -> bool:
+	for w in waters:
+		var l: Vector3 = (w[0] as Transform3D) * p
+		if l.y > -0.6 and l.y < float(w[3]) + 0.4 and pow(l.x / float(w[1]), 2) + pow(l.z / float(w[2]), 2) < 1.0: return true
+	return false
 const MAX_OBJS := 300
 
 static var _meta := {}
@@ -46,6 +66,10 @@ static func make(o: Array, editor := false) -> Node3D:
 	if id == "ramp":
 		root.add_child(_ramp(col if col.a > 0 else Color(0.55, 0.54, 0.5), solid))
 		return root
+	if id == "ladder":
+		root.scale = Vector3.ONE
+		root.add_child(Ladder.new().setup(ladder_len(o), col))
+		return root
 	if is_marker(id):
 		if editor: root.add_child(_marker(id))
 		return root
@@ -72,14 +96,59 @@ static func make(o: Array, editor := false) -> Node3D:
 	if solid:
 		for sl in info(id).get("slopes", []): root.add_child(_slope(sl))
 	if info(id).has("door"): root.add_child(Door.new().setup(o, editor))     # the leaves that open / close
+	_extras(root, id, solid, editor)
 	return root
+
+## theme-set extras from mapkit.json: invisible colliders (crane mast), climbable ladders (barn loft), shallow water,
+## fire / smoke particles, and at night real lights (a budget for the phone; past it they only glow)
+static func _extras(root: Node3D, id: String, solid: bool, editor: bool) -> void:
+	var inf := info(id)
+	if solid:
+		for b in inf.get("blocks", []):
+			var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bs := BoxShape3D.new()
+			bs.size = Vector3(float(b[3]), float(b[4]), float(b[5])); cs.shape = bs; cs.position = Vector3(float(b[0]), float(b[1]), float(b[2]))
+			sb.add_child(cs); root.add_child(sb)
+	for ld in inf.get("ladders", []):
+		var l := Ladder.new().setup(float(ld[4]))
+		l.position = Vector3(float(ld[0]), float(ld[1]), float(ld[2])); l.rotation_degrees.y = float(ld[3]); root.add_child(l)
+	if inf.has("water") and not editor:
+		var w: Array = inf["water"]
+		var t := Transform3D(root.basis, root.position) * Transform3D(Basis(), Vector3(float(w[0]), 0, float(w[1])))
+		waters.append([t.affine_inverse(), float(w[2]), float(w[3]), float(w[4])])
+	for f in inf.get("fx", []):
+		var p := Vector3(float(f[1]), float(f[2]), float(f[3])); var r := float(f[4])
+		if String(f[0]) == "fire":
+			root.add_child(FxCos.emitter({"n": 16, "life": 0.6, "size": 0.55, "mat": FxCos.glow_mat("glow"), "spread": 12.0, "vel": Vector2(0.6, 1.4),
+				"grav": Vector3(0, 1.2, 0), "box": Vector3(r, 0.05, r), "rot": true, "pos": p,
+				"ramp": FxCos.ramp([Color(1, 0.85, 0.4, 0.8), Color(1, 0.45, 0.1, 0.7), Color(0.3, 0.08, 0.03, 0.0)])}))
+		else:
+			root.add_child(FxCos.emitter({"n": 22, "life": 5.0, "size": 2.2, "tex": "smoke", "add": false, "spread": 10.0, "vel": Vector2(0.8, 1.4),
+				"grav": Vector3(0.25, 0.5, 0), "box": Vector3(r, 0.1, r), "rot": true, "spin": 20.0, "pos": p, "scale": Vector2(0.6, 1.4),
+				"curve": FxCos.shrink(0.4, 1.0), "ramp": FxCos.ramp([Color(0.3, 0.29, 0.28, 0.0), Color(0.32, 0.31, 0.3, 0.75), Color(0.45, 0.44, 0.43, 0.0)])}))
+	if lights_on:
+		for lt in inf.get("lights", []):
+			if _lights >= MAX_LIGHTS: break
+			_lights += 1
+			var c: Array = lt["c"]; var e := float(lt["e"])
+			var L: Light3D
+			if String(lt["k"]) == "spot":
+				var sp := SpotLight3D.new(); sp.spot_range = 22.0; sp.spot_angle = clampf(float(lt["a"]) * 0.5, 20.0, 70.0); sp.spot_attenuation = 0.8
+				var d: Array = lt["d"]; var dv := Vector3(float(d[0]), float(d[1]), float(d[2])).normalized()
+				sp.basis = Basis.looking_at(dv, Vector3.FORWARD if absf(dv.y) > 0.99 else Vector3.UP)
+				sp.light_energy = clampf(e / 600.0, 1.5, 8.0); L = sp
+			else:
+				var om := OmniLight3D.new(); om.omni_range = clampf(sqrt(e) * 0.45, 6.0, 14.0); om.omni_attenuation = 1.2
+				om.light_energy = clampf(e / 300.0, 1.0, 3.0); L = om
+			L.light_color = Color(float(c[0]), float(c[1]), float(c[2])); L.shadow_enabled = false
+			L.position = Vector3(float(lt["p"][0]), float(lt["p"][1]), float(lt["p"][2]))
+			root.add_child(L)
 
 ## stairs walk as a smooth slope: an invisible wedge through the front edge of every step (from mapkit.json, Blender
 ## coords: start x, y, ground z, direction rz, run, rise, width) - no stepping jitter, and the navmesh goes over it
 ## can it lean over? (not stairs / doors / decks / ramps / markers: their walking slopes and hinges assume upright)
 static func can_tilt(id: String) -> bool:
 	var inf := info(id)
-	return not (is_marker(id) or id == "ramp" or inf.has("slopes") or inf.has("door") or id.begins_with("deck_") or id.begins_with("floor"))
+	return not (is_marker(id) or id == "ramp" or id == "ladder" or inf.has("terrain") or inf.has("water") or inf.has("slopes") or inf.has("door") or id.begins_with("deck_") or id.begins_with("floor"))
 
 ## the transform of a placed object (yaw, then tilt), and the lowest point of its box (to sit it on the ground)
 static func basis_of(o: Array) -> Basis:

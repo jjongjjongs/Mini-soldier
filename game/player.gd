@@ -5,6 +5,7 @@ extends CharacterBody3D
 
 const SPEED := 5.0
 const JUMP_VELOCITY := 8.0
+const WADE := 0.6                   # speed in shallow water
 const GRAVITY := 20.0
 
 # weapon stats come from Weapons (weapons.gd); these are shared rules
@@ -233,12 +234,19 @@ func _physics_process(delta: float) -> void:
 		dir = dir.normalized()
 	var spd := 0.0 if frozen else SPEED * Controls.speed_mult * (CROUCH_SPEED if crouched else 1.0) \
 		* float(Weapons.get_w(_wid())["speed"]) * (0.6 if Controls.scoped else 1.0)
+	if MapKit.in_water(global_position): spd *= WADE          # shallow water: wading
 	velocity.x = dir.x * spd + shove.x
 	velocity.z = dir.z * spd + shove.z
 	shove = shove.move_toward(Vector3.ZERO, delta * 18.0)
 	if Controls.consume_crouch():
 		_set_crouch(not crouched)
-	if is_on_floor():
+	# ladder: push toward it = up, away = down, jump = let go
+	var lad_push := 0.0
+	var la: Ladder = Ladder.at(global_position) if not Ladder.all.is_empty() and not frozen else null
+	if la and dir.length() > 0.2: lad_push = -dir.dot(la.out_dir()) / dir.length()
+	if la and Ladder.climb(self, lad_push, Vector3.ZERO):
+		if not is_on_floor() and Controls.consume_jump(): velocity = la.out_dir() * 4.0 + Vector3(0, 3.0, 0)
+	elif is_on_floor():
 		if Controls.consume_jump() and not frozen:
 			if crouched: _set_crouch(false)     # jump while crouched = stand up
 			else:

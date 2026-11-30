@@ -7,7 +7,7 @@ extends MapPlan
 
 static var defs := {}            # maps sent by the room host (id -> data)
 
-const THEMES := [["city", "낮"], ["dusk", "노을"], ["old", "흐림"], ["desert", "사막"]]
+const THEMES := [["city", "낮"], ["dusk", "노을"], ["old", "흐림"], ["desert", "사막"], ["night", "밤"]]
 const SIZES := [40, 60, 80]
 
 var _made := []                 # (nodes of the placed objects, in objs order where made, for the pole arms)
@@ -42,6 +42,7 @@ func build_custom(id: String) -> Dictionary:
 	_hw = D.x * 0.5; _hh = D.y * 0.5; _bx = _hw; _bz = _hh
 	var e: Array = ENVS.get(String(d.get("theme", "city")), ENVS["city"])
 	_env(e[0], e[1], 1.0, e[2], e[3], e[4], e[5], float(e[6]) if e.size() > 6 else 0.006)
+	MapKit.reset(String(d.get("theme", "city")) == "night")   # lamps / fires / signs light up at night; water + ladders of this map
 	nav.add_child(MapGround.build(d))                # the floor in its size / shape / material, kerb + walls at its edge
 	var pts := {"sp_red": [], "sp_blue": [], "sp_ffa": [], "site_a": [], "site_b": []}
 	Door.all.clear(); Door.hold = not MapBuilder.backdrop    # doors: no leaf colliders until the navmesh is baked

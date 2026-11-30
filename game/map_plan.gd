@@ -15,6 +15,7 @@ const ENVS := {   # theme -> sky, ambient, sun rotation, sun colour, sun energy,
 	"base": [Color(0.64, 0.72, 0.80), Color(0.82, 0.80, 0.76), Vector3(-50, -50, 0), Color(1.0, 0.94, 0.84), 1.2, Color(0.74, 0.76, 0.76)],
 	"dusk": [Color(0.42, 0.36, 0.44), Color(0.56, 0.54, 0.60), Vector3(-18, -70, 0), Color(1.0, 0.62, 0.38), 1.0, Color(0.40, 0.42, 0.40), 0.016],
 	"lab": [Color(0.66, 0.72, 0.78), Color(0.80, 0.82, 0.84), Vector3(-60, -15, 0), Color(0.96, 0.97, 1.0), 1.15, Color(0.70, 0.74, 0.78)],
+	"night": [Color(0.07, 0.09, 0.16), Color(0.30, 0.34, 0.48), Vector3(-40, 60, 0), Color(0.62, 0.72, 1.0), 0.3, Color(0.05, 0.06, 0.1), 0.012],
 }
 var plan := {}
 var _hw := 55.0

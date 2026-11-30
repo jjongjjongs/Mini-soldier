@@ -519,8 +519,9 @@ func _physics_process(delta: float) -> void:
 	else:
 		_wander(delta)
 
-	if not is_on_floor():
-		velocity.y -= GRAVITY * delta
+	if not _ladder_step():
+		if not is_on_floor():
+			velocity.y -= GRAVITY * delta
 	move_and_slide()
 	_steps.update(self, delta)
 
@@ -608,7 +609,18 @@ func _min_d() -> float:
 	return float(RANGE.get(loadout[0], [COMBAT_DIST, MIN_DIST])[1])
 
 func _speed() -> float:
-	return SPEED * float(Weapons.get_w(wid)["speed"])
+	return SPEED * float(Weapons.get_w(wid)["speed"]) * (PlayerBody.WADE if not MapKit.waters.is_empty() and MapKit.in_water(global_position) else 1.0)
+
+## on a ladder: climb when the route goes up it (its next point is above), climb down when it goes down; else walk
+func _ladder_step() -> bool:
+	if Ladder.all.is_empty(): return false
+	var la := Ladder.at(global_position)
+	if la == null: return false
+	var next := _agent.get_next_path_position() if not _agent.is_navigation_finished() else global_position
+	var dy := next.y - global_position.y
+	var push := 1.0 if dy > 0.6 else (-1.0 if dy < -0.6 and not is_on_floor() else 0.0)
+	if push == 0.0 and is_on_floor(): return false
+	return Ladder.climb(self, push, Vector3.ZERO)
 
 var _repath_t := 0.0
 func _move_to(dest: Vector3, to_flat: Vector3) -> void:

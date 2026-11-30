@@ -2,7 +2,7 @@
 # Same helpers as the ruined-downtown builders. Our own models (ideas only taken from other games' editors).
 #   blender -b --python tools/blender/mapkit_themes.py -- render [ids]     -> /tmp/themes/<id>.png
 import bpy, math, os, random, re, sys
-from mathutils import Vector as V, Matrix
+from mathutils import Vector as V, Matrix, Euler
 
 CAM = {}; NIGHT = set(); EXTRA = {}; NOGROUND = set()
 def define(g):
@@ -62,6 +62,9 @@ def define(g):
     TWINE = mat("twine", (0.85, 0.85, 0.8), grime=0); TUFT = mat("tuft", (0.3, 0.4, 0.15)); CHAR = mat("charred", (0.05, 0.04, 0.03))
     ROCK = mat("rock", (0.45, 0.44, 0.41), grime=0.35)
     def emis(n, rgb, s): return mat(n, rgb, 0.4, 0, s, grime=0)
+    def fx(kind, at, r=0.3): g.setdefault("FX", []).append([kind, round(at.x, 2), round(at.z, 2), round(-at.y, 2), r])   # game axes
+    def block(c, sz): g.setdefault("BLOCKS", []).append([round(c.x, 2), round(c.z, 2), round(-c.y, 2), round(sz[0], 2), round(sz[2], 2), round(sz[1], 2)])   # invisible collider
+    def vis(o): o["vis"] = True; return o
     # ------------------------------------------------------------ mesh helpers
     def mesh(vs, fs, m, smooth=False, name="m"):
         me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); me.validate()
@@ -90,6 +93,12 @@ def define(g):
         d = b - a; o = box((a + b) / 2, (d.length, w, h), m, b=0)
         o.rotation_euler = (0, -math.atan2(d.z, math.hypot(d.x, d.y)), math.atan2(d.y, d.x)); return o
     def light(at, col, energy, kind="POINT", rot=None, size=0.1, spot=60):
+        if g.get("EXPORT"):
+            d = V((0, 0, -1))
+            if rot: d = Euler(rot).to_matrix() @ d
+            g.setdefault("LIGHTS", []).append({"p": [round(at.x, 2), round(at.z, 2), round(-at.y, 2)], "c": [round(c, 2) for c in col],
+                "e": energy, "k": "spot" if kind == "SPOT" else "omni", "d": [round(d.x, 3), round(d.z, 3), round(-d.y, 3)], "a": spot})
+            return
         L = bpy.data.lights.new("l", kind); L.energy = energy; L.color = col; L.shadow_soft_size = size
         if kind == "SPOT": L.spot_size = math.radians(spot); L.spot_blend = 0.4
         o = bpy.data.objects.new("l", L); bpy.context.scene.collection.objects.link(o); o.location = at
@@ -160,7 +169,7 @@ def define(g):
         for j in range(n):
             for i in range(n):
                 a = j * (n + 1) + i; fs.append([a, a + 1, a + n + 2, a + n + 1])
-        o = mesh(vs, fs, CAMO, True, "net"); sol = o.modifiers.new("s", "SOLIDIFY"); sol.thickness = 0.04
+        o = vis(mesh(vs, fs, CAMO, True, "net")); sol = o.modifiers.new("s", "SOLIDIFY"); sol.thickness = 0.04
         random.seed(5)
         for k in range(70):                                                                    # leaf scraps on the net
             x = random.uniform(-4.4, 4.4); y = random.uniform(-3.4, 3.4)
@@ -173,7 +182,7 @@ def define(g):
     O["camo_net"] = ("위장망", "군사기지", camo_net)
     def helipad():
         o = lathe([(0, 0.32), (6.2, 0.32), (6.35, 0.25), (6.45, 0.0)], CONC, v=8, smooth=False); o.rotation_euler = (0, 0, math.radians(22.5))
-        bpy.ops.mesh.primitive_torus_add(major_radius=4.6, minor_radius=0.16, major_segments=64, location=(0, 0, 0.32)); o = bpy.context.active_object; o.scale = (1, 1, 0.08); o.data.materials.append(CYEL)
+        bpy.ops.mesh.primitive_torus_add(major_radius=4.6, minor_radius=0.16, minor_segments=6, major_segments=64, location=(0, 0, 0.32)); o = bpy.context.active_object; o.scale = (1, 1, 0.08); o.data.materials.append(CYEL)
         for x in (-1.3, 1.3): box(V((x, 0, 0.33)), (0.55, 3.6, 0.02), WHITE, b=0)
         box(V((0, 0, 0.33)), (2.6, 0.55, 0.02), WHITE, b=0)
         for k in range(32):                                                                     # dashed edge
@@ -233,7 +242,7 @@ def define(g):
     def crane():
         H = 16.0
         box(V((0, 0, 0.45)), (3.4, 3.4, 0.9), CONC, b=0.05)
-        lattice(V((0, 0, 0.9)), V((0, 0, H)), 0.75, 10, CYEL)
+        lattice(V((0, 0, 0.9)), V((0, 0, H)), 0.75, 10, CYEL); block(V((0, 0, (H + 0.9) / 2)), (1.6, 1.6, H - 0.9))
         box(V((0, 0, H + 0.3)), (2.0, 2.0, 0.6), CYEL, b=0.03); cyl(V((0, 0, H + 0.75)), 1.0, 0.3, DSTEEL, v=24)   # slewing ring
         box(V((0.2, -1.25, H + 1.6)), (1.4, 1.1, 1.4), CYEL, b=0.08); box(V((0.2, -1.81, H + 1.7)), (1.2, 0.03, 0.9), GLASS, b=0)   # cab
         lattice(V((0.8, 0, H + 1.4)), V((14.0, 0, H + 1.4)), 0.45, 14, CYEL, 0.035)               # jib
@@ -264,7 +273,7 @@ def define(g):
         for p in o.data.polygons: p.use_smooth = True
         cyl(V((6.9, 1.1, 0.55)), 0.45, 1.1, ORANGE, v=24)
         cyl(V((-2.0, 0.15, 2.6)), 0.05, 0.6, DSTEEL, v=8)                                          # valve + handwheel
-        bpy.ops.mesh.primitive_torus_add(major_radius=0.28, minor_radius=0.03, location=(-2.0, 0.15, 2.95)); bpy.context.active_object.data.materials.append(RED)
+        bpy.ops.mesh.primitive_torus_add(major_segments=20, minor_segments=5, major_radius=0.28, minor_radius=0.03, location=(-2.0, 0.15, 2.95)); bpy.context.active_object.data.materials.append(RED)
     O["pipes"] = ("대형 파이프 랙", "산업", pipes)
     def tank():
         R, Hh = 3.2, 6.4
@@ -318,7 +327,7 @@ def define(g):
             box(V((-W / 2 + 0.16 + k * 0.32, 0, Z - 0.03)), (0.28, D, 0.07), PLANK, rz=random.uniform(-.005, .005), b=0)
         box(V((0, -D / 2 - 0.08, Z - 0.05)), (W, 0.16, 0.2), PLANKD, b=0)
         for x in (-3, 0, 3):                                                                         # tyre fenders
-            bpy.ops.mesh.primitive_torus_add(major_radius=0.32, minor_radius=0.12, location=(x, -D / 2 - 0.25, Z - 0.55), rotation=(math.radians(90), 0, 0)); bpy.context.active_object.data.materials.append(RUBR)
+            bpy.ops.mesh.primitive_torus_add(major_segments=20, minor_segments=5, major_radius=0.32, minor_radius=0.12, location=(x, -D / 2 - 0.25, Z - 0.55), rotation=(math.radians(90), 0, 0)); bpy.context.active_object.data.materials.append(RUBR)
             beam(V((x, -D / 2 - 0.25, Z - 0.25)), V((x, -D / 2 + 0.1, Z)), 0.015, ROPE, 4)
         for x in (-3.8, 3.8):                                                                        # cleats
             box(V((x, -1.5, Z + 0.06)), (0.45, 0.1, 0.06), DSTEEL, b=0); box(V((x, -1.5, Z + 0.03)), (0.1, 0.1, 0.06), DSTEEL, b=0)
@@ -366,7 +375,7 @@ def define(g):
         for x in (-1.4, 1.4):
             lathe([(0.0, 0.9), (0.42, 0.9), (0.42, 0.98), (0.24, 1.02), (0.22, 1.35), (0.34, 1.45), (0.36, 1.55), (0.0, 1.58)], BM, V((x, 0.4, 0)), 24)
         for k in range(3):                                                                           # rope loops
-            bpy.ops.mesh.primitive_torus_add(major_radius=0.3 + k * 0.02, minor_radius=0.04, location=(-1.4, 0.4, 1.12 + k * 0.07), rotation=(math.radians(8), 0, 0)); bpy.context.active_object.data.materials.append(ROPE)
+            bpy.ops.mesh.primitive_torus_add(major_segments=20, minor_segments=5, major_radius=0.3 + k * 0.02, minor_radius=0.04, location=(-1.4, 0.4, 1.12 + k * 0.07), rotation=(math.radians(8), 0, 0)); bpy.context.active_object.data.materials.append(ROPE)
         beam(V((-1.4, 0.1, 1.15)), V((-1.8, -1.0, 0.95)), 0.04, ROPE, 8); beam(V((-1.8, -1.0, 0.95)), V((-2.4, -3.0, 0.0)), 0.04, ROPE, 8)
         box(V((2.3, 0.2, 0.95)), (0.5, 0.12, 0.08), BM, b=0)
     O["bollard"] = ("계류 기둥 (안벽)", "항구", bollard)
@@ -404,7 +413,7 @@ def define(g):
             o = lathe([(0, -0.6), (0.62, -0.6), (0.72, -0.5), (0.74, 0.0), (0.72, 0.5), (0.62, 0.6), (0, 0.6)], HAYR, V((0, 0, 0)), 28)
             o.location = (x, y, 0.72); o.rotation_euler = (math.radians(90), 0, rz)
             for k in (-0.35, 0.0, 0.35):
-                bpy.ops.mesh.primitive_torus_add(major_radius=0.74, minor_radius=0.012, location=(x - math.sin(rz) * k, y + math.cos(rz) * k, 0.72), rotation=(math.radians(90), 0, rz))
+                bpy.ops.mesh.primitive_torus_add(major_segments=20, minor_segments=5, major_radius=0.74, minor_radius=0.012, location=(x - math.sin(rz) * k, y + math.cos(rz) * k, 0.72), rotation=(math.radians(90), 0, rz))
                 bpy.context.active_object.data.materials.append(TWINE)
         for r, n in enumerate([3, 2, 1]):                                                            # small square bales, stacked
             for k in range(n):
@@ -482,14 +491,15 @@ def define(g):
             o = cyl(V((math.cos(a) * r, math.sin(a) * r, 0.9 + h / 2)), random.uniform(0.06, 0.12), h, FL[k % 3], v=6, r2=0.0)
             o.rotation_euler = (random.uniform(-.2, .2), random.uniform(-.2, .2), 0)
         for k in range(6): box(V((random.uniform(-.15, .15), random.uniform(-.15, .15), 0.88)), (0.35, 0.06, 0.06), CHAR, rz=random.uniform(0, 3), ry=random.uniform(-.4, .4), b=0)
-        light(V((0, 0, 1.4)), (1.0, 0.45, 0.15), 700, size=0.3)
+        light(V((0, 0, 1.4)), (1.0, 0.45, 0.15), 700, size=0.3); fx("fire", V((0, 0, 0.95)), 0.2)
         for k in range(4): box(V((0.8 + random.uniform(-.2, .2), 0.5 + k * 0.15, 0.04)), (0.6, 0.07, 0.07), PLANKD, rz=random.uniform(0, 3), b=0)
         crate(V((-1.0, 0.6, 0.3)), (0.8, 0.6, 0.6), PLANKD); cyl(V((0.9, -0.7, 0.25)), 0.22, 0.5, BLUE, v=12)
     O["barrel_fire"] = ("드럼통 불", "조명", barrel_fire)
     def smoke():
         SM = g["smoke_mat"]("smk_t", 22.0, (0.55, 0.54, 0.52))
         random.seed(4)
-        for k in range(12):
+        fx("smoke", V((0, 0, 0.4)), 0.8)
+        for k in range(0 if g.get("EXPORT") else 12):
             t = k / 11; r = 0.7 + t * 1.6
             sph(V((math.sin(t * 2.5) * 0.6 + t * 1.6, random.uniform(-.3, .3), 0.6 + t * 9.0)), r, SM, (1, 1, 1.3), 2)
         lathe([(0, 0.0), (1.2, 0.0), (1.0, 0.25), (0.6, 0.35), (0.0, 0.3)], mat("rubble", (0.22, 0.2, 0.19), grime=0.4), V((0, 0, 0)), 16, False)
@@ -505,7 +515,7 @@ def define(g):
         P = emis("neonp", (1.0, 0.15, 0.55), 22); B = emis("neonb", (0.15, 0.75, 1.0), 22); Y = emis("neony", (1.0, 0.8, 0.2), 18)
         def tube(pts, m):
             for a, b_ in zip(pts, pts[1:]): beam(V((a[0], -0.18, a[1])), V((b_[0], -0.18, b_[1])), 0.025, m, 6)
-        bpy.ops.mesh.primitive_torus_add(major_radius=0.42, minor_radius=0.03, location=(-1.0, -0.18, 2.9), rotation=(math.radians(90), 0, 0)); bpy.context.active_object.data.materials.append(P)
+        bpy.ops.mesh.primitive_torus_add(major_segments=20, minor_segments=5, major_radius=0.42, minor_radius=0.03, location=(-1.0, -0.18, 2.9), rotation=(math.radians(90), 0, 0)); bpy.context.active_object.data.materials.append(P)
         tube([(-1.25, 2.9), (-1.0, 3.12), (-0.75, 2.9), (-1.0, 2.68), (-1.25, 2.9)], Y)                 # diamond inside the ring
         tube([(-0.35, 2.55), (0.0, 2.9), (-0.35, 3.25)], B); tube([(0.0, 2.55), (0.35, 2.9), (0.0, 3.25)], B)   # chevrons + star (shapes, no words)
         st5 = [(1.1 + math.sin(k * math.pi / 5) * (0.38 if k % 2 == 0 else 0.16), 2.9 + math.cos(k * math.pi / 5) * (0.38 if k % 2 == 0 else 0.16)) for k in range(11)]
@@ -516,7 +526,7 @@ def define(g):
     O["neon"] = ("네온 간판", "조명", neon)
     # ================================================================ 지형
     def mound():
-        hill(14, 11, 2.4, TERR, seed=2, rough=0.15)
+        hill(14, 11, 2.0, TERR, seed=2, rough=0.15)
         random.seed(8)
         for k in range(9):
             a = random.uniform(0, math.tau); r = random.uniform(0.75, 0.95)
@@ -527,10 +537,11 @@ def define(g):
     O["mound"] = ("흙 둔덕 (완만한 경사)", "지형", mound)
     def water():
         def f(r):                                                      # basin below 0.8, a low earth bank around it
-            if r < 0.8: return -0.35 * (1 - (r / 0.8) ** 2) + 0.05
+            if r < 0.8: return 0.02 if g.get("EXPORT") else -0.35 * (1 - (r / 0.8) ** 2) + 0.05
             return 0.05 + 0.25 * math.sin(math.pi * min(1.0, (r - 0.8) / 0.5)) * (1 if r < 1.3 else 0)
         terrain(11, 8, f, MUD, seed=6, rough=0.08, rings=30, rmax=1.3)
-        o = cyl(V((0, 0, 0.1)), 1.0, 0.02, WATER, v=48); o.scale = (11 / 2 * 0.84, 8 / 2 * 0.84, 1)
+        o = vis(cyl(V((0, 0, 0.1)), 1.0, 0.02, WATER, v=48)); o.scale = (11 / 2 * 0.84, 8 / 2 * 0.84, 1)
+        g["WATER"] = [0.0, 0.0, 11 / 2 * 0.84, 8 / 2 * 0.84, 0.1]       # centre x z, half axes, surface height (game axes)
         random.seed(6)
         for k in range(14):
             a = random.uniform(0, math.tau); sph(V((math.cos(a) * 4.9, math.sin(a) * 3.55, 0.2)), random.uniform(0.15, 0.35), ROCK, (1.3, 1, 0.5), 1)
@@ -602,16 +613,17 @@ def define(g):
         box(V((0, 2.4, Hw)), (W - 0.4, 4.8, 0.15), PLANK, b=0)
         for x in (-2.0, 2.0): box(V((x, 0.1, Hw / 2)), (0.2, 0.2, Hw), PLANKD, b=0)
         box(V((0, 0.1, Hw - 0.15)), (W - 0.4, 0.2, 0.2), PLANKD, b=0)
-        for x0, x1 in ((-2.6, 3.8),):
+        for x0, x1 in ((-3.8, -1.8), (-0.6, 3.8)):                                                 # loft rail, open over the ladder
             box(V(((x0 + x1) / 2, 0.05, Hw + 1.0)), (x1 - x0, 0.08, 0.08), PLANKD, b=0); box(V(((x0 + x1) / 2, 0.05, Hw + 0.5)), (x1 - x0, 0.06, 0.06), PLANKD, b=0)
-            for x in (x0, 0.6, x1): box(V((x, 0.05, Hw + 0.5)), (0.08, 0.08, 1.0), PLANKD, b=0)
-        place(lambda: ladder_len(Hw), Matrix.Translation(V((-3.2, 0.0, 0.05))))
+            for x in (x0, x1): box(V((x, 0.05, Hw + 0.5)), (0.08, 0.08, 1.0), PLANKD, b=0)
+        if g.get("EXPORT"): g.setdefault("LADDERS", []).append([-1.2, 0.05, 0.0, 0.0, Hw])   # game builds a climbable one (x, y, z, yaw, length)
+        else: place(lambda: ladder_len(Hw), Matrix.Translation(V((-1.2, 0.0, 0.05))))
         for r, n in enumerate([3, 2]):                                                               # hay up in the loft
             for k in range(n): box(V((1.5 + k * 1.05 + r * 0.5, 3.9, Hw + 0.3 + r * 0.45)), (1.0, 0.5, 0.45), HAY, rz=1.57, b=0)
-        for k in range(3):                                                                           # stalls on the left
+        for k in range(2):                                                                           # two stalls on the left (clear of the ladder)
             y = -3.8 + k * 1.6; box(V((-3.1, y + 0.8, 0.7)), (1.6, 0.1, 1.3), PLANKD, b=0)
         box(V((-3.1, -4.6 + 0.0, 0.7)), (1.6, 0.1, 1.3), PLANKD, b=0)
-        for k in range(3): box(V((-2.3, -3.8 + k * 1.6, 0.6)), (0.08, 1.4, 0.08), PLANKD, b=0)       # stall bars
+        for k in range(2): box(V((-2.3, -3.8 + k * 1.6, 0.6)), (0.08, 1.4, 0.08), PLANKD, b=0)       # stall bars
         lathe([(0, -0.6), (0.62, -0.6), (0.72, -0.5), (0.74, 0.0), (0.72, 0.5), (0.62, 0.6), (0, 0.6)], HAYR, V((0, 0, 0)), 28).location = (2.6, -2.8, 0.75)
         bpy.context.scene.objects[-1].rotation_euler = (math.radians(90), 0, 0.4) if False else bpy.context.scene.objects[-1].rotation_euler
         for k in range(2): box(V((2.8, -1.0 + k * 0.0, 0.25 + k * 0.45)), (1.0, 0.5, 0.45), HAY, b=0)

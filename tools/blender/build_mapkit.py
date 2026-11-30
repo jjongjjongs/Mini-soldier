@@ -45,7 +45,7 @@ def export(oid, name, cat, main):
     flatten()
     objs = [o for o in bpy.data.objects if o.type == "MESH"]
     groups = {"Col": [], "Vis": []}
-    for o in objs: groups["Vis" if g["is_vis"](o) else "Col"].append(o)
+    for o in objs: groups["Vis" if (o.get("vis") or g["is_vis"](o)) and not o.get("col") else "Col"].append(o)
     if not groups["Col"]: groups["Col"], groups["Vis"] = groups["Vis"], []
     outs = []
     for k, os_ in groups.items():
@@ -201,5 +201,26 @@ for oid, (frame_fn, leaf_fn, door) in g["DOOR_PARTS"].items():
     export(oid, DN[oid][0].replace(" (부서짐)", ""), "문", "")
     door["leaf_size"] = leaf_meta["size"]; door["leaf_off"] = leaf_meta["off"]; door["leaf_ymin"] = leaf_meta["ymin"]
     META[oid]["door"] = door
+# ---------------------------------------------------------------- theme sets: military / industrial / harbour / rural / lights / terrain (tools/blender/mapkit_themes.py)
+import mapkit_themes
+TH = mapkit_themes.define(g)
+g["EXPORT"] = True
+THEMES = [("bunker", "conc"), ("camo_net", "camo"), ("helipad", "conc"), ("radar", "olive_t"), ("ammo_depot", "conc"),
+          ("crane", "cyel"), ("pipes", "indblue"), ("tank", "tankw"), ("conveyor", "cyel"),
+          ("dock", "plank_w"), ("boat", "hull"), ("bollard", "conc"),
+          ("barn_in", "barnred"), ("haybales", "hay"), ("wood_fence", "plank_w"), ("tractor", "tractor"),
+          ("lamp_lit", "dsteel"), ("floodlight", "cyel"), ("barrel_fire", "rust"), ("smoke", "rubble"), ("neon", "brick"),
+          ("mound", "terr"), ("water", "mud")]
+RENAME = {"barn_in": "barn", "floodlight": "floodtower"}
+CAT = {"조명": "조명", "사다리": "지형"}
+for oid, main in THEMES:
+    name, cat, fn = TH[oid]
+    for k in ("LIGHTS", "FX", "BLOCKS", "WATER", "LADDERS"): g.pop(k, None)
+    random.seed(4); fn()
+    gid = RENAME.get(oid, oid)
+    export(gid, name.replace(" (문 열림)", ""), CAT.get(cat, cat), main)
+    for k, mk in (("LIGHTS", "lights"), ("FX", "fx"), ("BLOCKS", "blocks"), ("WATER", "water"), ("LADDERS", "ladders")):
+        if g.get(k): META[gid][mk] = g[k]
+    if oid == "mound": META[gid]["terrain"] = True
 json.dump(META, open(OUTD + "/mapkit.json", "w"), indent=1, ensure_ascii=False)
 print("WROTE", len(META))
