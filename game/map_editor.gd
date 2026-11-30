@@ -335,7 +335,9 @@ func _del() -> void:
 func _setv(k: int, v, remake := false) -> void:
 	if _sel < 0: return
 	_push_undo()
-	_d["objs"][_sel][k] = v
+	var o: Array = _d["objs"][_sel]
+	while o.size() <= k: o.append(0.0 if o.size() == 8 else (o[8] if o.size() == 9 else 0.0))   # (door opening: added on first use)
+	o[k] = v
 	_refresh_obj(_sel, remake)
 
 # ---------------------------------------------------------------- UI
@@ -467,6 +469,22 @@ func _panel_right() -> void:
 		_small(hs, "－", func() -> void: _setv(5, maxf(0.5, snappedf(float(o[5]) - (0.125 if is_site else 0.1), 0.005))))
 		var sv := WorkshopScreen.label(("%.0f×%.0fm" % [MapCustom.SITE * float(o[5]), MapCustom.SITE * float(o[5])]) if is_site else "%d%%" % int(round(float(o[5]) * 100.0)), 16, FG); sv.custom_minimum_size = Vector2(84, 0); sv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hs.add_child(sv)
 		_small(hs, "＋", func() -> void: _setv(5, minf(hi, snappedf(float(o[5]) + (0.125 if is_site else 0.1), 0.005))))
+		var dspec: Dictionary = MapKit.info(String(o[0])).get("door", {})
+		if not dspec.is_empty():                       # 문: how far open it starts (the game opens / shuts it from there)
+			var swing: bool = dspec.get("kind", "") == "swing"
+			var step := 1.0 / 6.0 if swing else 0.1    # 15° / 10 %
+			var rows := [["열림", 8]]
+			if (dspec.get("leaves", []) as Array).size() == 2 and swing: rows = [["왼쪽 문", 8], ["오른쪽 문", 9]]
+			for rw in rows:
+				var k: int = rw[1]
+				var cur := float(o[k]) if o.size() > k else (float(o[8]) if o.size() > 8 else 0.0)
+				var hd := _row(String(rw[0]))
+				_small(hd, "－", func() -> void: _setv(k, maxf(0.0, snappedf(cur - step, 0.001)), true))
+				var tv := ("%d°" % int(round(cur * 90.0))) if swing else ("%d%%" % int(round(cur * 100.0)))
+				var lv := WorkshopScreen.label(tv, 16, FG); lv.custom_minimum_size = Vector2(84, 0); lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hd.add_child(lv)
+				_small(hd, "＋", func() -> void: _setv(k, minf(1.0, snappedf(cur + step, 0.001)), true))
+			var nt := {"door_wood": "총·수류탄으로 부서져요", "door_gate": "닫혀도 총알·시야는 통과", "door_auto": "다가가면 저절로 열려요", "door_shutter": "반쯤 열면 앉아서 통과"}
+			if nt.has(String(o[0])): _right.add_child(WorkshopScreen.label(nt[String(o[0])], 13, MUTED))
 		if not MapKit.is_marker(String(o[0])):
 			_right.add_child(WorkshopScreen.label("색  (첫 칸 = 원래 색)", 14, MUTED))
 			var g := GridContainer.new(); g.columns = 5; g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6)

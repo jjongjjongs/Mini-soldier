@@ -44,6 +44,7 @@ func build_custom(id: String) -> Dictionary:
 	_env(e[0], e[1], 1.0, e[2], e[3], e[4], e[5], float(e[6]) if e.size() > 6 else 0.006)
 	nav.add_child(MapGround.build(d))                # the floor in its size / shape / material, kerb + walls at its edge
 	var pts := {"sp_red": [], "sp_blue": [], "sp_ffa": [], "site_a": [], "site_b": []}
+	Door.all.clear(); Door.hold = not MapBuilder.backdrop    # doors: no leaf colliders until the navmesh is baked
 	var sites := {}                                  # site -> [centre, side length, yaw°] (the marker's size % / turn in the editor)
 	for o in d.get("objs", []):
 		var k := String(o[0])
@@ -62,6 +63,8 @@ func build_custom(id: String) -> Dictionary:
 		_site_mark_rot("A", sites["site_a"]); _site_mark_rot("B", sites["site_b"])
 	_bake_colliders()
 	if not MapBuilder.backdrop: MapIntel.analyze(nav.get_world_3d(), Rect2(-_hw, -_hh, _hw * 2.0, _hh * 2.0))
+	Door.release_all()
+	if not Door.all.is_empty(): nav.add_child(DoorUse.new())     # the action button opens / shuts the nearest door
 	Radar.overview = overview(d)
 	var up := func(a: Array) -> Array[Vector3]:
 		var r: Array[Vector3] = []

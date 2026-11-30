@@ -324,6 +324,11 @@ func _go(l: Dictionary, s: Dictionary) -> void:
 	Controls.sel_map = s["map"]; Controls.bot_diff = s["diff"]; Controls.wave_mode = int(s["waves"])
 	get_tree().change_scene_to_file(String(MODES[m]["scene"]))
 
+## a door opened / shut / broken on one phone (제작 maps): the same door on every other phone
+@rpc("any_peer", "reliable")
+func door_sync(idx: int, t: float, br: bool) -> void:
+	Door.remote(idx, t, br)
+
 ## after a match: back to the room (the peer stays connected)
 func back_to_room() -> void:
 	playing = false; game = null

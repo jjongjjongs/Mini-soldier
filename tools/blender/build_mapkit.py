@@ -67,7 +67,7 @@ def export(oid, name, cat, main):
     tris = sum(len(p.vertices) - 2 for j in outs for p in j.data.polygons)
     # size in game axes (x, up, z); offset of the box centre from the origin (x, z) so the editor can centre the selection box
     META[oid] = {"name": name, "cat": cat, "size": [round(mx.x - mn.x, 2), round(mx.z - mn.z, 2), round(mx.y - mn.y, 2)],
-                 "off": [round((mx.x + mn.x) / 2, 2), round(-(mx.y + mn.y) / 2, 2)], "main": main, "tris": tris}
+                 "off": [round((mx.x + mn.x) / 2, 2), round(-(mx.y + mn.y) / 2, 2)], "ymin": round(mn.z, 3), "main": main, "tris": tris}
     print("OBJ %s %s tris %d size %s" % (oid, name, tris, META[oid]["size"]))
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 
@@ -180,5 +180,17 @@ for oid, (name, cat, main, fn) in mapkit_v3.define(g).items():
     if sl: META[oid]["slopes"] = sl
     if oid in mapkit_v3.SOLID: META[oid]["solid"] = mapkit_v3.SOLID[oid]
     if oid == "utility_pole": META[oid]["wire"] = [[-1.0, 8.64, 0.0], [0.0, 8.64, 0.0], [1.0, 8.64, 0.0]]   # insulators (game axes)
+# ---------------------------------------------------------------- doors: a frame object + a leaf model the game moves (tools/blender/mapkit_doors.py)
+import mapkit_doors
+DN = mapkit_doors.define(g)
+for oid, (frame_fn, leaf_fn, door) in g["DOOR_PARTS"].items():
+    random.seed(4)
+    leaf_fn()
+    export(oid + "_leaf", DN[oid][0] + " 문짝", "문", "")
+    leaf_meta = META.pop(oid + "_leaf")
+    frame_fn()
+    export(oid, DN[oid][0].replace(" (부서짐)", ""), "문", "")
+    door["leaf_size"] = leaf_meta["size"]; door["leaf_off"] = leaf_meta["off"]; door["leaf_ymin"] = leaf_meta["ymin"]
+    META[oid]["door"] = door
 json.dump(META, open(OUTD + "/mapkit.json", "w"), indent=1, ensure_ascii=False)
 print("WROTE", len(META))

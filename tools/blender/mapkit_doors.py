@@ -104,6 +104,55 @@ def define(g):
             box(V((x, -0.18, H / 2)), (W / 2 - 0.02, 0.05, 0.06), STEEL, b=0)
             for e in (-1, 1): box(V((x + e * (W / 4 - 0.02), -0.18, H / 2)), (0.04, 0.05, H - 0.04), STEEL, b=0)
     O["door_auto"] = ("유리 자동문", door_auto)
+    # ---------------------------------------------------------------- the game's pieces: a fixed frame (+ wall) and the moving leaf,
+    # the leaf modelled shut with its pivot at the origin. "door" metadata (game axes: x, up, z = -Blender y) tells the game
+    # how to move it: swing (rotate about up at each pivot), roll (curtain shrinks up to its top), slide (along x)
+    SL = lambda: g["SLAT"]
+    def shutter_frame():
+        W, H = 3.0, 3.0
+        wall_with_hole(5.0, 4.0, 0.3, W, H, BRICK); frame(W, H, 0.3, STEEL)
+        cyl(V((0, -0.3, H + 0.3)), 0.3, W + 0.2, RUSTY, rot=(0, math.radians(90), 0), v=20)
+        for sx in (-1, 1): box(V((sx * (W / 2 - 0.03), -0.2, H / 2)), (0.06, 0.1, H), STEEL, b=0)
+    def shutter_leaf():
+        W, H = 3.0, 3.0
+        for k in range(int(H / 0.12)): box(V((0, 0, -0.06 - k * 0.12)), (W - 0.06, 0.04, 0.1), RUSTY, b=0)
+        box(V((0, 0, -H + 0.04)), (W - 0.04, 0.08, 0.08), BLK, b=0)
+    def gate_frame():
+        W, H = 3.0, 2.4
+        for sx in (-1, 1): box(V((sx * (W / 2 + 0.15), 0, H / 2 + 0.1)), (0.3, 0.3, H + 0.2), CONC, b=0.03)
+        box(V((W / 2 + 1.6, 0, 0.03)), (6.2, 0.12, 0.06), STEEL, b=0)
+    def gate_leaf():
+        W, H = 3.0, 2.4
+        box(V((W / 2, 0, 0.12)), (W, 0.06, 0.08), BARS, b=0); box(V((W / 2, 0, H)), (W, 0.06, 0.08), BARS, b=0)
+        box(V((W / 2, 0, H / 2)), (W, 0.05, 0.06), BARS, b=0)
+        for k in range(16): box(V((0.1 + k * (W - 0.2) / 15, 0, H / 2 + 0.06)), (0.03, 0.03, H - 0.1), BARS, b=0)
+        for k in range(2): cyl(V((0.3 + k * (W - 0.6), 0, 0.08)), 0.07, 0.05, BLK, rot=(math.radians(90), 0, 0), v=12)
+    def auto_frame():
+        W, H = 2.4, 2.4
+        wall_with_hole(5.0, 3.2, 0.3, W, H, mat("white", (0.86, 0.86, 0.84), grime=0.25)); frame(W, H, 0.3, STEEL)
+        box(V((0, -0.2, H + 0.12)), (W + 0.3, 0.2, 0.24), STEEL, b=0)
+        box(V((0, -0.31, H + 0.12)), (0.5, 0.02, 0.1), mat("sensor", (0.2, 0.9, 0.4), emit=2.0, grime=0), b=0)
+    def auto_leaf():
+        W, H = 2.4, 2.4
+        box(V((0, 0, H / 2)), (W / 2 - 0.02, 0.03, H - 0.04), GLS, b=0)
+        box(V((0, 0, H / 2)), (W / 2 - 0.02, 0.05, 0.06), STEEL, b=0)
+        for e in (-1, 1): box(V((e * (W / 4 - 0.02), 0, H / 2)), (0.04, 0.05, H - 0.04), STEEL, b=0)
+    def double_leaf():
+        box(V((0.745, 0, 1.475)), (1.48, 0.07, 2.95), STEELD, b=0)
+        for f in (-1, 1):
+            for k in range(6): box(V((0.745 - 0.6 + k * 0.24, f * 0.04, 1.475)), (0.06, 0.02, 2.8), STEEL, b=0)
+            box(V((0.745, f * 0.045, 1.475 + 0.6)), (1.3, 0.01, 0.12), YEL, b=0)
+    g["DOOR_PARTS"] = {
+        "door_wood": (lambda: (wall_with_hole(4.0, 3.0, 0.3, 1.0, 2.15, BRICK), frame(1.0, 2.15, 0.3)), lambda: wood_leaf(V((0.485, 0, 1.06)), 0.97, 2.12),
+            {"kind": "swing", "leaves": [[-0.5, 0.0, 0.17, 0.0]], "hp": 260, "speed": 2.5}),
+        "door_steel": (lambda: (wall_with_hole(4.0, 3.0, 0.3, 1.0, 2.15, CONC2), frame(1.0, 2.15, 0.3, STEEL), box(V((0, -0.16, 2.45)), (0.4, 0.04, 0.16), mat("exitg", (0.1, 0.7, 0.3), emit=2.0, grime=0), b=0)),
+            lambda: steel_leaf(V((0.485, 0, 1.06))), {"kind": "swing", "leaves": [[-0.5, 0.0, 0.17, 0.0]], "speed": 1.4}),
+        "door_double": (lambda: (wall_with_hole(6.0, 4.0, 0.3, 3.0, 3.0, mat("pl2", (0.62, 0.66, 0.68), grime=0.35)), frame(3.0, 3.0, 0.3, STEEL)), double_leaf,
+            {"kind": "swing", "leaves": [[-1.5, 0.0, 0.17, 0.0], [1.5, 0.0, 0.17, 180.0]], "speed": 1.2}),
+        "door_shutter": (shutter_frame, shutter_leaf, {"kind": "roll", "leaves": [[0.0, 3.0, 0.2, 0.0]], "h": 3.0, "speed": 0.6}),
+        "door_gate": (gate_frame, gate_leaf, {"kind": "slide", "leaves": [[-1.5, 0.0, 0.15, 0.0]], "travel": 3.2, "speed": 0.8, "pass_shots": True}),
+        "door_auto": (auto_frame, auto_leaf, {"kind": "auto", "leaves": [[-0.6, 0.0, 0.18, 0.0], [0.6, 0.0, 0.18, 0.0]], "travel": 1.15, "speed": 1.6}),
+    }
     return O
 
 if __name__ == "__main__" and "render" in sys.argv:

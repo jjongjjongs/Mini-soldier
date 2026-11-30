@@ -3,7 +3,7 @@ class_name MapKit
 ## map's own builders) + markers for spawns / bomb sites. A placed object is [id, x, y, z, yaw°, scale, "#colour" or "", solid].
 
 const DIR := "res://assets/mapkit/"
-const CATS := ["전체", "건물", "벽·담", "차량", "엄폐물", "소품", "자연", "바닥·도로", "게임"]
+const CATS := ["전체", "건물", "벽·담", "문", "차량", "엄폐물", "소품", "자연", "바닥·도로", "게임"]
 ## markers (category 게임): not models - flat discs / letters in the editor, data in the game
 const MARKERS := {
 	"sp_red": {"name": "레드 스폰", "cat": "게임", "col": Color(0.95, 0.35, 0.3), "size": [1.2, 0.1, 1.2]},
@@ -71,6 +71,7 @@ static func make(o: Array, editor := false) -> Node3D:
 					if sb is StaticBody3D: (sb as StaticBody3D).collision_layer = 2
 	if solid:
 		for sl in info(id).get("slopes", []): root.add_child(_slope(sl))
+	if info(id).has("door"): root.add_child(Door.new().setup(o, editor))     # the leaves that open / close
 	return root
 
 ## stairs walk as a smooth slope: an invisible wedge through the front edge of every step (from mapkit.json, Blender
