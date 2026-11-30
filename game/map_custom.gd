@@ -38,13 +38,11 @@ static func counts(d: Dictionary) -> Dictionary:
 
 func build_custom(id: String) -> Dictionary:
 	var d := def_of(id)
-	var S := float(d.get("size", 60))
-	_hw = S * 0.5; _hh = S * 0.5; _bx = _hw; _bz = _hh
+	var D := MapGround.dims(d)
+	_hw = D.x * 0.5; _hh = D.y * 0.5; _bx = _hw; _bz = _hh
 	var e: Array = ENVS.get(String(d.get("theme", "city")), ENVS["city"])
 	_env(e[0], e[1], 1.0, e[2], e[3], e[4], e[5], float(e[6]) if e.size() > 6 else 0.006)
-	_ground(S)
-	var w := _hw + 1.0
-	solid(-w, -w, w, -_hh, 30); solid(-w, _hh, w, w, 30); solid(-w, -_hh, -_hw, _hh, 30); solid(_hw, -_hh, w, _hh, 30)
+	nav.add_child(MapGround.build(d))                # the floor in its size / shape / material, kerb + walls at its edge
 	var pts := {"sp_red": [], "sp_blue": [], "sp_ffa": [], "site_a": [], "site_b": []}
 	var sites := {}                                  # site -> [centre, side length, yaw°] (the marker's size % / turn in the editor)
 	for o in d.get("objs", []):
@@ -158,10 +156,15 @@ func _ground(S: float) -> void:
 ## radar / card picture: object footprints from above
 const OVPX := 6.0
 static func overview(d: Dictionary) -> ImageTexture:
-	var S := float(d.get("size", 60))
+	var D := MapGround.dims(d)
+	var S := float(maxi(D.x, D.y))                   # (a square picture: the radar centres the map)
 	var n := int(S * OVPX)
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0.55, 0.55, 0.53))
+	img.fill(Color(0.13, 0.14, 0.16))
+	var fl := MapGround.floor_color(d).lerp(Color(0.55, 0.55, 0.53), 0.5)
+	for py in range(0, n, 2):                        # the ground's shape (2 px steps)
+		for px in range(0, n, 2):
+			if MapGround.inside(d, px / OVPX - S * 0.5, py / OVPX - S * 0.5): img.fill_rect(Rect2i(px, py, 2, 2), fl)
 	for o in d.get("objs", []):
 		var id := String(o[0])
 		var inf := MapKit.info(id)
@@ -186,7 +189,15 @@ static func overview(d: Dictionary) -> ImageTexture:
 
 ## the sortie / room card: footprints as rects in 0..100
 static func card_rects(d: Dictionary) -> Array:
-	var S := float(d.get("size", 60)); var out := []
+	var D := MapGround.dims(d); var S := float(maxi(D.x, D.y)); var out := []
+	var g := 5.0                                     # the ground's shape: dark where there is none (5 m blocks)
+	var gy := -S * 0.5
+	while gy < S * 0.5:
+		var gx := -S * 0.5
+		while gx < S * 0.5:
+			if not MapGround.inside(d, gx + g * 0.5, gy + g * 0.5): out.append([(gx + S * 0.5) / S * 100.0, (gy + S * 0.5) / S * 100.0, g / S * 100.0 + 0.3, g / S * 100.0 + 0.3, "#16171a"])
+			gx += g
+		gy += g
 	for o in d.get("objs", []):
 		var inf := MapKit.info(String(o[0]))
 		if inf.is_empty() or String(o[0]).begins_with("floor"): continue

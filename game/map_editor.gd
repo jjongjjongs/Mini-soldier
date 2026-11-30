@@ -37,7 +37,7 @@ var _objs_root: NavigationRegion3D
 var _nodes: Array = []
 var _selbox: MeshInstance3D
 var _sel_lbl: Label3D
-var _ground: StaticBody3D
+var _ground: Node3D
 var _edge: Node3D
 var _target := Vector3.ZERO
 var _yaw := 0.6
@@ -65,7 +65,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var it := Workshop.get_item(ws_id)
-	_d = {"size": 60, "theme": "city", "objs": []}
+	_d = {"size": 60, "w": 60, "h": 60, "shape": "rect", "floor": "conc", "theme": "city", "objs": []}
 	if not it.is_empty(): _d.merge((it["data"] as Dictionary).duplicate(true), true)
 	_build_world()
 	_build_ui(String(it.get("name", Workshop.next_name("map"))))
@@ -102,24 +102,8 @@ func _build_world() -> void:
 func _make_ground() -> void:
 	if is_instance_valid(_ground): _ground.queue_free()
 	if is_instance_valid(_edge): _edge.queue_free()
-	var S := float(_d["size"])
-	_ground = StaticBody3D.new()
-	var mi := MeshInstance3D.new(); var pm := BoxMesh.new(); pm.size = Vector3(S, 0.2, S); mi.mesh = pm; mi.position.y = -0.1
-	var img := Image.create(64, 64, false, Image.FORMAT_RGB8); img.fill(Color(0.38, 0.38, 0.37))
-	for k in 64: img.set_pixel(k, 0, Color(0.3, 0.3, 0.3)); img.set_pixel(0, k, Color(0.3, 0.3, 0.3))
-	var m := StandardMaterial3D.new(); m.albedo_texture = ImageTexture.create_from_image(img); m.roughness = 0.95
-	m.uv1_triplanar = true; m.uv1_world_triplanar = true; m.uv1_scale = Vector3.ONE * (1.0 if _grid else 0.0)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	mi.material_override = m
-	var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = pm.size; cs.shape = bs; cs.position.y = -0.1
-	_ground.add_child(mi); _ground.add_child(cs); _objs_root.add_child(_ground)
-	_edge = Node3D.new(); _world.add_child(_edge)
-	var em := StandardMaterial3D.new(); em.albedo_color = Color(1.0, 0.48, 0.1); em.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for i in 4:
-		var b := MeshInstance3D.new(); var bb := BoxMesh.new()
-		bb.size = Vector3(S, 0.3, 0.15) if i < 2 else Vector3(0.15, 0.3, S); b.mesh = bb; b.material_override = em
-		b.position = Vector3(0, 0.15, (-1 if i == 0 else 1) * S * 0.5) if i < 2 else Vector3((-1 if i == 2 else 1) * S * 0.5, 0.15, 0)
-		_edge.add_child(b)
+	_ground = MapGround.build(_d, true, _grid)       # size / shape / floor from the map settings
+	_objs_root.add_child(_ground)
 
 ## everything from _d (after undo / size change); single edits use _refresh_obj
 func _rebuild() -> void:
@@ -171,17 +155,17 @@ func _update_sel() -> void:
 # ---------------------------------------------------------------- camera
 func _place_cam() -> void:
 	_pitch = clampf(_pitch, -1.55, -0.12)
-	_dist = clampf(_dist, 4.0, float(_d["size"]) * 1.6)
-	var S := float(_d["size"]) * 0.5
-	_target.x = clampf(_target.x, -S, S); _target.z = clampf(_target.z, -S, S)
+	var D := MapGround.dims(_d)
+	_dist = clampf(_dist, 4.0, float(maxi(D.x, D.y)) * 1.6)
+	_target.x = clampf(_target.x, -D.x * 0.5, D.x * 0.5); _target.z = clampf(_target.z, -D.y * 0.5, D.y * 0.5)
 	var dir := Vector3(cos(_pitch) * sin(_yaw), -sin(_pitch), cos(_pitch) * cos(_yaw))
 	_cam.global_position = _target + dir * _dist
 	_cam.look_at(_target, Vector3.UP if _pitch > -1.5 else Vector3(-sin(_yaw), 0, -cos(_yaw)))
 
 func _view(v: String) -> void:
 	match v:
-		"top": _pitch = -1.55; _dist = float(_d["size"]) * 1.05; _target = Vector3.ZERO
-		"3d": _pitch = -0.75; _dist = float(_d["size"]) * 0.55
+		"top": _yaw = 0.0; _pitch = -1.55; _dist = float(maxi(MapGround.dims(_d).x, MapGround.dims(_d).y)) * 1.05; _target = Vector3.ZERO
+		"3d": _pitch = -0.75; _dist = float(maxi(MapGround.dims(_d).x, MapGround.dims(_d).y)) * 0.55
 	_place_cam()
 	if _view_box:
 		for b in _view_box.get_children(): _style_on(b, (b as Button).get_meta("v") == v)
@@ -278,8 +262,8 @@ func _drag(p: Vector2, rel: Vector2) -> void:
 			if h != null:
 				var np: Vector3 = _drag_start_obj + ((h as Vector3) - _drag_hit0)
 				if _grid: np.x = round(np.x * 2.0) * 0.5; np.z = round(np.z * 2.0) * 0.5
-				var S := float(_d["size"]) * 0.5
-				o[1] = clampf(np.x, -S, S); o[3] = clampf(np.z, -S, S)
+				var D := MapGround.dims(_d)
+				o[1] = clampf(np.x, -D.x * 0.5, D.x * 0.5); o[3] = clampf(np.z, -D.y * 0.5, D.y * 0.5)
 		_refresh_obj(_press_obj)
 	else:
 		_yaw -= rel.x * 0.006; _pitch -= rel.y * 0.005
@@ -387,8 +371,10 @@ func _build_ui(nm: String) -> void:
 	var right := WorkshopScreen.panel(Vector2(1000, 74), Vector2(268, 634)); add_child(right)
 	WorkshopScreen.fit(right, Vector2(1000, 74), Vector2(268, 634), "right")
 	right.self_modulate = Color(1, 1, 1, 0.94)
-	_right = VBoxContainer.new(); _right.position = Vector2(12, 8); _right.size = Vector2(244, 500)
-	_right.add_theme_constant_override("separation", 6); right.add_child(_right)
+	var rsc := ScrollContainer.new(); rsc.position = Vector2(12, 8); rsc.size = Vector2(250, 500)   # (scrolls when the settings are long)
+	rsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(rsc)
+	_right = VBoxContainer.new(); _right.custom_minimum_size = Vector2(244, 0)
+	_right.add_theme_constant_override("separation", 6); rsc.add_child(_right)
 	var pl := WorkshopScreen.button("▶ 바로 플레이 (봇과 시험)", false, 16); pl.position = Vector2(12, 520); pl.size = Vector2(244, 46); right.add_child(pl)
 	pl.pressed.connect(func() -> void: Sfx.play("ui"); _play(-1))
 	var sv := WorkshopScreen.button("저장", true, 20); sv.position = Vector2(12, 574); sv.size = Vector2(244, 50); right.add_child(sv)
@@ -490,12 +476,32 @@ func _panel_right() -> void:
 		return
 	# nothing selected: the map itself
 	_right.add_child(WorkshopScreen.label("맵 설정", 18, FG))
-	var hz := _row("크기")
-	for s in MapCustom.SIZES:
-		var b := WorkshopScreen.button("%d" % s, int(_d["size"]) == s, 14); b.custom_minimum_size = Vector2(56, 34)
-		var sv2: int = s
-		b.pressed.connect(func() -> void: Sfx.play("ui"); _push_undo(); _d["size"] = sv2; _rebuild(); _view("3d"))
-		hz.add_child(b)
+	var D := MapGround.dims(_d)
+	for a in [["가로", "w", D.x], ["세로", "h", D.y]]:            # 30 - 120 m in 10 m steps
+		var hz := _row(String(a[0]))
+		var key: String = a[1]; var cur: int = a[2]
+		_small(hz, "－", func() -> void: _ground_set(key, maxi(MapGround.MIN, cur - 10)))
+		var v := WorkshopScreen.label("%d m" % cur, 16, FG); v.custom_minimum_size = Vector2(84, 0); v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hz.add_child(v)
+		_small(hz, "＋", func() -> void: _ground_set(key, mini(MapGround.MAX, cur + 10)))
+	_right.add_child(WorkshopScreen.label("모양", 14, MUTED))
+	var gs := GridContainer.new(); gs.columns = 3; gs.add_theme_constant_override("h_separation", 5); gs.add_theme_constant_override("v_separation", 5); _right.add_child(gs)
+	for sh in MapGround.SHAPES:
+		var b := WorkshopScreen.button(sh[1], String(_d.get("shape", "rect")) == sh[0], 14); b.custom_minimum_size = Vector2(76, 34)
+		var sv: String = sh[0]
+		b.pressed.connect(func() -> void: Sfx.play("ui"); _ground_set("shape", sv))
+		gs.add_child(b)
+	_right.add_child(WorkshopScreen.label("바닥", 14, MUTED))
+	var gf := GridContainer.new(); gf.columns = 3; gf.add_theme_constant_override("h_separation", 5); gf.add_theme_constant_override("v_separation", 5); _right.add_child(gf)
+	for k in MapGround.FLOORS:
+		var on: bool = String(_d.get("floor", "conc")) == k
+		var c: Color = MapGround.FLOORS[k][1]
+		var b := Button.new(); b.text = MapGround.FLOORS[k][0]; b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(76, 34)
+		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_color_override("font_color", Color(0.05, 0.05, 0.06) if c.get_luminance() > 0.45 else FG)
+		for st in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(st, WorkshopScreen.sb(c, ACCENT if on else Color(0, 0, 0, 0.4), 3 if on else 1, 8))
+		var fk: String = k
+		b.pressed.connect(func() -> void: Sfx.play("ui"); _ground_set("floor", fk))
+		gf.add_child(b)
 	var ht := _row("시간")
 	for t in MapCustom.THEMES:
 		var b := WorkshopScreen.button(t[1], String(_d["theme"]) == t[0], 13); b.custom_minimum_size = Vector2(44, 34)
@@ -503,6 +509,11 @@ func _panel_right() -> void:
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _d["theme"] = tv; _panel_right())
 		ht.add_child(b)
 	_right.add_child(WorkshopScreen.label("오브젝트 %d / %d" % [_d["objs"].size(), MapKit.MAX_OBJS], 14, MUTED))
+	var off := 0
+	for o in _d["objs"]: if not MapGround.inside(_d, float(o[1]), float(o[3])): off += 1
+	if off > 0:                                      # left on the part of the ground a new shape cut away
+		var wl := WorkshopScreen.label("! 땅 밖에 있는 오브젝트 %d개 · 안으로 옮겨 주세요" % off, 13, BAD)
+		wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; wl.custom_minimum_size = Vector2(240, 0); _right.add_child(wl)
 	_right.add_child(WorkshopScreen.label("쓸 수 있는 모드", 16, FG))
 	var md := MapCustom.modes(_d)
 	for m in [["dm", "데스매치 (스폰 2곳 이상)"], ["tdm", "팀 데스매치 (레드·블루 스폰)"], ["bomb", "폭파미션 (스폰 + A·B 사이트)"]]:
@@ -558,3 +569,12 @@ func _play(bots: int) -> void:
 	Controls.sel_map = ws_id
 	Controls.reset()
 	get_tree().change_scene_to_file("res://Deathmatch.tscn")
+
+## map settings that change the ground: size / shape / floor (objects that end up off the ground stay where they are)
+func _ground_set(key: String, v) -> void:
+	_push_undo()
+	_d[key] = v
+	if key in ["w", "h"]:
+		var D := MapGround.dims(_d)
+		_d["w"] = D.x; _d["h"] = D.y; _d["size"] = maxi(D.x, D.y)
+	_make_ground(); _update_sel(); _place_cam(); _panel_right()

@@ -321,7 +321,7 @@ static func describe(it: Dictionary) -> String:
 			var md := MapCustom.modes(it["data"])
 			var ms := []
 			for k in [["dm", "데스"], ["tdm", "팀데스"], ["bomb", "폭파"]]: if md[k[0]]: ms.append(k[1])
-			return "%dm · %s" % [int(it["data"].get("size", 60)), " ".join(ms) if ms.size() else "스폰 없음"]
+			return "%d×%dm · %s" % [MapGround.dims(it["data"]).x, MapGround.dims(it["data"]).y, " ".join(ms) if ms.size() else "스폰 없음"]
 		"gun":
 			var b := String(it["data"].get("base", "m4"))
 			return "%s 성능" % Weapons.W.get(b, Weapons.W["m4"])["name"]
