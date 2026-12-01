@@ -26,4 +26,21 @@ func _run() -> void:
 	for c in me._right.get_children(): if c is Button and (c as Button).text == "이 표시 삭제": del_btn = c
 	del_btn.pressed.emit()
 	print("AFTER 삭제 ", me._d["objs"].map(func(o): return o[0]))
+	var n0: int = me._d["objs"].size()
+	var card: Button = null
+	for c in me._cards.get_children(): if c is Button and c.get_child_count() > 0 and (c.get_child(c.get_child_count() - 1) as Label).text == "레드 스폰": card = c
+	card.pressed.emit(); card = null
+	for c in me._cards.get_children(): if c is Button and c.get_child_count() > 0 and (c.get_child(c.get_child_count() - 1) as Label).text == "레드 스폰": card = c
+	card.pressed.emit()
+	print("CARD twice (arm, then stop): objects %d -> %d, armed '%s'" % [n0, me._d["objs"].size(), me._arm])
+	me._d["objs"].append(["sp_blue", 0.0, 2.6, 0.0, 0.0, 1.0, "", 0]); me._rebuild()        # a stray one on the container top
+	me._sel = -1; me._update_sel()
+	for i in 4: await process_frame
+	root.get_viewport().get_texture().get_image().save_png("/tmp/marklist.png")
+	var rows := []
+	for c in me._right.find_children("*", "Button", true, false): if (c as Button).text.contains("· ") and (c as Button).text.ends_with("m"): rows.append((c as Button).text)
+	print("LIST ", rows)
+	for c in me._right.find_children("*", "Button", true, false):
+		if (c as Button).text == "✕": (c as Button).pressed.emit(); break
+	print("AFTER ✕ ", me._d["objs"].map(func(o): return o[0]))
 	quit()

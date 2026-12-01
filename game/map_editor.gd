@@ -621,7 +621,7 @@ func _catalog() -> void:
 				for st in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(st, WorkshopScreen.sb(Color(0.3, 0.17, 0.06), ACCENT, 3, 8))
 			b.pressed.connect(func() -> void:
 				Sfx.play("ui")
-				if _arm == id: _arm = ""; add_obj(id)
+				if _arm == id: _arm = ""                   # (the same card again: stop placing - nothing is added)
 				else: _arm = id
 				_catalog(); _hint_text())
 		else: b.pressed.connect(func() -> void: Sfx.play("ui"); _arm = ""; add_obj(id))
@@ -742,6 +742,7 @@ func _panel_right() -> void:
 		var n := WorkshopScreen.label("맵은 불러온 그대로예요.\n왼쪽 카드를 고르고 맵을 탭해서 놓아요.", 13, MUTED); _right.add_child(n)
 		_floor_row()
 		_modes_block()
+		_marker_list()
 		var ck2 := WorkshopScreen.button("점검 · 봇 길찾기", false, 15); ck2.custom_minimum_size = Vector2(244, 40); _right.add_child(ck2)
 		ck2.pressed.connect(func() -> void: Sfx.play("ui"); check())
 		_check_lbl = WorkshopScreen.label("", 13, MUTED); _check_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -821,6 +822,27 @@ func _panel_right() -> void:
 	ck.pressed.connect(func() -> void: Sfx.play("ui"); check())
 	_check_lbl = WorkshopScreen.label("", 13, MUTED); _check_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_check_lbl.custom_minimum_size = Vector2(244, 0); _right.add_child(_check_lbl)
+
+## every spawn / site with its height: tap = select it (camera goes there), ✕ = delete (stray ones are easy to find)
+func _marker_list() -> void:
+	var rows := []
+	for i in _d["objs"].size():
+		if MapKit.is_marker(String(_d["objs"][i][0])): rows.append(i)
+	if rows.is_empty(): return
+	_right.add_child(WorkshopScreen.label("놓은 표시 %d개 (높이)" % rows.size(), 15, FG))
+	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(244, mini(rows.size(), 5) * 34); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; _right.add_child(sc)
+	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 2); sc.add_child(vb)
+	for i in rows:
+		var o: Array = _d["objs"][i]
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 4); vb.add_child(h)
+		var col: Color = MapKit.MARKERS[String(o[0])]["col"]
+		var b := WorkshopScreen.button("%s · %.1fm" % [MapKit.info(String(o[0]))["name"], float(o[2])], false, 13); b.custom_minimum_size = Vector2(196, 30)
+		b.add_theme_color_override("font_color", col); h.add_child(b)
+		var idx: int = i
+		b.pressed.connect(func() -> void:
+			Sfx.play("ui"); _sel = idx; _target = Vector3(float(_d["objs"][idx][1]), float(_d["objs"][idx][2]), float(_d["objs"][idx][3])); _place_cam(); _update_sel())
+		var x := WorkshopScreen.button("✕", false, 14); x.custom_minimum_size = Vector2(40, 30); x.add_theme_color_override("font_color", BAD); h.add_child(x)
+		x.pressed.connect(func() -> void: Sfx.play("ui"); _sel = idx; _del())
 
 func _modes_block() -> void:
 	_right.add_child(WorkshopScreen.label("쓸 수 있는 모드", 16, FG))
