@@ -42,12 +42,12 @@ func _ready() -> void:
 	set_collision_mask_value(2, true)
 	_body = Soldier.new()
 	_body.body = ["rookie", "scout", "tech", "sniper", "heavy"][(ai_id - 1) % 5]
-	add_child(_body)
+	add_child(_body); _body.scale = Vector3.ONE * Soldier.WORLD
 	_body.setup(Color(0.55, 0.6, 0.65))
 	_body.set_weapon(wid)
-	_muzzle = Node3D.new(); _muzzle.position = Vector3(0.22, 1.3, -0.6); add_child(_muzzle)
-	var col := CollisionShape3D.new(); var cs := CapsuleShape3D.new(); cs.radius = 0.35; cs.height = 1.9
-	col.shape = cs; col.position = Vector3(0, 0.95, 0); add_child(col)
+	_muzzle = Node3D.new(); _muzzle.position = Vector3(0.22, 1.3, -0.6) * Soldier.WORLD; add_child(_muzzle)
+	var col := CollisionShape3D.new(); var cs := CapsuleShape3D.new(); cs.radius = 0.35 * Soldier.WORLD; cs.height = 1.9 * Soldier.WORLD
+	col.shape = cs; col.position = Vector3(0, 0.95 * Soldier.WORLD, 0); add_child(col)
 	_agent = NavigationAgent3D.new(); _agent.path_desired_distance = 0.6; _agent.target_desired_distance = 1.0; add_child(_agent)
 	_ammo = int(Weapons.get_w(wid)["mag"])
 

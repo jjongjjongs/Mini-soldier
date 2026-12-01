@@ -1,5 +1,11 @@
 class_name Soldier
 extends Node3D
+## the size soldiers stand in the world (players, bots, teammates): the model and every height that goes with it
+## (collision, eyes, camera, muzzle, head line, aim). Previews, zombies and bosses are not scaled.
+const WORLD := 0.85
+## the height above a target's feet where its head starts (a scaled soldier, else the old 1.55 m: zombies, bosses)
+static func head_line(n: Object) -> float:
+	return 1.55 * WORLD if n is PlayerBody or n is BotPlayer or n is RemotePlayer or (n is Node and (n as Node).is_in_group("coop_ai")) else 1.55
 ## Animated SWAT trooper. The Quaternius SWAT mesh (its own simple rig) is posed
 ## at runtime by RETARGETING from a hidden Universal-Animation-Library mannequin
 ## (Rigify rig) that actually plays the 46 clips. Bones are matched by name map;

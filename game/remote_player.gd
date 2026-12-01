@@ -9,7 +9,7 @@ var combat := false                # PvP: a target (collider, team, hit -> host)
 var team := -1
 var ally := true                   # on my side: name tag through walls; enemies only in sight
 var use_pvp_load := false
-var aim_h := 1.1
+var aim_h := 1.1 * Soldier.WORLD
 var invuln_t := 0.0
 var frozen := false                # (round prep: the phone freezes its own soldier)
 var pname := "?"
@@ -54,7 +54,7 @@ func setup(id: int, entry: Dictionary, col: Color) -> RemotePlayer:
 	_body.wfx = String(entry.get("wfx", "")); _body.cfx = String(entry.get("cfx", "")); _body.fx_preview = false
 	_body.finishes = entry.get("fin", {})
 	tracer_id = String(entry.get("tracer", "tr_basic")); killfx_id = String(entry.get("killfx", "kill_none"))
-	add_child(_body)
+	add_child(_body); _body.scale = Vector3.ONE * Soldier.WORLD
 	var suit: Color = Profile.item(String(entry.get("suit", ""))).get("col", Color(0.95, 0.62, 0.24))
 	var kit: Color = Profile.item(String(entry.get("kit", ""))).get("col", Color(0, 0, 0, 0))
 	_body.setup(suit, kit)
@@ -73,8 +73,8 @@ func _ready() -> void:
 	if combat:
 		add_to_group("combatant")
 		collision_layer = 1; collision_mask = 0
-		var col := CollisionShape3D.new(); var cs := CapsuleShape3D.new(); cs.radius = 0.4; cs.height = 2.15
-		col.shape = cs; col.position = Vector3(0, 1.075, 0); col.name = "Col"; add_child(col)
+		var col := CollisionShape3D.new(); var cs := CapsuleShape3D.new(); cs.radius = 0.4 * Soldier.WORLD; cs.height = 2.15 * Soldier.WORLD
+		col.shape = cs; col.position = Vector3(0, 1.075 * Soldier.WORLD, 0); col.name = "Col"; add_child(col)
 		_tag.no_depth_test = ally                     # enemies' names only when you can see them
 		if not ally: _bar.visible = false
 

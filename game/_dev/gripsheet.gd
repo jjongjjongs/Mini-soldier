@@ -18,13 +18,15 @@ func _run() -> void:
 	var k := 0
 	for id in ids:
 		var s := Soldier.new(); s.body = body; w.add_child(s); s.setup(Color(0.22, 0.36, 0.72)); s.set_weapon(id)
+		var ws := Soldier.WORLD if OS.get_environment("GRIP_WORLD") != "" else 1.0       # (as in a match: the world size)
+		s.scale = Vector3.ONE * ws
 		for f in 40:
 			s.drive(0.0, true); await process_frame
 		var hr: Vector3 = s.global_transform * ((s._bone_s(s._arm["Hand.R"]) + s._bone_s(s._arm["Middle2.R"])) * 0.5)   # palm centre
 		var hl: Vector3 = s.global_transform * ((s._bone_s(s._arm["Hand.L"]) + s._bone_s(s._arm["Middle2.L"])) * 0.5)
 		var g: Vector3 = s.global_transform * (s._gun_s * s._anchor("grip"))
 		var fo: Vector3 = s.global_transform * (s._gun_s * s._anchor("fore" if s._wdef.has("fore") and s._wdef["kind"] == "long" else "grip"))
-		print("GRIP %s %s R-grip %.3f L-fore %.3f" % [body, id, hr.distance_to(g), hl.distance_to(fo)])
+		print("GRIP %s %s R-grip %.3f L-fore %.3f" % [body, id, hr.distance_to(g) / ws, hl.distance_to(fo) / ws])
 		var mid := (hr + hl) * 0.5
 		cam.position = mid + Vector3(-1.5, 0.25, -0.2); cam.look_at(mid, Vector3.UP)
 		for f in 4: await process_frame

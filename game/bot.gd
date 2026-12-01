@@ -108,8 +108,8 @@ func _enemy(c: Node) -> bool:
 	return not (team != -1 and "team" in c and c.team == team)
 
 func _sees(c: Node3D) -> bool:
-	var from := global_position + Vector3(0, 1.6, 0)
-	var q := PhysicsRayQueryParameters3D.create(from, c.global_position + Vector3(0, _aim_h(c) + 0.25, 0))
+	var from := global_position + Vector3(0, 1.6 * Soldier.WORLD, 0)
+	var q := PhysicsRayQueryParameters3D.create(from, c.global_position + Vector3(0, _aim_h(c) + 0.25 * _aim_h(c) / 1.1, 0))
 	q.exclude = [self]; q.collision_mask = 1   # (see / shoot through chain-link fences)
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
 	return h.is_empty() or h.collider == c
@@ -355,7 +355,7 @@ func _peek_of(c: Vector3) -> Vector3:
 		var p: Vector3 = c + side * s * 1.1
 		var q := PhysicsRayQueryParameters3D.create(c + Vector3(0, 1.0, 0), p + Vector3(0, 1.0, 0))
 		if not sp.intersect_ray(q).is_empty(): continue
-		var r := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.5, 0), _target.global_position + Vector3(0, 1.3, 0))
+		var r := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.5 * Soldier.WORLD, 0), _target.global_position + Vector3(0, 1.3 * Soldier.WORLD, 0))
 		r.exclude = [self, _target.get_rid()]
 		if sp.intersect_ray(r).is_empty(): return p
 	return Vector3.INF
@@ -368,7 +368,7 @@ func _ready() -> void:
 	set_collision_mask_value(2, true)   # invisible zone walls (layer 2) stop bodies, not shots
 	add_to_group("combatant")
 	_soldier = Soldier.new()
-	add_child(_soldier)
+	add_child(_soldier); _soldier.scale = Vector3.ONE * Soldier.WORLD
 	_soldier.body = Soldier.CLASSES[(net_id - 1) % Soldier.CLASSES.size()] if net_id > 0 else Soldier.CLASSES.pick_random()       # bots wear the five concept characters, any skin
 	_soldier.lod = true                                 # light model: up to 11 bots on a phone
 	if net_id == 0: _soldier.skin = Profile.skin_mats(Profile.skins_of(_soldier.body).pick_random())
@@ -378,12 +378,12 @@ func _ready() -> void:
 	rusher = randf() < (0.6 if loadout[0] in ["shotgun", "mp5"] else 0.25) * D("tactics")
 	_refill()
 	_equip(loadout[0])
-	_muzzle = Node3D.new(); _muzzle.position = Vector3(0.22, 1.3, -0.5)
+	_muzzle = Node3D.new(); _muzzle.position = Vector3(0.22, 1.3, -0.5) * Soldier.WORLD
 	add_child(_muzzle)
 	var col := CollisionShape3D.new()
-	var cs := CapsuleShape3D.new(); cs.radius = 0.4; cs.height = 2.15
+	var cs := CapsuleShape3D.new(); cs.radius = 0.4 * Soldier.WORLD; cs.height = 2.15 * Soldier.WORLD
 	StepUp.setup(self)
-	col.shape = cs; col.position = Vector3(0, 1.075, 0)
+	col.shape = cs; col.position = Vector3(0, 1.075 * Soldier.WORLD, 0)
 	add_child(col)
 	_agent = NavigationAgent3D.new()
 	_agent.path_desired_distance = 0.6
@@ -660,14 +660,14 @@ func _throw_nade() -> void:
 	if not alive or nades <= 0:
 		if _soldier: _soldier.windup(false)
 		return
-	var origin := global_position + Vector3(0, 1.55, 0) + global_transform.basis.x * 0.25
+	var origin := global_position + Vector3(0, 1.55 * Soldier.WORLD, 0) + global_transform.basis.x * 0.25
 	Grenade.spawn(get_tree().current_scene, origin, Grenade.lob_velocity(origin, _nade_to), self)
 	nades -= 1
 	if _soldier: _soldier.throw()
 	Sfx.play_at("throw", origin)
 
 func _aim_h(n: Node) -> float:
-	return float(n.aim_h) if "aim_h" in n else 1.1
+	return float(n.aim_h) if "aim_h" in n else 1.1 * Soldier.WORLD
 
 var _los_t := 0.0
 var _los_v := false
@@ -681,8 +681,8 @@ func _los_cached() -> bool:
 func _has_los() -> bool:
 	if _target == null:
 		return false
-	var from := global_position + Vector3(0, 1.4, 0)
-	var to := _target.global_position + Vector3(0, _aim_h(_target) + 0.2, 0)
+	var from := global_position + Vector3(0, 1.4 * Soldier.WORLD, 0)
+	var to := _target.global_position + Vector3(0, _aim_h(_target) + 0.2 * _aim_h(_target) / 1.1, 0)
 	var q := PhysicsRayQueryParameters3D.create(from, to)
 	q.exclude = [self]; q.collision_mask = 1   # (see / shoot through chain-link fences)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
@@ -738,7 +738,7 @@ func _fire_one(w: Dictionary) -> void:
 	Sfx.play_at("shot_" + wid if Sfx.has("shot_" + wid) else "shot", from, -4.0)
 	if _soldier: _soldier.shoot()
 	var head_aim := randf() < D("head") or (D("head") > 0.3 and _burst_n == 0)   # elite opens at the head
-	var aim := (_target.global_position + Vector3(0, _aim_h(_target) + (0.45 if head_aim else 0.0), 0)) - from
+	var aim := (_target.global_position + Vector3(0, _aim_h(_target) * (1.0 + (0.41 if head_aim else 0.0)), 0)) - from
 	var base := aim.normalized()
 	var acc := D("spread") * (0.45 if wid == "sniper" else 1.0) * (1.0 + D("climb") * _burst_n) + (float(w["spread"][0]) if w.has("pellets") else 0.0)
 	var s := deg_to_rad(acc)
@@ -754,7 +754,7 @@ func _fire_one(w: Dictionary) -> void:
 			end = hit.position
 			var col = hit.collider
 			if col and col.has_method("hit"):
-				var is_head: bool = hit.position.y > ((col as Node3D).global_position.y + 1.55)
+				var is_head: bool = hit.position.y > ((col as Node3D).global_position.y + Soldier.head_line(col))
 				var dmg := randi_range(int(w["dmg"][0]), int(w["dmg"][1])) * D("dmg") * (1.6 if is_head else 1.0)
 				col.hit(maxi(1, int(dmg)), is_head, self)
 		if not GlassPane.all.is_empty(): GlassPane.pierce(from, end)

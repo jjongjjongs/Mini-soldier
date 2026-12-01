@@ -39,8 +39,8 @@ var _soldier: Soldier
 var _col: CollisionShape3D
 var _shape: CapsuleShape3D
 var crouched := false
-var eye_h := 1.4          # camera pivot height (modes read this)
-var aim_h := 1.1          # where bots aim (chest)
+var eye_h := 1.4 * Soldier.WORLD          # camera pivot height (modes read this)
+var aim_h := 1.1 * Soldier.WORLD          # where bots aim (chest)
 var _aim: GrenadeAim
 const CROUCH_SPEED := 0.5
 const CROUCH_SPREAD := 0.6
@@ -165,17 +165,17 @@ func respawn_at(pos: Vector3) -> void:
 
 func _build() -> void:
 	_soldier = Soldier.new()
-	add_child(_soldier)
+	add_child(_soldier); _soldier.scale = Vector3.ONE * Soldier.WORLD
 	_soldier.cosmetic = true
 	_soldier.body = Profile.equipped("body").substr(5); _soldier.gear = Profile.equipped("gear").substr(5); _soldier.skin = Profile.skin_mats(Profile.equipped("skin"))
 	_soldier.wfx = Profile.equipped("wfx"); _soldier.cfx = Profile.equipped("cfx"); _soldier.fx_preview = false
 	_soldier.setup(Profile.suit_color(), Profile.kit_color())
-	_muzzle = Node3D.new(); _muzzle.position = Vector3(0.22, 1.3, -0.5)
+	_muzzle = Node3D.new(); _muzzle.position = Vector3(0.22, 1.3, -0.5) * Soldier.WORLD
 	add_child(_muzzle)
 	_col = CollisionShape3D.new()
-	_shape = CapsuleShape3D.new(); _shape.radius = 0.4; _shape.height = 2.15
+	_shape = CapsuleShape3D.new(); _shape.radius = 0.4 * Soldier.WORLD; _shape.height = 2.15 * Soldier.WORLD
 	StepUp.setup(self)
-	_col.shape = _shape; _col.position = Vector3(0, 1.075, 0)
+	_col.shape = _shape; _col.position = Vector3(0, 1.075 * Soldier.WORLD, 0)
 	add_child(_col)
 	_aim = GrenadeAim.new()
 	add_child(_aim)
@@ -184,8 +184,8 @@ func _set_crouch(c: bool) -> void:
 	crouched = c
 	Controls.crouched = c
 	# lower hitbox while crouched (cover actually hides you)
-	_shape.height = 1.4 if c else 2.15
-	_col.position = Vector3(0, 0.7 if c else 1.075, 0)
+	_shape.height = (1.4 if c else 2.15) * Soldier.WORLD
+	_col.position = Vector3(0, (0.7 if c else 1.075) * Soldier.WORLD, 0)
 	aim_h = 0.75 if c else 1.1
 	if _soldier: _soldier.set_crouch(c)
 
@@ -198,7 +198,7 @@ func _cancel_nade() -> void:
 func _throw_origin_vel() -> Array:
 	var b := Basis.from_euler(Vector3(deg_to_rad(nade_pitch), deg_to_rad(aim_yaw), 0))
 	var dir := -b.z
-	var origin := global_position + Vector3(0, 1.55 if not crouched else 1.05, 0) \
+	var origin := global_position + Vector3(0, (1.55 if not crouched else 1.05) * Soldier.WORLD, 0) \
 		+ global_transform.basis.x * 0.25 + dir * 0.35
 	return [origin, dir * Grenade.SPEED]
 
@@ -286,7 +286,7 @@ func _physics_process(delta: float) -> void:
 		_start_reload()
 
 	# grenade: hold = aim + trajectory preview, release = throw
-	eye_h = lerpf(eye_h, 1.0 if crouched else 1.4, minf(1.0, delta * 10.0))
+	eye_h = lerpf(eye_h, (1.0 if crouched else 1.4) * Soldier.WORLD, minf(1.0, delta * 10.0))
 	var nade_aim := Controls.nade_aiming and Controls.grenades > 0
 	if nade_aim:
 		var ov: Array = _throw_origin_vel()
@@ -432,7 +432,7 @@ func _shoot(w: Dictionary) -> void:
 			_impact(hit.position)
 			var col = hit.collider
 			if col and col.has_method("hit"):
-				var is_head: bool = hit.position.y > (col.global_position.y + 1.55)
+				var is_head: bool = hit.position.y > (col.global_position.y + Soldier.head_line(col))
 				var dmg := randi_range(int(w["dmg"][0]), int(w["dmg"][1]))
 				if is_head:
 					dmg = int(dmg * HEAD_MULT)
@@ -596,7 +596,7 @@ func _nail(w: Dictionary) -> void:
 		if h.is_empty(): break
 		var col = h.collider
 		if col and col.has_method("hit") and left > 0:
-			var head: bool = h.position.y > (col.global_position.y + 1.55)
+			var head: bool = h.position.y > (col.global_position.y + Soldier.head_line(col))
 			var dmg := int(randi_range(int(w["dmg"][0]), int(w["dmg"][1])) * (HEAD_MULT if head else 1.0) * Controls.dmg_mult)
 			col.hit(dmg, head, self); any = true
 			_stick_nail(col, h.position, dir)

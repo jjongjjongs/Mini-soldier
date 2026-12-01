@@ -13,7 +13,7 @@ static func follow(cam: Camera3D, player: PlayerBody) -> void:
 			var vm := ViewModel.new(); vm.name = "ViewModel"; vm.player = player
 			cam.add_child(vm)
 		cam.near = 0.03
-		cam.global_position = player.global_position + Vector3(0, player.eye_h + 0.24, 0) + Controls.shake_offset()
+		cam.global_position = player.global_position + Vector3(0, player.eye_h + 0.24 * Soldier.WORLD, 0) + Controls.shake_offset()
 		cam.global_basis = b
 		cam.fov = lerpf(60.0, 60.0 / 2.5, player.scope_k)
 		return
