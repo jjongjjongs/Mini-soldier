@@ -54,6 +54,7 @@ var frozen := false            # round prep: can't move or shoot
 var busy := false              # planting / defusing: stand still
 var objective := Vector3.INF   # where to go when not fighting
 var obj_route := PackedVector3Array()   # optional: walk these first (in order), then to the objective
+var post_look := Vector3.INF            # at the objective: face this (the way enemies come); INF = the most open way
 var _obj_i := 0
 var hold_i := -1                # wait at this point of the route until `route_go` (the team goes in together)
 var route_go := true
@@ -609,6 +610,8 @@ func _physics_process(delta: float) -> void:
 				else: dest = w; break
 			if holding:
 				velocity.x = 0.0; velocity.z = 0.0
+				var ts := Vector3(objective.x - global_position.x, 0, objective.z - global_position.z)
+				if ts.length() > 0.5: rotation.y = rotate_toward(rotation.y, atan2(-ts.x, -ts.z), deg_to_rad(240.0) * delta)   # (eyes on the site)
 			else:
 				_move_to(dest, Vector3(dest.x - global_position.x, 0, dest.z - global_position.z))
 			_unstick(delta)
@@ -616,6 +619,7 @@ func _physics_process(delta: float) -> void:
 			if mv.length() > 0.1: look_at(global_position + mv, Vector3.UP)
 		else:
 			velocity.x = 0.0; velocity.z = 0.0
+			_face_post(delta)
 	else:
 		_wander(delta)
 
@@ -757,6 +761,34 @@ func _ledge_ahead(dir: Vector3) -> bool:
 	var up := Vector3(0, rise + 0.1, 0)
 	if test_move(t, up): return false                                  # no room above us
 	return not test_move(t.translated(up), dir * 0.5)                  # and room on top of it
+
+## standing at its objective (a post, the site, round the bomb): face the way it watches - never a wall. With no given
+## direction (or a wall in that way) the most open of 8 directions, checked once a second.
+var _post_cd := 0.0
+var _post_dir := Vector3.ZERO
+func _face_post(delta: float) -> void:
+	_post_cd -= delta
+	if _post_cd <= 0.0:
+		_post_cd = 1.0
+		var space := get_world_3d().direct_space_state
+		var eye := global_position + Vector3(0, 1.2, 0)
+		var open_len := func(d: Vector3) -> float:
+			var q := PhysicsRayQueryParameters3D.create(eye, eye + d * 20.0); q.collision_mask = 1; q.exclude = [get_rid()]
+			var h := space.intersect_ray(q)
+			return 20.0 if h.is_empty() else eye.distance_to(h["position"])
+		_post_dir = Vector3.ZERO
+		if post_look != Vector3.INF:
+			var d := post_look - global_position; d.y = 0.0
+			if d.length() > 0.5 and open_len.call(d.normalized()) > 3.0: _post_dir = d.normalized()
+		if _post_dir == Vector3.ZERO:
+			var best := 0.0
+			for i in 8:
+				var d := Vector3(cos(TAU * i / 8.0), 0, sin(TAU * i / 8.0))
+				var L: float = open_len.call(d)
+				if L > best + 0.5: best = L; _post_dir = d
+	if _post_dir != Vector3.ZERO:
+		var want := atan2(-_post_dir.x, -_post_dir.z)
+		rotation.y = rotate_toward(rotation.y, want, deg_to_rad(240.0) * delta)
 
 ## nothing solid (wall, door leaf, glass) between here and `to` at knee and chest height
 func _clear_to(to: Vector3) -> bool:

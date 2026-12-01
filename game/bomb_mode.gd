@@ -468,10 +468,11 @@ func _assign_objectives() -> void:
 	match bomb_state:
 		"planted":
 			var i := 0
-			for b in ab + db: b.set_route(PackedVector3Array())
+			for b in ab + db: b.set_route(PackedVector3Array()); b.post_look = Vector3.INF
 			for b in ab:
 				var a := TAU * float(i) / maxf(1.0, ab.size())
 				b.objective = bomb_pos + Vector3(cos(a), 0, sin(a)) * 6.0; i += 1
+				b.post_look = bomb_pos + Vector3(cos(a), 0, sin(a)) * 30.0          # guarding the bomb: face out
 			for b in db: b.objective = bomb_pos
 		_:
 			var i := 0
@@ -495,13 +496,58 @@ func _assign_objectives() -> void:
 			_defense(db, mid)
 
 func _defense(db: Array, mid: Vector3) -> void:
-	var spots := [_site_center("A") + Vector3(-3, 0, -3), _site_center("B") + Vector3(3, 0, -3),
-		_site_center("A") + Vector3(4, 0, 2), _site_center("B") + Vector3(-4, 0, 2), mid]
+	# posts: two per site, picked from the map analysis (a covered spot near the site that sees the ways the attackers
+	# come in), each facing the way in it watches; the 5th holds the middle
+	var pa := _posts("A"); var pb := _posts("B")
+	var spots := [pa[0], pb[0], pa[1], pb[1], [mid, Vector3.INF]]
 	# learnt: people's side keeps going for one site -> the middle defender sits there instead (3 on it, 1 on the other)
 	var fav := MapMemory.fav_site() if att_team == player.team and MapMemory.active(Controls.bot_diff) else ""
-	if fav != "": spots[4] = _site_center(fav) + Vector3(0, 0, 4)
+	if fav != "":
+		var pf := _posts(fav)
+		spots[4] = pf[2] if pf.size() > 2 else pf[0]
 	for i in db.size():
-		db[i].objective = spots[i % spots.size()] + _jit(1.5)
+		var sp: Array = spots[i % spots.size()]
+		db[i].objective = (sp[0] as Vector3) + (_jit(1.0) if i >= spots.size() else Vector3.ZERO)
+		db[i].post_look = sp[1]
+
+## [[post, the point it watches], ...] for a site: map-analysis spots 3..14 m from the site centre, scored by how many
+## of the attackers' ways in (route points 12..36 m out from the site) they can see; spread at least 4 m apart; not
+## facing a wall. Falls back to fixed offsets while the routes are not worked out yet.
+var _post_cache := {}
+func _posts(site: String) -> Array:
+	var c := _site_center(site)
+	var routes: Array = Lanes.sets.get(site, [])
+	if _post_cache.has(site) and int(_post_cache[site][0]) == Lanes.version: return _post_cache[site][1]
+	var ways: Array = []
+	for r in routes:
+		var wp: PackedVector3Array = r
+		for back in [2, 3, 4]:
+			if wp.size() > back: ways.append(wp[wp.size() - 1 - back])
+	var space := get_world_3d().direct_space_state
+	var sees := func(a: Vector3, b: Vector3) -> bool:
+		var q := PhysicsRayQueryParameters3D.create(a + Vector3(0, 1.4, 0), b + Vector3(0, 1.2, 0)); q.collision_mask = 1
+		return space.intersect_ray(q).is_empty()
+	var cands: Array = []
+	if not ways.is_empty():
+		for q in MapIntel.points:
+			var p: Vector3 = q["p"]
+			var d := Vector2(p.x - c.x, p.z - c.z).length()
+			if d < 3.0 or d > 14.0 or absf(p.y - c.y) > 2.5: continue
+			var seen := ways.filter(func(w): return sees.call(p, w))
+			if seen.is_empty(): continue
+			var score := float(seen.size()) + (0.5 if int(q["cover"]) != 0 or q["peek"] else 0.0) - d * 0.03
+			cands.append([score, p, seen[0]])
+	cands.sort_custom(func(a, b): return a[0] > b[0])
+	var out: Array = []
+	for cd in cands:
+		var ok := true
+		for o in out: if (o[0] as Vector3).distance_to(cd[1]) < 4.0: ok = false; break
+		if ok: out.append([cd[1], cd[2]])
+		if out.size() >= 3: break
+	var fall := [[c + Vector3(-3, 0, -3), Vector3.INF], [c + Vector3(4, 0, 2), Vector3.INF], [c + Vector3(0, 0, 4), Vector3.INF]]
+	while out.size() < 3: out.append(fall[out.size()])
+	if not routes.is_empty(): _post_cache[site] = [Lanes.version, out]
+	return out
 
 func _jit(r: float) -> Vector3:
 	return Vector3(randf_range(-r, r), 0, randf_range(-r, r))
