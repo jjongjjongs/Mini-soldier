@@ -59,22 +59,33 @@ static func settle(world: World3D, pts: Array) -> Array:
 const KILL_Y := -12.0
 
 static func near(world: World3D, p: Vector3, others: Array = []) -> Vector3:
+	## more players than spawn points: the spawn itself if it is free, else the nearest free spot around it on the same
+	## floor that a soldier fits (no wall in the body, head room), not behind a wall, not on anyone (rings out to 5.5 m).
+	## (it used to give up after 12 tries close by and put the player right on someone - the two bodies then pushed one
+	## of them up onto a roof / the top of the map)
 	var space := world.direct_space_state
 	var busy := func(q: Vector3) -> bool:
 		for o in others:
-			if is_instance_valid(o) and (o as Node3D).global_position.distance_to(q) < 1.2: return true
+			if not is_instance_valid(o) or not (o is Node3D): continue
+			var op := (o as Node3D).global_position
+			if Vector2(op.x - q.x, op.z - q.z).length() < 1.0 and absf(op.y - (q.y - 1.0)) < 1.6: return true
 		return false
+	var foot := p - Vector3(0, 1.0, 0)
+	var f0 = _floor_under(space, foot, [])
+	if f0 == null: f0 = foot
+	var base: Vector3 = f0
 	if not busy.call(p): return p
-	for i in 12:
-		var a := TAU * i / 12.0 + randf() * 0.3
-		var r := 1.2 + 0.6 * (i / 6)
-		var q := p + Vector3(cos(a) * r, 0, sin(a) * r)
-		var wall := PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.2, 0), q + Vector3(0, 0.2, 0))
-		if not space.intersect_ray(wall).is_empty(): continue
-		var down := PhysicsRayQueryParameters3D.create(q + Vector3(0, 1.5, 0), q + Vector3(0, -2.5, 0))
-		var h := space.intersect_ray(down)
-		if h.is_empty() or absf((h["position"] as Vector3).y - (p.y - 1.0)) > 0.6: continue
-		var spot: Vector3 = h["position"] + Vector3(0, 1.0, 0)
-		if busy.call(spot): continue
-		return spot
-	return p
+	for r in [1.0, 1.6, 2.2, 2.8, 3.6, 4.5, 5.5]:
+		var n := int(ceil(TAU * r / 0.9))
+		var a0 := randf() * TAU
+		for i in n:
+			var a := a0 + TAU * i / n
+			var q := base + Vector3(cos(a) * r, 0, sin(a) * r)
+			var wall := PhysicsRayQueryParameters3D.create(base + Vector3(0, 0.4, 0), q + Vector3(0, 0.4, 0))
+			if not space.intersect_ray(wall).is_empty(): continue          # not through a wall
+			var f = _floor_under(space, q, [])
+			if f == null or absf((f as Vector3).y - base.y) > 0.45: continue
+			var spot: Vector3 = (f as Vector3) + Vector3(0, 1.0, 0)
+			if busy.call(spot) or not _can_stand(space, f, []): continue
+			return spot
+	return p + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6))   # (nowhere at all: at least not exactly on them)
