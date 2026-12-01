@@ -296,6 +296,40 @@ func _edge_rids() -> Array[RID]:
 		for w in _ground.find_children("EdgeWalls", "StaticBody3D", true, false): out.append((w as StaticBody3D).get_rid())
 	return out
 
+## where someone can stand at (x, z): every upward surface down the column with room to stand above it
+## (a bridge over a road, a ledge over a cave, the floors of a building), lowest first
+const STAND_ROOM := 1.4
+func _stack_at(x: float, z: float) -> Array:
+	var sp := _world.get_world_3d().direct_space_state
+	var out := []
+	var top := 400.0; var above := INF
+	for k in 10:
+		var q := PhysicsRayQueryParameters3D.create(Vector3(x, top, z), Vector3(x, -10, z)); q.exclude = _edge_rids()
+		var h := sp.intersect_ray(q)
+		if not h: break
+		var y: float = (h["position"] as Vector3).y
+		if (h["normal"] as Vector3).y > 0.7 and above - y >= STAND_ROOM: out.push_front(snappedf(y, 0.01))
+		above = y; top = y - 0.05
+	return out
+
+## a tap that has more than one standing height under it: ask which (위 / 아래, or the floors of a building)
+func _put_marker_asking(id: String, at: Vector3) -> void:
+	var ys := _stack_at(at.x, at.z) if _cap == INF else []
+	if ys.size() < 2: _put_marker(id, at); return
+	var dim := ColorRect.new(); dim.color = Color(0, 0, 0, 0.55); dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(dim)
+	var n := ys.size()
+	var pn := WorkshopScreen.panel(Vector2.ZERO, Vector2(360, 96 + n * 54)); dim.add_child(pn)
+	pn.set_anchors_and_offsets_preset(Control.PRESET_CENTER); pn.position = (size - pn.size) * 0.5
+	var t := WorkshopScreen.label("'%s' 어느 높이에 놓을까요?" % MapKit.info(id).get("name", ""), 19, FG); t.position = Vector2(18, 14); pn.add_child(t)
+	for i in n:
+		var k := n - 1 - i                                  # highest first, as seen from above
+		var y := float(ys[k])
+		var nm: String = ("위" if k == 1 else "아래") if n == 2 else ("옥상" if k == n - 1 else "%d층" % (k + 1))
+		var b := WorkshopScreen.button("%s   %.1f m" % [nm, y], false, 18); b.position = Vector2(18, 52 + i * 54); b.size = Vector2(324, 46); pn.add_child(b)
+		b.pressed.connect(func() -> void: Sfx.play("ui"); dim.queue_free(); _put_marker(id, Vector3(at.x, y, at.z)))
+	var c := WorkshopScreen.button("취소", false, 15); c.position = Vector2(18, 52 + n * 54); c.size = Vector2(324, 34); pn.add_child(c)
+	c.pressed.connect(func() -> void: dim.queue_free())
+
 func _put_marker(id: String, at: Vector3) -> void:
 	add_obj(id)
 	var o: Array = _d["objs"][_sel]
@@ -383,7 +417,7 @@ func _press(p: Vector2, down: bool) -> void:
 			_arm = ""; _sel = on_mark; _catalog(); _hint_text(); _update_sel()
 		elif not _moved and _touch.size() <= 1 and _arm != "":   # a marker is picked: put it where the finger is
 			var h = _surface_hit(p)
-			if h != null: _put_marker(_arm, h)
+			if h != null: _put_marker_asking(_arm, h)
 		elif not _moved and _touch.size() <= 1:              # a tap: select (or deselect)
 			_sel = _pick(p); _update_sel()
 		_press_obj = -1
@@ -403,7 +437,12 @@ func _drag(p: Vector2, rel: Vector2) -> void:
 			if hs != null:
 				var D := MapGround.dims(_d)
 				o[1] = clampf(snappedf((hs as Vector3).x, 0.1), -D.x * 0.5, D.x * 0.5); o[3] = clampf(snappedf((hs as Vector3).z, 0.1), -D.y * 0.5, D.y * 0.5)
-				o[2] = snappedf((hs as Vector3).y, 0.01)
+				var ys := _stack_at(float(o[1]), float(o[3]))      # stay on the same level (under a bridge stays under it)
+				var ny: float = (hs as Vector3).y
+				if not ys.is_empty() and _cap == INF:
+					ny = float(ys[0])
+					for y in ys: if absf(float(y) - _drag_start_obj.y) < absf(ny - _drag_start_obj.y): ny = float(y)
+				o[2] = snappedf(ny, 0.01)
 		else:
 			var h = _ground_hit(p, _drag_start_obj.y)
 			if h != null:
