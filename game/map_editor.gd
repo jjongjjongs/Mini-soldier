@@ -209,15 +209,29 @@ func _ground_hit(p: Vector2, y := 0.0) -> Variant:
 ## what the finger points at: the first surface along the camera ray (roof, 2nd floor, hill), else the ground plane
 func _surface_hit(p: Vector2) -> Variant:
 	var r := _ray(p)
-	var q := PhysicsRayQueryParameters3D.create(r[0], (r[0] as Vector3) + (r[1] as Vector3) * 900.0)
-	var h := _world.get_world_3d().direct_space_state.intersect_ray(q)
-	return h["position"] if h else _ground_hit(p, 0.0)
+	var q := PhysicsRayQueryParameters3D.create(r[0], (r[0] as Vector3) + (r[1] as Vector3) * 900.0); q.exclude = _edge_rids()
+	var sp := _world.get_world_3d().direct_space_state
+	var h := sp.intersect_ray(q)
+	if not h: return _ground_hit(p, 0.0)
+	if (h["normal"] as Vector3).y >= 0.5: return h["position"]
+	# a wall's side: the floor just in front of it (a marker stands on something, never on a vertical face)
+	var front: Vector3 = (h["position"] as Vector3) - (r[1] as Vector3) * 0.4
+	var q2 := PhysicsRayQueryParameters3D.create(front + Vector3(0, 0.05, 0), front - Vector3(0, 200, 0)); q2.exclude = _edge_rids()
+	var h2 := sp.intersect_ray(q2)
+	return h2["position"] if h2 else _ground_hit(p, 0.0)
 
 ## the top surface at (x, z) (a ray down from high up)
 func _top_at(x: float, z: float) -> float:
-	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 400, z), Vector3(x, -10, z))
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 400, z), Vector3(x, -10, z)); q.exclude = _edge_rids()
 	var h := _world.get_world_3d().direct_space_state.intersect_ray(q)
 	return snappedf((h["position"] as Vector3).y, 0.01) if h else 0.0
+
+## the invisible 30 m edge walls: taps and drops go through them (a camera outside the map looks over them)
+func _edge_rids() -> Array[RID]:
+	var out: Array[RID] = []
+	if is_instance_valid(_ground):
+		for w in _ground.find_children("EdgeWalls", "StaticBody3D", true, false): out.append((w as StaticBody3D).get_rid())
+	return out
 
 func _put_marker(id: String, at: Vector3) -> void:
 	add_obj(id)

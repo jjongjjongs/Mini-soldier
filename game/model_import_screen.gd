@@ -259,7 +259,7 @@ func _add() -> void:
 ## editor opens on "스폰·폭탄 구역 정하기"
 const MARK_NAMES := {"spawn_red": "sp_red", "spawn_blue": "sp_blue", "spawn_ffa": "sp_ffa", "site_a": "site_a", "site_b": "site_b"}
 func _as_map() -> void:
-	_set["col"] = "shape"; _set["floor"] = false        # (a map: its own ground height, not its lowest point)
+	_set["col"] = "shape"; _set["floor"] = true         # (a map: its lowest floor sits on the ground - nothing is buried)
 	_apply()
 	var marks := []
 	for n in (_res["node"] as Node).find_children("*", "Node3D", true, false):
@@ -270,19 +270,19 @@ func _as_map() -> void:
 	var mid := await _keep()
 	var m: Dictionary = ModelLib.metas().get(mid, {})
 	var sz: Array = m.get("size", [40, 5, 40]); var off: Array = m.get("off", [0, 0])
-	var w := clampi(int(ceil(float(sz[0]) + 8.0)), MapGround.MIN, MapGround.MAX)
-	var h := clampi(int(ceil(float(sz[2]) + 8.0)), MapGround.MIN, MapGround.MAX)
+	var w := clampi(int(ceil(float(sz[0]) + 2.0)), MapGround.MIN, MapGround.MAX)   # (1 m margin: no wide strip below the map's own ground)
+	var h := clampi(int(ceil(float(sz[2]) + 2.0)), MapGround.MIN, MapGround.MAX)
 	var ox := -float(off[0]); var oz := -float(off[1])
-	var objs := [[mid, ox, 0.03, oz, 0.0, 1.0, "", 1]]
+	var objs := [[mid, ox, 0.05, oz, 0.0, 1.0, "", 1]]            # 5 cm up: the lowest faces never fight the game floor
 	for mk in marks:
 		var p: Vector3 = mk[1]
-		objs.append([mk[0], snappedf(p.x + ox, 0.1), snappedf(p.y + 0.03, 0.01), snappedf(p.z + oz, 0.1), 0.0, 1.0, "", 0])
+		objs.append([mk[0], snappedf(p.x + ox, 0.1), snappedf(p.y + 0.05, 0.01), snappedf(p.z + oz, 0.1), 0.0, 1.0, "", 0])
 	var d := {"size": maxi(w, h), "w": w, "h": h, "shape": "rect", "floor": "conc", "theme": "city", "objs": objs, "models": {mid: m}, "as_is": true}
 	var id := Workshop.save_item("map", nm, d)
 	var me := MapEditor.new(); me.ws_id = id; me.markers_only = true
 	get_parent().add_child(me)
 	if marks.size() > 0: WorkshopScreen.toast(me, "파일 안의 표시 %d개를 그대로 놓았어요" % marks.size())
-	if float(sz[0]) + 8.0 > MapGround.MAX or float(sz[2]) + 8.0 > MapGround.MAX: WorkshopScreen.toast(me, "맵이 %dm보다 커서 가장자리가 잘려요" % MapGround.MAX)
+	if float(sz[0]) + 2.0 > MapGround.MAX or float(sz[2]) + 2.0 > MapGround.MAX: WorkshopScreen.toast(me, "맵이 %dm보다 커서 가장자리가 잘려요" % MapGround.MAX)
 	queue_free()
 
 ## keep the model (card picture from the preview) -> its id

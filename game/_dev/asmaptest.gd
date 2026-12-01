@@ -38,7 +38,7 @@ func _run() -> void:
 	var roof_y := float(me._d["objs"][-1][2])
 	me._del()                                              # (nobody can reach that roof: 점검 would say so)
 	place.call("site_b", Vector3(16 + float(o0[1]), 3.25, 14 + float(o0[3])))
-	place.call("sp_ffa", Vector3(0, 0.1, 18))
+	place.call("sp_ffa", Vector3(0, float(o0[2]) - float(MapKit.info(String(o0[0]))["ymin"]) + 1.1, 18))
 	me._arm = ""; me._hint_text()
 	var last: Array = me._d["objs"].slice(-2)
 	print("TAP site_b on the deck -> y %.2f | sp_ffa on the 10.4 m roof -> y %.2f | on the ground -> y %.2f" % [float(last[0][2]), roof_y, float(last[1][2])])
