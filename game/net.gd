@@ -106,7 +106,7 @@ func join(ip: String) -> void:
 	if peer.create_client(ip, PORT) != OK:
 		failed.emit("방에 연결하지 못했어요"); return
 	multiplayer.multiplayer_peer = peer
-	mode = "client"
+	mode = "client"; _host_ip = ip
 
 ## room code: the last two bytes of the host's LAN address (the first two are the joiner's own)
 func room_code() -> String:
@@ -310,7 +310,142 @@ func start_match() -> void:
 	lobby[1]["load"] = _zload(); lobby[1]["pload"] = _pload()
 	settings.erase("map_data")
 	if Workshop.is_ws(String(settings["map"])): settings["map_data"] = MapCustom.def_of(String(settings["map"]))   # my 제작 map: everyone gets it
+	var mids: Array = ModelLib.used_by(settings.get("map_data", {})).filter(func(m) -> bool: return ModelLib.has(m))
+	if not mids.is_empty() and not multiplayer.get_peers().is_empty():
+		_send_models(mids); return                    # 내 모델 first (every phone needs the files), then the match
 	_go.rpc(lobby, settings)
+
+# ------------------------------------------------------------------ 내 모델 files to the room before a match
+## The files go over their own TCP connection (port FILE_PORT; the game's ENet channel is made for small messages):
+## host offers the ids (RPC) -> each client that lacks some connects, asks for them, gets [header line + bytes] per model,
+## writes straight to disk, then reports done (RPC). The host waits for everyone, then starts the match.
+const FILE_PORT := 27462
+const SEND_PER_FRAME := 1 << 20
+var _host_ip := ""
+var _want := {}                  # host: peer -> [mids it lacks] (missing key = not answered yet)
+var _have := {}                  # host: peer -> true when it has stored everything
+var _bar: Label
+var sending := false
+
+func _progress(t: String) -> void:
+	if not is_instance_valid(_bar):
+		var cl := CanvasLayer.new(); cl.layer = 120; get_tree().root.add_child(cl)
+		var bg := ColorRect.new(); bg.color = Color(0, 0, 0, 0.7); bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); cl.add_child(bg)
+		_bar = Label.new(); _bar.add_theme_font_size_override("font_size", 30); _bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		_bar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _bar.grow_horizontal = Control.GROW_DIRECTION_BOTH; cl.add_child(_bar)
+	_bar.text = t
+func _progress_end() -> void:
+	if is_instance_valid(_bar): _bar.get_parent().queue_free()
+
+func _send_models(mids: Array) -> void:
+	sending = true; _want.clear(); _have.clear()
+	_progress("내 모델 확인 중…")
+	var srv := TCPServer.new()
+	if srv.listen(FILE_PORT) != OK: push_warning("model file port busy")
+	_models_offer.rpc(mids)
+	var conns := []                                   # [{peer: StreamPeerTCP, req: String, queue: [[header, path]], f, left}]
+	var t := 0.0; var total := 0; var sent := 0
+	for mid in mids: total += FileAccess.open(ModelLib.dir() + mid + ".glb", FileAccess.READ).get_length() if ModelLib.has(mid) else 0
+	while t < 600.0:
+		if srv.is_listening():
+			while srv.is_connection_available(): conns.append({"s": srv.take_connection(), "req": "", "queue": [], "f": null, "left": 0})
+		for c in conns:
+			var sp: StreamPeerTCP = c["s"]; sp.poll()
+			if sp.get_status() != StreamPeerTCP.STATUS_CONNECTED: continue
+			if c["queue"].is_empty() and c["f"] == null and String(c["req"]) != "done":
+				var n := sp.get_available_bytes()
+				if n > 0: c["req"] = String(c["req"]) + sp.get_utf8_string(n)
+				if String(c["req"]).ends_with("\n"):
+					var want = JSON.parse_string(String(c["req"]).strip_edges())
+					for mid in (want if want is Array else []):
+						if ModelLib.has(String(mid)): c["queue"].append(String(mid))
+					c["req"] = "sending"
+			var budget := SEND_PER_FRAME
+			while budget > 0:
+				if c["f"] == null:
+					if c["queue"].is_empty():
+						if String(c["req"]) == "sending": c["req"] = "done"
+						break
+					var mid: String = c["queue"].pop_front()
+					var pk := ModelLib.pack(mid)
+					var f := FileAccess.open(ModelLib.dir() + mid + ".glb", FileAccess.READ)
+					var head := JSON.stringify({"mid": mid, "n": f.get_length(), "json": pk["json"]}) + "\n"
+					sp.put_data(head.to_utf8_buffer())
+					c["f"] = f; c["left"] = f.get_length()
+				var fa: FileAccess = c["f"]
+				var part := fa.get_buffer(mini(int(c["left"]), mini(budget, 256 * 1024)))
+				if part.is_empty(): c["f"] = null; continue
+				var r := sp.put_partial_data(part)
+				var wrote: int = r[1] if r[0] == OK else 0
+				if wrote < part.size(): fa.seek(fa.get_position() - (part.size() - wrote))
+				c["left"] = int(c["left"]) - wrote; sent += wrote; budget -= maxi(wrote, 1)
+				if int(c["left"]) <= 0: c["f"] = null
+				if wrote < part.size(): break
+		var answered := _want.size() >= multiplayer.get_peers().size()
+		if answered and _have.size() >= _want.size(): break
+		if not answered and t > 20.0: break
+		_progress("내 모델 보내는 중 %d%%" % int(100.0 * sent / maxf(total * maxi(1, _want.values().filter(func(w) -> bool: return not (w as Array).is_empty()).size()), 1.0)) if sent > 0 else "내 모델 확인 중…")
+		await get_tree().process_frame; t += get_process_delta_time()
+	for c in conns: (c["s"] as StreamPeerTCP).disconnect_from_host()
+	srv.stop()
+	_progress_end(); sending = false
+	if mode == "host": _go.rpc(lobby, settings)
+
+@rpc("authority", "reliable")
+func _models_offer(mids: Array) -> void:
+	var miss := mids.filter(func(m) -> bool: return not ModelLib.has(String(m)))
+	_models_want.rpc_id(1, miss)
+	if miss.is_empty(): return
+	_progress("방장 맵의 모델 받는 중 0%")
+	var sp := StreamPeerTCP.new()
+	var ip := _host_ip if _host_ip != "" else "127.0.0.1"
+	for i in 3:
+		if sp.connect_to_host(ip, FILE_PORT) == OK: break
+		await get_tree().create_timer(0.5).timeout
+	var t := 0.0
+	while sp.get_status() == StreamPeerTCP.STATUS_CONNECTING and t < 10.0:
+		sp.poll(); await get_tree().process_frame; t += get_process_delta_time()
+	if sp.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+		_progress_end(); _models_done.rpc_id(1); return        # (the match still runs: grey boxes)
+	sp.put_data((JSON.stringify(miss) + "\n").to_utf8_buffer())
+	DirAccess.make_dir_recursive_absolute(ModelLib.dir())
+	var head := PackedByteArray(); var cur := {}; var f: FileAccess = null
+	var left := 0; var got := 0; var done := 0; var total := 0
+	t = 0.0
+	while done < miss.size() and t < 900.0:
+		sp.poll()
+		if sp.get_status() != StreamPeerTCP.STATUS_CONNECTED and sp.get_available_bytes() == 0: break
+		var n := sp.get_available_bytes()
+		while n > 0:
+			if f == null:                                 # reading a header line
+				var r := sp.get_partial_data(1)
+				var b: PackedByteArray = r[1]; n -= 1
+				if b.is_empty(): break
+				if b[0] == 10:
+					cur = JSON.parse_string(head.get_string_from_utf8()); head = PackedByteArray()
+					left = int(cur["n"]); total += left
+					f = FileAccess.open(ModelLib.dir() + String(cur["mid"]) + ".part", FileAccess.WRITE)
+				else: head.append(b[0])
+			else:
+				var r := sp.get_partial_data(mini(n, left))
+				var data: PackedByteArray = r[1]
+				f.store_buffer(data); left -= data.size(); got += data.size(); n -= data.size()
+				if left <= 0:
+					f.close(); f = null
+					ModelLib.store_received(String(cur["mid"]), String(cur["json"])); done += 1
+		_progress("방장 맵의 모델 받는 중 %d%%  (%.1f MB)" % [int(100.0 * done / miss.size()) if left <= 0 else int(100.0 * (done + 1.0 - float(left) / maxf(float(cur.get("n", 1)), 1.0)) / miss.size()), got / 1048576.0])
+		await get_tree().process_frame; t += get_process_delta_time()
+	sp.disconnect_from_host()
+	_progress_end(); _models_done.rpc_id(1)
+
+@rpc("any_peer", "reliable")
+func _models_want(miss: Array) -> void:
+	_want[multiplayer.get_remote_sender_id()] = miss
+	if miss.is_empty(): _have[multiplayer.get_remote_sender_id()] = true
+
+@rpc("any_peer", "reliable")
+func _models_done() -> void:
+	_have[multiplayer.get_remote_sender_id()] = true
 
 @rpc("authority", "reliable", "call_local")
 func _go(l: Dictionary, s: Dictionary) -> void:

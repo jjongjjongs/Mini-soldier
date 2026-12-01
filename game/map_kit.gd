@@ -3,7 +3,7 @@ class_name MapKit
 ## map's own builders) + markers for spawns / bomb sites. A placed object is [id, x, y, z, yaw°, scale, "#colour" or "", solid].
 
 const DIR := "res://assets/mapkit/"
-const CATS := ["전체", "건물", "벽·담", "문", "차량", "엄폐물", "소품", "실내", "자연", "바닥·도로", "지형", "군사기지", "산업", "항구", "시골", "조명", "게임"]
+const CATS := ["전체", "건물", "벽·담", "문", "차량", "엄폐물", "소품", "실내", "자연", "바닥·도로", "지형", "군사기지", "산업", "항구", "시골", "조명", "내 모델", "게임"]
 ## markers (category 게임): not models - flat discs / letters in the editor, data in the game
 const MARKERS := {
 	"sp_red": {"name": "레드 스폰", "cat": "게임", "col": Color(0.95, 0.35, 0.3), "size": [1.2, 0.1, 1.2]},
@@ -44,11 +44,18 @@ static func meta() -> Dictionary:
 		for k in MARKERS: _meta[k] = MARKERS[k]
 	return _meta
 
-static func info(id: String) -> Dictionary: return meta().get(id, {})
+static func info(id: String) -> Dictionary:
+	if ModelLib.is_model(id): return ModelLib.metas().get(id, {})
+	return meta().get(id, {})
 static func is_marker(id: String) -> bool: return id.begins_with("sp_") or id.begins_with("site_")
 
 static func ids(cat: String) -> Array:
 	var out := []
+	if cat == "내 모델":                              # my imported models (newest first)
+		for it in Workshop.items("model"):
+			var mid := String(it["data"].get("mid", ""))
+			if ModelLib.has(mid): out.append(mid)
+		return out
 	for k in meta():
 		if cat == "전체" and meta()[k]["cat"] != "게임" or meta()[k]["cat"] == cat: out.append(k)
 	return out
@@ -72,6 +79,21 @@ static func make(o: Array, editor := false) -> Node3D:
 		return root
 	if is_marker(id):
 		if editor: root.add_child(_marker(id))
+		return root
+	if ModelLib.is_model(id):                       # 내 모델: box / exact-shape / no collision as chosen at import
+		var mn := ModelLib.instance(id); root.add_child(mn)
+		var inf := info(id)
+		if solid:
+			if String(inf.get("col", "box")) == "shape" and ModelLib.has(id):
+				for g in ModelLib.meshes(mn): (g as MeshInstance3D).create_trimesh_collision()
+			else:
+				var s: Array = inf.get("size", [1, 1, 1]); var off: Array = inf.get("off", [0, 0])
+				var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bs := BoxShape3D.new()
+				bs.size = Vector3(float(s[0]), float(s[1]), float(s[2])); cs.shape = bs
+				cs.position = Vector3(float(off[0]), float(inf.get("ymin", 0.0)) + float(s[1]) * 0.5, float(off[1]))
+				sb.add_child(cs); root.add_child(sb)
+			if mode == 2:
+				for sb in root.find_children("*", "StaticBody3D", true, false): (sb as StaticBody3D).collision_layer = 2
 		return root
 	if not ResourceLoader.exists(DIR + id + ".glb"): return root
 	var m: Node3D = (load(DIR + id + ".glb") as PackedScene).instantiate()
@@ -171,6 +193,7 @@ static func lowest(o: Array) -> float:
 ## the property a new object starts with (catalogue default: bushes are decoration, the chain-link fence is a fence)
 static func default_mode(id: String) -> int:
 	if is_marker(id): return 0
+	if ModelLib.is_model(id): return int(info(id).get("solid", 1))
 	return int(info(id).get("solid", 1))
 
 # ---------------------------------------------------------------- power lines

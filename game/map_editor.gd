@@ -72,6 +72,7 @@ func _ready() -> void:
 	var it := Workshop.get_item(ws_id)
 	_d = {"size": 60, "w": 60, "h": 60, "shape": "rect", "floor": "conc", "theme": "city", "objs": []}
 	if not it.is_empty(): _d.merge((it["data"] as Dictionary).duplicate(true), true)
+	ModelLib.map_meta = _d.get("models", {})
 	_build_world()
 	_build_ui(String(it.get("name", Workshop.next_name("map"))))
 	_rebuild()
@@ -434,12 +435,22 @@ func _catalog() -> void:
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _cat = c; _catalog())
 		_cat_box.add_child(b)
 	for c in _cards.get_children(): c.queue_free()
+	if _cat == "내 모델":                              # ＋ 불러오기: the import screen, then back here
+		var ib := Button.new(); ib.focus_mode = Control.FOCUS_NONE; ib.custom_minimum_size = Vector2(118, 100)
+		for s in ["normal", "hover", "pressed"]: ib.add_theme_stylebox_override(s, WorkshopScreen.sb(CARD, ACCENT, 2, 8))
+		var pl := WorkshopScreen.label("＋", 40, ACCENT); pl.position = Vector2(40, 6); ib.add_child(pl)
+		var il := WorkshopScreen.label("불러오기", 14, ACCENT); il.position = Vector2(6, 76); il.size = Vector2(108, 20); il.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ib.add_child(il)
+		ib.pressed.connect(func() -> void:
+			Sfx.play("ui"); var scr := ModelImportScreen.new(); add_child(scr)
+			scr.tree_exited.connect(func() -> void: if is_inside_tree(): _catalog()))
+		_cards.add_child(ib)
 	for id in MapKit.ids(_cat):
 		var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(118, 100)
 		for s in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(s, WorkshopScreen.sb(CARD, LINE, 1, 8))
 		var path := "res://assets/mapkit/thumbs/%s.png" % id
-		if ResourceLoader.exists(path):
-			var tr := TextureRect.new(); tr.texture = load(path); tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		var utex := ModelLib.card(id) if ModelLib.is_model(id) else null
+		if utex or ResourceLoader.exists(path):
+			var tr := TextureRect.new(); tr.texture = utex if utex else load(path); tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; tr.position = Vector2(4, 2); tr.size = Vector2(110, 72)
 			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(tr)
 		else:
@@ -665,6 +676,10 @@ func check() -> Dictionary:
 	return {"ok": bad.is_empty(), "bad": bad}
 
 func _save() -> String:
+	var mm := {}                                      # the 내 모델 it uses travel with it (size, name): grey boxes elsewhere
+	for mid in ModelLib.used_by(_d): mm[mid] = MapKit.info(mid)
+	if mm.is_empty(): _d.erase("models")
+	else: _d["models"] = mm
 	ws_id = Workshop.save_item("map", _name.text, _d.duplicate(true), ws_id)
 	return ws_id
 

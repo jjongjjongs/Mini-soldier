@@ -13,8 +13,8 @@ const DIM := Color(0.38, 0.44, 0.50)
 const OK := Color(0.21, 0.83, 0.61)
 const BAD := Color(0.94, 0.36, 0.32)
 
-const TABS := [["", "전체"], ["skin", "스킨"], ["effect", "이펙트"], ["gun", "조립"], ["map", "맵"]]
-const READY := ["skin", "effect", "gun", "map"]                 # kinds whose editor is in this build
+const TABS := [["", "전체"], ["skin", "스킨"], ["effect", "이펙트"], ["gun", "조립"], ["map", "맵"], ["model", "모델"]]
+const READY := ["skin", "effect", "gun", "map", "model"]                 # kinds whose editor is in this build
 
 var _kind := ""
 var _sel := ""
@@ -123,7 +123,9 @@ func _side_panel() -> void:
 	_side.add_child(HSeparator.new())
 	_side.add_child(WorkshopScreen.label("공유", 18, FG))
 	var mk := WorkshopScreen.button("공유 코드 만들기 (복사)", false, 16); mk.custom_minimum_size = Vector2(268, 44)
-	mk.disabled = it.is_empty(); _side.add_child(mk)
+	mk.disabled = it.is_empty() or String(it.get("kind", "")) == "model"; _side.add_child(mk)
+	if String(it.get("kind", "")) == "model":
+		var mn := WorkshopScreen.label("· 모델은 파일이라 코드에 안 담겨요.\n  같은 방(LAN) 경기에서는 자동으로 보내져요", 13, MUTED); _side.add_child(mn)
 	mk.pressed.connect(func() -> void:
 		Sfx.play("ui"); _code = Workshop.share_code(_sel)
 		DisplayServer.clipboard_set(_code); _side_panel())
@@ -140,6 +142,9 @@ func _side_panel() -> void:
 
 func _equip(it: Dictionary) -> void:
 	match String(it["kind"]):
+		"model":
+			WorkshopScreen.toast(self, "맵 만들기 › 오브젝트 › '내 모델'에서 놓을 수 있어요")
+			return
 		"map":
 			Controls.sel_map = String(it["id"]); Controls.save_settings()
 			WorkshopScreen.toast(self, "출격 화면 맵 목록에 들어 있어요 (스폰에 맞는 모드)")
@@ -161,22 +166,26 @@ func _new() -> void:
 	if _kind != "" and not _kind in READY:
 		WorkshopScreen.toast(self, "%s 편집기는 다음 업데이트에 들어가요" % Workshop.KINDS[_kind]); return
 	# 전체: what to make
-	var dim := _modal(Vector2(520, 260))
+	var dim := _modal(Vector2(586, 260))
 	var p: Control = dim.get_child(0)
 	var t := WorkshopScreen.label("무엇을 만들까요?", 22, FG); t.position = Vector2(24, 18); p.add_child(t)
 	var x := 24.0
-	for k in ["skin", "effect", "gun", "map"]:
+	for k in ["skin", "effect", "gun", "map", "model"]:
 		var ok: bool = k in READY
-		var b := WorkshopScreen.button(Workshop.KINDS[k] + ("" if ok else "\n준비 중"), ok, 18)
-		b.position = Vector2(x, 70); b.size = Vector2(110, 110); x += 120.0
+		var b := WorkshopScreen.button(("모델\n불러오기" if k == "model" else Workshop.KINDS[k]) + ("" if ok else "\n준비 중"), ok, 18)
+		b.position = Vector2(x, 70); b.size = Vector2(100, 110); x += 108.0
 		b.disabled = not ok
 		b.pressed.connect(func() -> void: Sfx.play("ui"); dim.queue_free(); _open_editor(k, ""))
 		p.add_child(b)
-	var c := WorkshopScreen.button("닫기", false, 16); c.position = Vector2(390, 196); c.size = Vector2(106, 44); p.add_child(c)
+	var c := WorkshopScreen.button("닫기", false, 16); c.position = Vector2(456, 196); c.size = Vector2(106, 44); p.add_child(c)
 	c.pressed.connect(func() -> void: dim.queue_free())
 
 func _open_editor(kind: String, id: String) -> void:
 	match kind:
+		"model":
+			var mi := ModelImportScreen.new()
+			mi.tree_exited.connect(func() -> void: if is_inside_tree(): _refresh())
+			add_child(mi)
 		"skin":
 			var ed := SkinEditor.new(); ed.ws_id = id
 			ed.tree_exited.connect(func() -> void: if is_inside_tree(): _sel = ed.ws_id if ed.ws_id != "" else _sel; _refresh())
@@ -207,6 +216,7 @@ func _confirm_delete(it: Dictionary) -> void:
 	var y := WorkshopScreen.button("삭제", true, 17); y.position = Vector2(314, 130); y.size = Vector2(100, 46); p.add_child(y)
 	y.pressed.connect(func() -> void:
 		Sfx.play("ui"); Workshop.remove(String(it["id"])); _sel = ""
+		if String(it["kind"]) == "model": ModelLib.remove(String(it["data"].get("mid", "")))
 		if Controls.loadout[0] == String(it["id"]):
 			Controls.loadout[0] = "m4"; Controls.save_settings()
 		dim.queue_free(); _refresh())
@@ -312,6 +322,10 @@ static func describe(it: Dictionary) -> String:
 				var pi := int(d["parts"][k].get("p", 0))
 				if pi > 0: pats[Workshop.PATTERNS[pi]] = true
 			return "%s · %s" % [CLASS_NAMES.get(String(d.get("body", "")), "?"), " ".join(pats.keys()) if pats.size() else "단색"]
+		"model":
+			var m := ModelLib.metas().get(String(it["data"].get("mid", "")), {}) as Dictionary
+			var sz: Array = m.get("size", [0, 0, 0])
+			return "%.1f×%.1f×%.1fm · 삼각형 %s" % [float(sz[0]), float(sz[1]), float(sz[2]), _num(int(m.get("tris", 0)))] + (" · 받은 것" if it["data"].get("got", false) else "")
 		"effect":
 			var d: Dictionary = it["data"]
 			var sh := ""
@@ -328,9 +342,21 @@ static func describe(it: Dictionary) -> String:
 	return Workshop.KINDS.get(String(it["kind"]), "")
 
 ## a card picture without 3D: a skin's colours in bands (patterned parts striped)
+static func _num(n: int) -> String:
+	var s := str(n); var out := ""
+	for i in s.length():
+		if i > 0 and (s.length() - i) % 3 == 0: out += ","
+		out += s[i]
+	return out
+
 static func thumb(it: Dictionary, sz: Vector2) -> Control:
 	var c := Control.new(); c.size = sz; c.custom_minimum_size = sz; c.clip_contents = true; c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bg := ColorRect.new(); bg.color = Color(0.14, 0.16, 0.19); bg.size = sz; bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(bg)
+	if String(it["kind"]) == "model":            # the card picture saved at import
+		var tex := ModelLib.card(String(it["data"].get("mid", "")))
+		if tex:
+			var tr := TextureRect.new(); tr.texture = tex; tr.size = sz; tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; tr.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(tr)
 	if String(it["kind"]) == "effect":           # a glow in the two colours
 		var d: Dictionary = it["data"]
 		bg.color = Color(0.03, 0.05, 0.07)

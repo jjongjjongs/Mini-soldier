@@ -6,7 +6,7 @@ extends RefCounted
 ## phone to get a copy. Colours inside data are "#rrggbb" strings so the JSON survives the trip.
 
 const PATH := "user://workshop.json"
-const KINDS := {"skin": "스킨", "effect": "이펙트", "gun": "조립", "map": "맵"}
+const KINDS := {"skin": "스킨", "effect": "이펙트", "gun": "조립", "map": "맵", "model": "모델"}
 const PREFIX := "MS1-"
 
 static var _items: Array = []
@@ -91,7 +91,7 @@ static func decode(code: String) -> Dictionary:
 ## paste -> a new item in my workshop (its id) or "" when the code is broken
 static func import_code(code: String) -> String:
 	var d := decode(code)
-	if d.is_empty(): return ""
+	if d.is_empty() or d["kind"] == "model": return ""          # (a model is a file: it does not fit in a code)
 	if d["kind"] == "skin" and not Soldier.CLASSES.has(String(d["data"].get("body", ""))): return ""
 	return save_item(d["kind"], d["name"], d["data"])
 
