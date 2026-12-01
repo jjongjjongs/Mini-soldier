@@ -250,13 +250,16 @@ func _crate_stairs(c: Dictionary, sp: PhysicsDirectSpaceState3D) -> void:
 			lv += 1.1
 		box(Vector3(ctr.x, p.y + hk - 0.02, ctr.z), Vector3(1.14, 0.06, 1.24), band, yaw, false, false)
 		tops.append(Vector3(ctr.x, p.y + hk, ctr.z))
-	if climb_links and tops.size() > 0:
+	if tops.size() > 0:
 		var foot := Vector3(face.x, p.y, face.z) - n * 1.9 + t * 0.55
 		var top: Vector3 = (tops[tops.size() - 1] as Vector3) + n * 1.4
 		top.y = p.y + rise
-		var l := NavigationLink3D.new(); l.bidirectional = true
-		l.start_position = foot; l.end_position = top; l.set_meta("via", tops)
-		nav.add_child(l)
+		if climb_links:
+			var l := NavigationLink3D.new(); l.bidirectional = true
+			l.start_position = foot; l.end_position = top; l.set_meta("via", tops)
+			nav.add_child(l)
+		# bots: the same stairs as a jump route (crate by crate, both ways) on the bots' own link layer
+		JumpLinks.add_link(nav, foot, top, "up", tops, true)
 
 # windows / shop fronts: swap the flat interior pictures for a traced fake room (interior.gdshader)
 static var _int_mats := {}

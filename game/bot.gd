@@ -388,6 +388,8 @@ func _ready() -> void:
 	_agent = NavigationAgent3D.new()
 	_agent.path_desired_distance = 0.6
 	_agent.target_desired_distance = 1.0              # arrive at the spot itself (a big radius ended the path early, then they walked straight into walls)
+	_agent.navigation_layers = 1 | JumpLinks.LAYER     # (+ the jump / drop links)
+	_agent.link_reached.connect(_on_link)
 	add_child(_agent)
 
 func hit(dmg: int, _is_head: bool = false, attacker = null) -> void:
@@ -426,6 +428,7 @@ func respawn_at(pos: Vector3) -> void:
 	_pick_lane()
 	_cover = Vector3.INF; _peek = Vector3.INF; _cover_for = null; _retreated = false; _retreat_t = 0.0; _hits_here = 0
 	_burst = 0
+	_jump = {}
 	_warmup = 0.4
 	nades = 2
 	_nade_cd = randf_range(8.0, 14.0)
@@ -520,6 +523,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		_wander(delta)
 
+	JumpLinks.ensure(self)
+	_jump_run(delta)
 	if not _ladder_step():
 		if not is_on_floor():
 			velocity.y -= GRAVITY * delta
@@ -552,7 +557,8 @@ func _unstick(delta: float, dest := Vector3.INF) -> void:
 			_tries += 1
 			if _tries == 1:
 				_agent.target_position = global_position; _agent.target_position = goal   # fresh path
-				if is_on_floor(): velocity.y = 6.5
+				var fd := Vector3(goal.x - global_position.x, 0, goal.z - global_position.z).normalized()
+				if is_on_floor() and _ledge_ahead(fd): velocity.y = JUMP_V    # only where there is something to get onto
 			elif _tries >= 2:
 				var map := get_world_3d().navigation_map
 				# a step along its own path (2 m on, past whatever wedges it), else the navmesh toward the goal
@@ -582,11 +588,78 @@ func _unstick(delta: float, dest := Vector3.INF) -> void:
 	else:
 		_stuck_t = 0.0
 	_last_pos = global_position
+	# pressing into something low the route did not know about (a crate, a low wall): jump onto it
+	if _stuck_t > 0.25 and is_on_floor() and _jump.is_empty():
+		var fw := Vector3(velocity.x, 0, velocity.z)
+		if fw.length() > 0.1 and _ledge_ahead(fw.normalized()):
+			velocity.y = JUMP_V; _stuck_t = 0.0; return
 	if _stuck_t > 0.8:
 		_stuck_t = 0.0
 		var f := Vector3(velocity.x, 0, velocity.z).normalized()
 		_side_dir = f.rotated(Vector3.UP, PI * 0.5 * (1.0 if randf() < 0.5 else -1.0))
 		_side_t = 0.5
+
+# ---- jumping (every difficulty the same): along the map's jump / drop links (JumpLinks), and onto low things in the way
+const JUMP_V := 8.0             # = the player's jump: ~1.6 m
+var _jump := {}                 # {pts, i, t, link, from_y}: the points to land on, in order
+func _on_link(details: Dictionary) -> void:
+	var l = details.get("owner")
+	if not (l is NavigationLink3D) or not (l as Node).has_meta("jump"): return
+	var exit: Vector3 = details.get("link_exit_position", (l as NavigationLink3D).global_position)
+	var via: Array = ((l as Node).get_meta("via", []) as Array).duplicate()
+	var start: Vector3 = (l as NavigationLink3D).global_transform * (l as NavigationLink3D).start_position
+	if exit.distance_to(start) < 0.5: via.reverse()                 # the way back (crate stairs down)
+	via.append(exit)
+	_jump = {"pts": via, "i": 0, "t": 0.0, "link": l, "from_y": global_position.y}
+
+func _jump_run(delta: float) -> void:
+	if _jump.is_empty(): return
+	if _engaged() and is_on_floor(): _jump = {}; return               # a fight comes first (the route is planned again after)
+	var pts: Array = _jump["pts"]
+	var p: Vector3 = pts[_jump["i"]]
+	var to := p - global_position
+	var flat := Vector2(to.x, to.z)
+	_jump["t"] = float(_jump["t"]) + delta
+	if is_on_floor() and flat.length() < 0.5 and absf(to.y) < 0.6:
+		_jump["i"] = int(_jump["i"]) + 1; _jump["t"] = 0.0
+		if int(_jump["i"]) >= pts.size(): _jump = {}
+		return
+	if float(_jump["t"]) > 2.5 or (is_on_floor() and global_position.y < float(_jump["from_y"]) - 0.6 and to.y > 0.5):
+		_jump_failed(); return
+	var dir := Vector3(to.x, 0, to.z).normalized()
+	var sp := minf(_speed(), maxf(flat.length() * 4.0, 1.2))          # ease in so it lands on the point, not past it
+	velocity.x = dir.x * sp; velocity.z = dir.z * sp
+	if is_on_floor() and to.y > 0.45 and flat.length() < 1.9: velocity.y = JUMP_V
+	if dir.length() > 0.1: look_at(global_position + dir, Vector3.UP)
+
+## didn't make it (in two tries the link is dropped for this match: no bot rubs against that wall again)
+func _jump_failed() -> void:
+	var l = _jump.get("link")
+	_jump = {}
+	if l != null and is_instance_valid(l):
+		var f := int((l as Node).get_meta("fails", 0)) + 1
+		(l as Node).set_meta("fails", f)
+		if f >= 2: (l as NavigationLink3D).enabled = false
+	var g := _agent.target_position
+	_agent.target_position = global_position; _agent.target_position = g        # plan again
+
+## something 0.55 .. 1.25 m high right in front, with room to stand on it: worth a jump
+func _ledge_ahead(dir: Vector3) -> bool:
+	if dir.length() < 0.1: return false
+	var t := global_transform
+	var hit := KinematicCollision3D.new()
+	if not test_move(t, dir * 0.3, hit) or hit.get_normal().y > 0.7: return false
+	var space := get_world_3d().direct_space_state
+	var foot := global_position + dir * (StepUp._radius(self) + 0.3)
+	var q := PhysicsRayQueryParameters3D.create(foot + Vector3(0, JumpLinks.UP_MAX + 0.15, 0), foot + Vector3(0, 0.3, 0))
+	q.exclude = [get_rid()]; q.collision_mask = 1
+	var r := space.intersect_ray(q)
+	if r.is_empty() or (r["normal"] as Vector3).y < 0.7: return false
+	var rise: float = (r["position"] as Vector3).y - global_position.y
+	if rise < 0.5 or rise > JumpLinks.UP_MAX: return false
+	var up := Vector3(0, rise + 0.1, 0)
+	if test_move(t, up): return false                                  # no room above us
+	return not test_move(t.translated(up), dir * 0.5)                  # and room on top of it
 
 ## nothing solid (wall, door leaf, glass) between here and `to` at knee and chest height
 func _clear_to(to: Vector3) -> bool:
