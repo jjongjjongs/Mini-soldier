@@ -15,11 +15,15 @@ const UP_MAX := 1.25
 const DOWN_MIN := 1.0
 const DOWN_MAX := 4.5
 const MAX_LINKS := 160
+const ENTER_COST := 10.0        # metres: a jump must save more than this much walking to be taken
 
 static func add_link(parent: Node, a: Vector3, b: Vector3, kind: String, via: Array = [], both := false) -> NavigationLink3D:
 	var l := NavigationLink3D.new()
 	l.start_position = a; l.end_position = b; l.bidirectional = both
 	l.navigation_layers = LAYER
+	# a jump is never "just as good" as walking: the route only goes over it when it saves a real detour (or is the
+	# only way up) - taking one counts as ENTER_COST metres of extra walking
+	l.enter_cost = ENTER_COST
 	l.set_meta("jump", kind); l.set_meta("via", via)
 	parent.add_child(l)
 	return l
@@ -100,7 +104,7 @@ func _build() -> void:
 			if c in kept: continue
 			if not _reachable(map, starts, c["a"]): continue
 			var direct := _plen(map, c["a"], c["b"])
-			if direct < 6.0 + (c["a"] as Vector3).distance_to(c["b"]) * 3.0: continue
+			if direct < ENTER_COST + 4.0: continue        # a fine walking way already: no jump here
 			if _near_kept(kept, c): continue
 			add_link(holder, c["a"], c["b"], c["kind"])
 			kept.append(c); added += 1; count[c["kind"]] += 1

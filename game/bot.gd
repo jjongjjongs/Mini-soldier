@@ -605,6 +605,7 @@ var _jump := {}                 # {pts, i, t, link, from_y}: the points to land 
 func _on_link(details: Dictionary) -> void:
 	var l = details.get("owner")
 	if not (l is NavigationLink3D) or not (l as Node).has_meta("jump"): return
+	if not _jump.is_empty() and _jump.get("link") == l: return         # (a re-planned route through the same link: carry on)
 	var exit: Vector3 = details.get("link_exit_position", (l as NavigationLink3D).global_position)
 	var via: Array = ((l as Node).get_meta("via", []) as Array).duplicate()
 	var start: Vector3 = (l as NavigationLink3D).global_transform * (l as NavigationLink3D).start_position
