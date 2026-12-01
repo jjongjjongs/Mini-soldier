@@ -30,6 +30,12 @@ static func modes(d: Dictionary) -> Dictionary:
 	return {"tdm": c["sp_red"] > 0 and c["sp_blue"] > 0, "dm": c["sp_ffa"] + c["sp_red"] + c["sp_blue"] >= 2,
 		"bomb": c["sp_red"] > 0 and c["sp_blue"] > 0 and c["site_a"] > 0 and c["site_b"] > 0}
 
+## "데스매치", "팀전", "폭파" - the modes a map's markers allow (cards / badges)
+static func mode_names(d: Dictionary) -> Array:
+	var md := modes(d); var out := []
+	for k in [["dm", "데스매치"], ["tdm", "팀전"], ["bomb", "폭파"]]: if md[k[0]]: out.append(k[1])
+	return out
+
 static func counts(d: Dictionary) -> Dictionary:
 	var c := {"sp_red": 0, "sp_blue": 0, "sp_ffa": 0, "site_a": 0, "site_b": 0}
 	for o in d.get("objs", []):
@@ -57,7 +63,7 @@ func build_custom(id: String) -> Dictionary:
 	nav.add_child(MapKit.wires(_made_objs, _made_nodes()))
 	# plan-style lists in plan coordinates (0..S) for _auto_routes' "not next to a spawn" check
 	plan = {"name": "custom", "att_spawns": _pc(pts["sp_red"]), "def_spawns": _pc(pts["sp_blue"]), "ffa_spawns": _pc(pts["sp_ffa"])}
-	if not MapBuilder.backdrop: _auto_routes(2)
+	if not MapBuilder.backdrop and not d.get("as_is", false): _auto_routes(2)     # (an imported map stays as it was made: no crate stairs added)
 	var bomb: bool = pts["site_a"].size() > 0 and pts["site_b"].size() > 0
 	var sa: Vector3 = pts["site_a"][0] if bomb else Vector3.ZERO
 	var sb: Vector3 = pts["site_b"][0] if bomb else Vector3.ZERO

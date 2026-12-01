@@ -231,8 +231,10 @@ func _panel() -> void:
 	if heavy: _right.add_child(WorkshopScreen.label("폰이 느려질 수 있어요 (여러 개 놓으면 더)", 14, WARN))
 	var sp := Control.new(); sp.size_flags_vertical = Control.SIZE_EXPAND_FILL; _right.add_child(sp)
 	var h5 := _row()
-	_btn(h5, "취소", false, 110, _list, 19)
-	var add := _btn(h5, "내 모델에 추가", true, 250, _add, 21); add.custom_minimum_size.y = 58
+	_btn(h5, "취소", false, 76, _list, 17)
+	var add := _btn(h5, "내 모델에 추가", false, 134, _add, 17); add.custom_minimum_size.y = 58
+	var asmap := _btn(h5, "맵으로 쓰기", true, 146, _as_map, 20); asmap.custom_minimum_size.y = 58
+	_right.add_child(WorkshopScreen.label("맵으로 쓰기: 이 모델 그대로 새 맵 → 스폰·폭탄 구역만 정해요", 13, ACCENT))
 
 func _toggle_light() -> void:
 	_set["light"] = not bool(_set["light"])
@@ -247,6 +249,44 @@ func _toggle_light() -> void:
 	_busy.queue_free(); _panel()
 
 func _add() -> void:
+	var mid := await _keep()
+	WorkshopScreen.toast(self, "내 모델에 추가했어요 · 맵 만들기 › 오브젝트 › 내 모델")
+	added.emit(mid)
+	_list()
+
+## 맵으로 쓰기: the model as it is becomes a new map (exact-shape collision, ground sized to it, nothing added);
+## empties named spawn_red / spawn_blue / spawn_ffa / site_a / site_b in the file become those markers; then the
+## editor opens on "스폰·폭탄 구역 정하기"
+const MARK_NAMES := {"spawn_red": "sp_red", "spawn_blue": "sp_blue", "spawn_ffa": "sp_ffa", "site_a": "site_a", "site_b": "site_b"}
+func _as_map() -> void:
+	_set["col"] = "shape"; _set["floor"] = false        # (a map: its own ground height, not its lowest point)
+	_apply()
+	var marks := []
+	for n in (_res["node"] as Node).find_children("*", "Node3D", true, false):
+		var low := String(n.name).to_lower()
+		for k in MARK_NAMES:
+			if low.begins_with(k): marks.append([MARK_NAMES[k], _pivot.transform * ModelLib._rel(n as Node3D, _res["node"]).origin])
+	var nm := _name.text.strip_edges() if _name.text.strip_edges() != "" else String(_src["name"]).get_basename()
+	var mid := await _keep()
+	var m: Dictionary = ModelLib.metas().get(mid, {})
+	var sz: Array = m.get("size", [40, 5, 40]); var off: Array = m.get("off", [0, 0])
+	var w := clampi(int(ceil(float(sz[0]) + 8.0)), MapGround.MIN, MapGround.MAX)
+	var h := clampi(int(ceil(float(sz[2]) + 8.0)), MapGround.MIN, MapGround.MAX)
+	var ox := -float(off[0]); var oz := -float(off[1])
+	var objs := [[mid, ox, 0.03, oz, 0.0, 1.0, "", 1]]
+	for mk in marks:
+		var p: Vector3 = mk[1]
+		objs.append([mk[0], snappedf(p.x + ox, 0.1), snappedf(p.y + 0.03, 0.01), snappedf(p.z + oz, 0.1), 0.0, 1.0, "", 0])
+	var d := {"size": maxi(w, h), "w": w, "h": h, "shape": "rect", "floor": "conc", "theme": "city", "objs": objs, "models": {mid: m}, "as_is": true}
+	var id := Workshop.save_item("map", nm, d)
+	var me := MapEditor.new(); me.ws_id = id; me.markers_only = true
+	get_parent().add_child(me)
+	if marks.size() > 0: WorkshopScreen.toast(me, "파일 안의 표시 %d개를 그대로 놓았어요" % marks.size())
+	if float(sz[0]) + 8.0 > MapGround.MAX or float(sz[2]) + 8.0 > MapGround.MAX: WorkshopScreen.toast(me, "맵이 %dm보다 커서 가장자리가 잘려요" % MapGround.MAX)
+	queue_free()
+
+## keep the model (card picture from the preview) -> its id
+func _keep() -> String:
 	# the card: the preview from 3/4, without the figure
 	(_vp.get_node("Figure") as Node3D).visible = false
 	_yaw = 0.7; _pitch = -0.35; _place_cam()
@@ -260,8 +300,6 @@ func _add() -> void:
 	_pivot.remove_child(node)
 	var mid: String = _res["mid"]
 	ModelLib.add(_res, _name.text.strip_edges() if _name.text.strip_edges() != "" else String(_src["name"]).get_basename(), s, img)
-	WorkshopScreen.toast(self, "내 모델에 추가했어요 · 맵 만들기 › 오브젝트 › 내 모델")
-	added.emit(mid)
-	_list()
+	return mid
 
 signal added(mid: String)

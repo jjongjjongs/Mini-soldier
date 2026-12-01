@@ -51,8 +51,8 @@ func _run() -> void:
 	# editor: 내 모델 category, place them
 	var mids := MapKit.ids("내 모델")
 	var objs := []
-	var pos := [Vector3(0, 0, -8), Vector3(8, 0, 0), Vector3(-8, 0, 0)]
-	for i in mids.size(): objs.append([mids[i], pos[i].x, 0.0, pos[i].z, 0.0, 1.0, "", MapKit.default_mode(mids[i])])
+	var pos := [Vector3(0, 0, -8), Vector3(8, 0, 0), Vector3(-8, 0, 0), Vector3(0, 0, 14), Vector3(14, 0, 14)]
+	for i in mini(mids.size(), pos.size()): objs.append([mids[i], pos[i].x, 0.0, pos[i].z, 0.0, 1.0, "", MapKit.default_mode(mids[i])])
 	objs.append(["sp_ffa", 0, 0, 6, 0, 1.0, "", 0]); objs.append(["sp_ffa", 0, 0, -16, 0, 1.0, "", 0])
 	var me := MapEditor.new(); current_scene.add_child(me)
 	for i in 10: await process_frame

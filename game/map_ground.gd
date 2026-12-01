@@ -11,7 +11,7 @@ const FLOORS := {"conc": ["콘크리트", Color(0.40, 0.40, 0.39)], "asph": ["�
 	"dirt": ["흙", Color(0.42, 0.33, 0.24)], "sand": ["모래", Color(0.74, 0.65, 0.47)],
 	"grass": ["잔디", Color(0.30, 0.44, 0.20)], "snow": ["눈", Color(0.88, 0.90, 0.93)]}
 const MIN := 30
-const MAX := 120
+const MAX := 250                  # (big imported map models; the editor's ＋ goes past 120 m too)
 
 static func dims(d: Dictionary) -> Vector2i:
 	var s := int(d.get("size", 60))

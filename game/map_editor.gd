@@ -22,6 +22,8 @@ static var test_id := ""          # play-testing this map: the menu reopens the 
 static var test_bots := -1        # deathmatch: bots in a play test (-1 = the sortie setting)
 
 var ws_id := ""
+var markers_only := false          # 맵으로 쓰기: the map stays as it is - only spawns / bomb sites are placed
+var _arm := ""                     # a marker picked on the left: the next tap on the map puts it there
 var _d := {}
 var _sel := -1
 var _tool := "move"
@@ -204,6 +206,25 @@ func _ground_hit(p: Vector2, y := 0.0) -> Variant:
 	var t := (y - o.y) / d.y
 	return o + d * t if t > 0 else null
 
+## what the finger points at: the first surface along the camera ray (roof, 2nd floor, hill), else the ground plane
+func _surface_hit(p: Vector2) -> Variant:
+	var r := _ray(p)
+	var q := PhysicsRayQueryParameters3D.create(r[0], (r[0] as Vector3) + (r[1] as Vector3) * 900.0)
+	var h := _world.get_world_3d().direct_space_state.intersect_ray(q)
+	return h["position"] if h else _ground_hit(p, 0.0)
+
+## the top surface at (x, z) (a ray down from high up)
+func _top_at(x: float, z: float) -> float:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 400, z), Vector3(x, -10, z))
+	var h := _world.get_world_3d().direct_space_state.intersect_ray(q)
+	return snappedf((h["position"] as Vector3).y, 0.01) if h else 0.0
+
+func _put_marker(id: String, at: Vector3) -> void:
+	add_obj(id)
+	var o: Array = _d["objs"][_sel]
+	o[1] = snappedf(at.x, 0.1); o[2] = snappedf(at.y, 0.01); o[3] = snappedf(at.z, 0.1)
+	_refresh_obj(_sel)
+
 func _pick(p: Vector2) -> int:
 	var r := _ray(p)
 	var best := -1; var bt := 1e9
@@ -277,7 +298,10 @@ func _press(p: Vector2, down: bool) -> void:
 			_drag_hit0 = h if h != null else _drag_start_obj
 			_push_undo()
 	else:
-		if not _moved and _touch.size() <= 1:              # a tap: select (or deselect)
+		if not _moved and _touch.size() <= 1 and _arm != "":   # a marker is picked: put it where the finger is
+			var h = _surface_hit(p)
+			if h != null: _put_marker(_arm, h)
+		elif not _moved and _touch.size() <= 1:              # a tap: select (or deselect)
 			_sel = _pick(p); _update_sel()
 		_press_obj = -1
 
@@ -291,6 +315,12 @@ func _drag(p: Vector2, rel: Vector2) -> void:
 		if _tool == "rotate":
 			var a := _drag_start_yaw - (p.x - _press_pos.x) * 0.6
 			o[4] = fposmod(round(a / 15.0) * 15.0 if _snap else round(a), 360.0)   # (15° 맞춤 off: any whole degree)
+		elif MapKit.is_marker(String(o[0])):              # spawns / sites follow the finger over every surface
+			var hs = _surface_hit(p)
+			if hs != null:
+				var D := MapGround.dims(_d)
+				o[1] = clampf(snappedf((hs as Vector3).x, 0.1), -D.x * 0.5, D.x * 0.5); o[3] = clampf(snappedf((hs as Vector3).z, 0.1), -D.y * 0.5, D.y * 0.5)
+				o[2] = snappedf((hs as Vector3).y, 0.01)
 		else:
 			var h = _ground_hit(p, _drag_start_obj.y)
 			if h != null:
@@ -329,6 +359,7 @@ func add_obj(id: String) -> void:
 	if _grid: p.x = round(p.x); p.z = round(p.z)
 	var o := [id, snappedf(p.x, 0.5), 0.0, snappedf(p.z, 0.5), 0.0, 1.0, "", MapKit.default_mode(id)]
 	if id == "ladder": o += [0.0, 0.0, 0.0, 0.0, 3.0]               # (length 3 m)
+	if MapKit.is_marker(id): o[2] = _top_at(float(o[1]), float(o[3]))   # on the roof / deck / hill below
 	_d["objs"].append(o)
 	var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
 	_sel = _d["objs"].size() - 1
@@ -404,6 +435,7 @@ func _build_ui(nm: String) -> void:
 		_view_box.add_child(b)
 	_hint = WorkshopScreen.label("한 손가락: 화면 회전 · 두 손가락: 이동 / 확대·축소\nS펜·손가락: 탭 = 선택 · 선택한 것을 끌면 옮기기 (회전 도구: 좌우로 끌기)", 13, FG)
 	_hint.position = Vector2(290, 650); add_child(_hint)
+	_hint_text()
 
 	var right := WorkshopScreen.panel(Vector2(1000, 74), Vector2(268, 634)); add_child(right)
 	WorkshopScreen.fit(right, Vector2(1000, 74), Vector2(268, 634), "right")
@@ -430,7 +462,11 @@ func _style_on(b: Button, on: bool) -> void:
 
 func _catalog() -> void:
 	for c in _cat_box.get_children(): c.queue_free()
-	for c in MapKit.CATS:
+	if markers_only:                                  # 스폰·폭탄 구역만: no other objects here
+		_cat = "게임"
+		var fb := WorkshopScreen.button("전체 편집으로", false, 14); fb.custom_minimum_size = Vector2(120, 30); _cat_box.add_child(fb)
+		fb.pressed.connect(func() -> void: Sfx.play("ui"); markers_only = false; _arm = ""; _catalog(); _panel_right(); _hint_text())
+	for c in ([] if markers_only else MapKit.CATS):
 		var b := WorkshopScreen.button(c, c == _cat, 13); b.custom_minimum_size = Vector2(44, 30)   # (16 categories: 4 rows)
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _cat = c; _catalog())
 		_cat_box.add_child(b)
@@ -458,7 +494,15 @@ func _catalog() -> void:
 			cr.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(cr)
 		var l := WorkshopScreen.label(String(MapKit.info(id)["name"]), 13, FG); l.position = Vector2(6, 76); l.size = Vector2(108, 20)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.clip_text = true; b.add_child(l)
-		b.pressed.connect(func() -> void: Sfx.play("ui"); add_obj(id))
+		if MapKit.is_marker(id):                       # spawns / sites: pick, then tap the map (or tap again: in the middle)
+			if _arm == id:
+				for st in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(st, WorkshopScreen.sb(Color(0.3, 0.17, 0.06), ACCENT, 3, 8))
+			b.pressed.connect(func() -> void:
+				Sfx.play("ui")
+				if _arm == id: _arm = ""; add_obj(id)
+				else: _arm = id
+				_catalog(); _hint_text())
+		else: b.pressed.connect(func() -> void: Sfx.play("ui"); _arm = ""; add_obj(id))
 		_cards.add_child(b)
 
 func _row(label: String) -> HBoxContainer:
@@ -565,6 +609,15 @@ func _panel_right() -> void:
 			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; note.custom_minimum_size = Vector2(240, 0); _right.add_child(note)
 		return
 	# nothing selected: the map itself
+	if markers_only:                                  # 스폰·폭탄 구역만 정하는 화면: modes + check
+		_right.add_child(WorkshopScreen.label("스폰·폭탄 구역 정하기", 18, FG))
+		var n := WorkshopScreen.label("맵은 불러온 그대로예요.\n왼쪽 카드를 고르고 맵을 탭해서 놓아요.", 13, MUTED); _right.add_child(n)
+		_modes_block()
+		var ck2 := WorkshopScreen.button("점검 · 봇 길찾기", false, 15); ck2.custom_minimum_size = Vector2(244, 40); _right.add_child(ck2)
+		ck2.pressed.connect(func() -> void: Sfx.play("ui"); check())
+		_check_lbl = WorkshopScreen.label("", 13, MUTED); _check_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_check_lbl.custom_minimum_size = Vector2(244, 0); _right.add_child(_check_lbl)
+		return
 	_right.add_child(WorkshopScreen.label("맵 설정", 18, FG))
 	var D := MapGround.dims(_d)
 	for a in [["가로", "w", D.x], ["세로", "h", D.y]]:            # 30 - 120 m in 10 m steps
@@ -634,14 +687,40 @@ func _panel_right() -> void:
 	if off > 0:                                      # left on the part of the ground a new shape cut away
 		var wl := WorkshopScreen.label("! 땅 밖에 있는 오브젝트 %d개 · 안으로 옮겨 주세요" % off, 13, BAD)
 		wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; wl.custom_minimum_size = Vector2(240, 0); _right.add_child(wl)
-	_right.add_child(WorkshopScreen.label("쓸 수 있는 모드", 16, FG))
-	var md := MapCustom.modes(_d)
-	for m in [["dm", "데스매치 (스폰 2곳 이상)"], ["tdm", "팀 데스매치 (레드·블루 스폰)"], ["bomb", "폭파미션 (스폰 + A·B 사이트)"]]:
-		_right.add_child(WorkshopScreen.label(("✓ " if md[m[0]] else "✕ ") + m[1], 13, OK if md[m[0]] else MUTED))
+	_modes_block()
 	var ck := WorkshopScreen.button("점검 · 봇 길찾기", false, 15); ck.custom_minimum_size = Vector2(244, 40); _right.add_child(ck)
 	ck.pressed.connect(func() -> void: Sfx.play("ui"); check())
 	_check_lbl = WorkshopScreen.label("", 13, MUTED); _check_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_check_lbl.custom_minimum_size = Vector2(244, 0); _right.add_child(_check_lbl)
+
+func _modes_block() -> void:
+	_right.add_child(WorkshopScreen.label("쓸 수 있는 모드", 16, FG))
+	for m in _mode_lines():
+		_right.add_child(WorkshopScreen.label(("✓ " if m[1] else "✕ ") + String(m[0]), 15, OK if m[1] else BAD))
+		var sub := WorkshopScreen.label("   " + String(m[2]), 13, MUTED); _right.add_child(sub)
+
+func _hint_text() -> void:
+	if not is_instance_valid(_hint): return
+	if _arm != "":
+		_hint.text = "'%s' 놓을 곳을 맵에서 탭하세요 (지붕·2층·언덕 위도 돼요)\n같은 카드를 한 번 더 누르면 그만 놓기 · 놓은 것은 끌어서 옮기기" % MapKit.info(_arm).get("name", "")
+		_hint.add_theme_color_override("font_color", ACCENT)
+	else:
+		_hint.text = ("왼쪽에서 스폰·폭탄 구역을 고르고 맵을 탭해서 놓아요\n" if markers_only else "") + "한 손가락: 화면 회전 · 두 손가락: 이동 / 확대·축소\nS펜·손가락: 탭 = 선택 · 선택한 것을 끌면 옮기기"
+		_hint.add_theme_color_override("font_color", FG)
+
+## each mode: ok, or what is missing
+func _mode_lines() -> Array:
+	var c := MapCustom.counts(_d)
+	var sp: int = c["sp_red"] + c["sp_blue"] + c["sp_ffa"]
+	var team := []
+	if c["sp_red"] == 0: team.append("레드 스폰 없음")
+	if c["sp_blue"] == 0: team.append("블루 스폰 없음")
+	var bomb := team.duplicate()
+	if c["site_a"] == 0: bomb.append("A 사이트 없음")
+	if c["site_b"] == 0: bomb.append("B 사이트 없음")
+	return [["데스매치", sp >= 2, "스폰 %d곳" % sp if sp >= 2 else "스폰 2곳 이상 필요 (지금 %d)" % sp],
+		["팀 데스매치", team.is_empty(), "레드 %d · 블루 %d" % [c["sp_red"], c["sp_blue"]] if team.is_empty() else " · ".join(team)],
+		["폭파미션", bomb.is_empty(), "A·B 사이트 있음" if bomb.is_empty() else " · ".join(bomb)]]
 
 ## bake the navmesh exactly like the game (from solid colliders) and walk between every spawn / site
 func check() -> Dictionary:

@@ -99,7 +99,19 @@ func _card(it: Dictionary) -> Control:
 	tag.position = Vector2(8, 2); tp.add_child(tag); b.add_child(tp)
 	var nm := WorkshopScreen.label(String(it["name"]), 17, FG); nm.position = Vector2(10, 110); nm.size = Vector2(140, 24)
 	nm.clip_text = true; b.add_child(nm)
-	var info := WorkshopScreen.label(WorkshopScreen.describe(it), 12, MUTED); info.position = Vector2(10, 138); b.add_child(info)
+	if String(it["kind"]) == "map":                 # mode badges (what the sortie lists it under)
+		var x := 10.0
+		var names := MapCustom.mode_names(it["data"])
+		if names.is_empty():
+			var nl := WorkshopScreen.label("스폰 없음", 12, BAD); nl.position = Vector2(10, 140); b.add_child(nl)
+		for n in names:
+			var col: Color = {"데스매치": Color(0.98, 0.78, 0.25), "팀전": Color(0.3, 0.55, 1.0), "폭파": Color(1.0, 0.55, 0.15)}[n]
+			var bp := Panel.new(); bp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bp.add_theme_stylebox_override("panel", WorkshopScreen.sb(Color(0, 0, 0, 0), col, 1, 6))
+			var bl := WorkshopScreen.label(n, 11, col); bl.position = Vector2(6, 1); bp.add_child(bl)
+			bp.size = Vector2(12 + n.length() * 11, 20); bp.position = Vector2(x, 140); b.add_child(bp); x += bp.size.x + 4
+	else:
+		var info := WorkshopScreen.label(WorkshopScreen.describe(it), 12, MUTED); info.position = Vector2(10, 138); b.add_child(info)
 	b.pressed.connect(func() -> void: Sfx.play("ui"); _sel = id; _code = ""; _refresh())
 	return b
 
@@ -334,8 +346,8 @@ static func describe(it: Dictionary) -> String:
 		"map":
 			var md := MapCustom.modes(it["data"])
 			var ms := []
-			for k in [["dm", "데스"], ["tdm", "팀데스"], ["bomb", "폭파"]]: if md[k[0]]: ms.append(k[1])
-			return "%d×%dm · %s" % [MapGround.dims(it["data"]).x, MapGround.dims(it["data"]).y, " ".join(ms) if ms.size() else "스폰 없음"]
+			ms = MapCustom.mode_names(it["data"])
+			return "%d×%dm · %s" % [MapGround.dims(it["data"]).x, MapGround.dims(it["data"]).y, " · ".join(ms) if ms.size() else "스폰 없음 · 출격 목록에 안 나와요"]
 		"gun":
 			var b := String(it["data"].get("base", "m4"))
 			return "%s 성능" % Weapons.W.get(b, Weapons.W["m4"])["name"]

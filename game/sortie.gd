@@ -232,7 +232,7 @@ static func custom_maps(k: String) -> Array:
 		var d: Dictionary = it["data"]
 		if not MapCustom.modes(d).get(key, false): continue
 		out.append({"id": it["id"], "name": it["name"], "en": "제작 맵", "size": "%d×%dm · 내 맵" % [MapGround.dims(d).x, MapGround.dims(d).y],
-			"tag": "오브젝트 %d개" % (d.get("objs", []) as Array).size(), "ready": true, "ground": Color("3a3b3d"), "rects": MapCustom.card_rects(d)})
+			"tag": " · ".join(MapCustom.mode_names(d)), "ready": true, "ground": Color("3a3b3d"), "rects": MapCustom.card_rects(d)})
 	return out
 
 ## the same map card the sortie screen shows (for the multiplayer room): `on_pick` gets the map id
