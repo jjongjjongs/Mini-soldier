@@ -745,7 +745,7 @@ func check() -> Dictionary:
 		if is_instance_valid(_check_lbl): _check_lbl.text = "스폰을 2곳 이상 놓으면 점검할 수 있어요"
 		return {"ok": false, "bad": []}
 	var nm := NavigationMesh.new()
-	nm.cell_size = 0.25; nm.cell_height = 0.25; nm.agent_radius = 0.5; nm.agent_height = 1.8; nm.agent_max_climb = 0.25; nm.agent_max_slope = 40.0
+	nm.cell_size = 0.25; nm.cell_height = 0.25; nm.agent_radius = 0.5; nm.agent_height = 1.8; nm.agent_max_climb = 0.5; nm.agent_max_slope = 40.0
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	_objs_root.navigation_mesh = nm
 	_objs_root.bake_navigation_mesh(false)

@@ -73,7 +73,7 @@ func _env(bg: Color, ambient: Color, amb_e: float, sun_rot: Vector3, sun_col: Co
 func _bake() -> void:
 	var nm := NavigationMesh.new()
 	nm.cell_size = 0.25; nm.cell_height = 0.25
-	nm.agent_radius = 0.5; nm.agent_height = 1.8; nm.agent_max_climb = 0.4; nm.agent_max_slope = 40.0
+	nm.agent_radius = 0.5; nm.agent_height = 1.8; nm.agent_max_climb = 0.5; nm.agent_max_slope = 40.0
 	nav.navigation_mesh = nm
 	nav.bake_navigation_mesh(false)
 
