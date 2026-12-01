@@ -43,7 +43,7 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	var good: Array[Vector3] = []
-	good.assign(SpawnUtil.grounded(get_world_3d(), _spawns)); _spawns = good
+	good.assign(SpawnUtil.grounded(get_world_3d(), SpawnUtil.settle(get_world_3d(), _spawns))); _spawns = good
 	if Net.active():
 		_net = NetPvP.new().setup(self, player); add_child(_net)       # LAN: people + the room's AI
 		player.global_position = _free_spawn()

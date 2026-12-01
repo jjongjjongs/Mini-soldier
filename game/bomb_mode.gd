@@ -106,7 +106,7 @@ func _ready() -> void:
 func _spawn_k(sp: Array, k: int) -> Vector3:
 	var n := sp.size()
 	if k < n: return sp[k]
-	return ((sp[k % n] as Vector3) + (sp[(k + 1) % n] as Vector3)) * 0.5
+	return SpawnUtil.near(get_world_3d(), sp[k % n], get_tree().get_nodes_in_group("combatant"))   # beside one (not halfway: other floor / mid-air)
 
 func _make_bot(team: int, nm: String, tint: Color, net_id := 0) -> BotPlayer:
 	var b := BotPlayer.new()
@@ -179,12 +179,17 @@ func _members(team: int) -> Array:
 func _alive(team: int) -> Array:
 	return _members(team).filter(func(n): return n.alive)
 
+var _settled := false
 func _start_round() -> void:
 	round_no += 1
 	state = "prep"; t = PREP
 	bomb_state = "carried"; plant_prog = 0.0; defuse_prog = 0.0; defuser = null
 	_bomb_vis.visible = false; _bomb_tag.visible = false; _bomb_light.visible = false
 	var def_team := 1 - att_team
+	if not _settled:                               # (once the map's colliders are in) spawns in the air -> onto the floor under them
+		_settled = true
+		for side in ["att", "def"]:
+			var st: Array[Vector3] = []; st.assign(SpawnUtil.settle(get_world_3d(), info[side])); info[side] = st
 	var att_sp: Array = info["att"]; var def_sp: Array = info["def"]
 	var k := 0
 	for n in _members(att_team):

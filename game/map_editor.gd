@@ -77,6 +77,7 @@ func _ready() -> void:
 	_d = {"size": 60, "w": 60, "h": 60, "shape": "rect", "floor": "conc", "theme": "city", "objs": []}
 	if not it.is_empty(): _d.merge((it["data"] as Dictionary).duplicate(true), true)
 	ModelLib.map_meta = _d.get("models", {})
+	tree_exiting.connect(func() -> void: ModelLib.map_meta = {})
 	_build_world()
 	_build_ui(String(it.get("name", Workshop.next_name("map"))))
 	_rebuild()

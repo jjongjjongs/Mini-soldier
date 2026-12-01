@@ -39,6 +39,7 @@ func _ready() -> void:
 		else: _list())
 	var tt := WorkshopScreen.label("모델 불러오기", 26, FG); tt.position = Vector2(144, 14); tt.name = "Title"; add_child(tt)
 	ModelLib.ask_permission()
+	ModelLib.map_meta = {}
 	_list()
 
 func _clear() -> void:

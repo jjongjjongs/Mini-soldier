@@ -253,8 +253,9 @@ static func metas() -> Dictionary:
 					var d = JSON.parse_string(FileAccess.get_file_as_string(dir() + f))
 					if d is Dictionary: _meta[f.get_basename()] = d
 	var out := _meta.duplicate()
-	for k in map_meta:
-		if not out.has(k): out[k] = map_meta[k]
+	for k in map_meta:                               # the map's own copy wins: it keeps the size / turn it was made with
+		if map_meta[k] is Dictionary and (map_meta[k] as Dictionary).has("set"): out[k] = map_meta[k]
+		elif not out.has(k): out[k] = map_meta[k]
 	return out
 
 static func reload() -> void: _meta.clear(); _scenes.clear()

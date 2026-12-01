@@ -10,6 +10,19 @@ static func grounded(world: World3D, pts: Array) -> Array:
 		if not h.is_empty(): ok.append(p)
 	return ok if not ok.is_empty() else pts
 
+## a spawn point in the air (above a roof / over a drop / left from an older size of a model) is moved down onto
+## the first floor under it; one with nothing under it at all is dropped (unless every point is like that)
+static func settle(world: World3D, pts: Array) -> Array:
+	var space := world.direct_space_state
+	var out := []
+	for p in pts:
+		var v: Vector3 = p
+		var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(v + Vector3(0, 0.3, 0), v + Vector3(0, -300, 0)))
+		if h.is_empty(): continue
+		var fy: float = (h["position"] as Vector3).y
+		out.append(Vector3(v.x, fy + 1.0, v.z) if v.y - fy > 1.6 else v)
+	return out if not out.is_empty() else pts
+
 ## anyone below every floor of the map (tunnels are at -3) has fallen out
 const KILL_Y := -12.0
 
