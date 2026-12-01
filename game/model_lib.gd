@@ -204,7 +204,7 @@ static func fit(raw: AABB, s: Dictionary) -> Transform3D:
 	var b := Basis.from_euler(Vector3(deg_to_rad(float(s.get("rx", 0))), deg_to_rad(float(s.get("ry", 0))), 0))
 	var rb: AABB = Transform3D(b, Vector3.ZERO) * raw
 	var h := float(s.get("height", 0.0))
-	var k := h / maxf(rb.size.y, 0.001) if h > 0.0 else 1.0
+	var k := h / maxf(rb.size.y, 0.001) if h > 0.0 else float(s.get("unit", 1.0))      # set height, else the file's unit
 	var bs := b.scaled(Vector3.ONE * k)
 	var sb: AABB = Transform3D(bs, Vector3.ZERO) * raw
 	var off := Vector3(-sb.get_center().x, -sb.position.y if bool(s.get("floor", true)) else 0.0, -sb.get_center().z)

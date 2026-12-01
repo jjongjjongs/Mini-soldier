@@ -15,7 +15,7 @@ const WARN := Color(0.98, 0.78, 0.3)
 var _body: Control
 var _src := {}                      # the scanned file being set up
 var _res := {}                      # ModelLib.load_source result
-var _set := {"height": 0.0, "rx": 0, "ry": 0, "col": "box", "floor": true, "light": false}
+var _set := {"height": 0.0, "unit": 1.0, "rx": 0, "ry": 0, "col": "box", "floor": true, "light": false}
 var _name: LineEdit
 var _vp: SubViewport
 var _cam: Camera3D
@@ -25,6 +25,7 @@ var _pitch := -0.35
 var _dist := 8.0
 var _right: VBoxContainer
 var _busy: Label
+var _raw_big := 0.0                 # the file's longest side in its own units (m in glTF)
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -107,9 +108,9 @@ func _open(f: Dictionary) -> void:
 	if not r.get("ok", false):
 		_list(); WorkshopScreen.toast(self, String(r.get("err", "불러오지 못했어요"))); return
 	_src = f; _res = r
-	_set = {"height": 0.0, "rx": 0, "ry": 0, "col": "box", "floor": true, "light": false}
+	_set = {"height": 0.0, "unit": 1.0, "rx": 0, "ry": 0, "col": "box", "floor": true, "light": false}
 	var raw := ModelLib.aabb(r["node"])
-	if raw.size.y > 40.0 or raw.size.y < 0.05: _set["height"] = 2.0       # (centimetre / kilometre units: start at 2 m)
+	_raw_big = maxf(raw.size.x, maxf(raw.size.y, raw.size.z))          # (never resized on its own: a map can be 100 m tall)
 	_setup()
 
 func _setup() -> void:
@@ -149,8 +150,12 @@ func _setup() -> void:
 	WorkshopScreen.fit(right, Vector2(868, 76), Vector2(396, 628), "right")
 	_right = VBoxContainer.new(); _right.position = Vector2(14, 10); _right.size = Vector2(368, 608); _right.add_theme_constant_override("separation", 7); right.add_child(_right)
 	_apply(); _panel()
+	_frame()
+
+## the camera back far enough to see the whole model (and the 1.8 m figure)
+func _frame() -> void:
 	var s := (_pivot.transform * ModelLib.aabb(_res["node"])).size
-	_dist = clampf(maxf(s.length(), 2.5) * 1.5 + 2.0, 4.0, 400.0); _place_cam()
+	_dist = clampf(maxf(s.length(), 2.5) * 1.5 + 2.0, 4.0, 600.0); _place_cam()
 
 func _apply() -> void:
 	var raw := ModelLib.aabb(_res["node"])
@@ -205,10 +210,19 @@ func _panel() -> void:
 	_right.add_child(WorkshopScreen.label("크기 (높이를 맞춤) · 지금 %.1f × %.1f × %.1f m" % [b.size.x, b.size.y, b.size.z], 15, MUTED))
 	var h1 := _row()
 	var cur := b.size.y
-	_btn(h1, "－", false, 48, func() -> void: _set["height"] = maxf(0.1, snappedf(cur - (0.5 if cur > 2.0 else 0.1), 0.1)); _apply(); _panel(); _place_cam(), 20)
+	_btn(h1, "－", false, 48, func() -> void: _set["height"] = maxf(0.1, snappedf(cur - (maxf(0.5, snappedf(cur * 0.05, 0.5)) if cur > 2.0 else 0.1), 0.1)); _apply(); _panel(); _place_cam(), 20)
 	var hv := WorkshopScreen.label("높이 %.1f m" % cur, 19, FG); hv.custom_minimum_size = Vector2(120, 0); hv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h1.add_child(hv)
-	_btn(h1, "＋", false, 48, func() -> void: _set["height"] = snappedf(cur + (0.5 if cur >= 2.0 else 0.1), 0.1); _apply(); _panel(); _place_cam(), 20)
+	_btn(h1, "＋", false, 48, func() -> void: _set["height"] = snappedf(cur + (maxf(0.5, snappedf(cur * 0.05, 0.5)) if cur >= 2.0 else 0.1), 0.1); _apply(); _panel(); _place_cam(), 20)
 	_btn(h1, "원본 크기", float(_set["height"]) == 0.0, 124, func() -> void: _set["height"] = 0.0; _apply(); _panel(); _place_cam())
+	# 단위: glTF is metres, but files made in centimetres / millimetres / inches come in 100x too big or too small
+	var hu := _row()
+	var ul := WorkshopScreen.label("단위", 15, MUTED); ul.custom_minimum_size = Vector2(40, 0); hu.add_child(ul)
+	for u in [[0.01, "÷100"], [0.1, "÷10"], [1.0, "원본(m)"], [10.0, "×10"], [100.0, "×100"]]:
+		var uv: float = u[0]
+		_btn(hu, u[1], is_equal_approx(float(_set["unit"]), uv) and float(_set["height"]) == 0.0, 54 if uv != 1.0 else 70, func() -> void: _set["unit"] = uv; _set["height"] = 0.0; _apply(); _panel(); _frame(), 14)
+	var big := _raw_big * float(_set["unit"])
+	if float(_set["height"]) == 0.0 and (big > 300.0 or big < 0.3):
+		_right.add_child(WorkshopScreen.label(("너무 커요: 센티미터로 만든 파일이면 ÷100" if big > 300.0 else "너무 작아요: 다른 단위로 만든 파일이면 ×10 / ×100"), 14, WARN))
 	_right.add_child(WorkshopScreen.label("방향 · 바닥", 15, MUTED))
 	var h2 := _row()
 	_btn(h2, "↻ 세우기 90°", false, 118, func() -> void: _set["rx"] = (int(_set["rx"]) + 90) % 360; _apply(); _panel(); _place_cam())
