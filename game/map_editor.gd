@@ -745,7 +745,7 @@ func _panel_right() -> void:
 		_modes_block()
 		_marker_list()
 		var ck2 := WorkshopScreen.button("점검 · 봇 길찾기", false, 15); ck2.custom_minimum_size = Vector2(244, 40); _right.add_child(ck2)
-		ck2.pressed.connect(func() -> void: Sfx.play("ui"); check())
+		ck2.pressed.connect(func() -> void: Sfx.play("ui"); _full_check())
 		_check_lbl = WorkshopScreen.label("", 13, MUTED); _check_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_check_lbl.custom_minimum_size = Vector2(244, 0); _right.add_child(_check_lbl)
 		return
@@ -820,7 +820,7 @@ func _panel_right() -> void:
 		wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; wl.custom_minimum_size = Vector2(240, 0); _right.add_child(wl)
 	_modes_block()
 	var ck := WorkshopScreen.button("점검 · 봇 길찾기", false, 15); ck.custom_minimum_size = Vector2(244, 40); _right.add_child(ck)
-	ck.pressed.connect(func() -> void: Sfx.play("ui"); check())
+	ck.pressed.connect(func() -> void: Sfx.play("ui"); _full_check())
 	_check_lbl = WorkshopScreen.label("", 13, MUTED); _check_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_check_lbl.custom_minimum_size = Vector2(244, 0); _right.add_child(_check_lbl)
 
@@ -873,6 +873,48 @@ func _mode_lines() -> Array:
 	return [["데스매치", sp >= 2, "스폰 %d곳" % sp if sp >= 2 else "스폰 2곳 이상 필요 (지금 %d)" % sp],
 		["팀 데스매치", team.is_empty(), "레드 %d · 블루 %d" % [c["sp_red"], c["sp_blue"]] if team.is_empty() else " · ".join(team)],
 		["폭파미션", bomb.is_empty(), "A·B 사이트 있음" if bomb.is_empty() else " · ".join(bomb)]]
+
+func _full_check() -> void:
+	check()
+	if is_instance_valid(_check_lbl): _check_lbl.text += "\n● 스폰 세워보기 중…"
+	var bad := await stand_check()
+	if not is_instance_valid(_check_lbl): return
+	_check_lbl.text = _check_lbl.text.replace("\n● 스폰 세워보기 중…", "")
+	if bad.is_empty():
+		_check_lbl.text += "\n● 모든 스폰에 캐릭터가 제대로 서요"
+	else:
+		_check_lbl.text += "\n● 스폰 문제 %d곳:\n  " % bad.size() + "\n  ".join(bad.map(func(x): return x[1]).slice(0, 5))
+		_check_lbl.add_theme_color_override("font_color", BAD)
+
+## 스폰 세워보기: a soldier-sized body is dropped at every spawn exactly as a match does (1 m above the marker) and
+## left to physics for a second; one that does not end up standing on the marker's floor (pushed up out of a wall
+## or slab, fallen through, landed on something else) is listed with where it ended
+func stand_check() -> Array:
+	var bad := []
+	var bodies := []
+	for i in _d["objs"].size():
+		var o: Array = _d["objs"][i]
+		if not String(o[0]).begins_with("sp_"): continue
+		var b := CharacterBody3D.new(); b.collision_layer = 0; b.collision_mask = 3
+		var cs := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.4 * Soldier.WORLD; cap.height = 2.15 * Soldier.WORLD
+		cs.shape = cap; cs.position = Vector3(0, 1.075 * Soldier.WORLD, 0); b.add_child(cs)
+		_world.add_child(b); b.global_position = Vector3(float(o[1]), float(o[2]) + 1.0, float(o[3]))
+		bodies.append([b, i])
+	for f in 75:
+		await get_tree().physics_frame
+		for e in bodies:
+			var b: CharacterBody3D = e[0]
+			if not b.is_on_floor(): b.velocity.y -= 22.0 / 60.0
+			else: b.velocity.y = 0.0
+			b.move_and_slide()
+	for e in bodies:
+		var b: CharacterBody3D = e[0]; var o: Array = _d["objs"][e[1]]
+		var y := b.global_position.y; var want := float(o[2])
+		if absf(y - want) > 0.6 or not b.is_on_floor():
+			var why := "위로 밀려남 (벽·바닥 안에 놓였어요)" if y > want + 0.6 else ("아래로 떨어짐 (바닥이 없어요)" if y < want - 0.6 else "바닥에 못 섬")
+			bad.append([e[1], "%s %.1fm → %.1fm %s" % [MapKit.info(String(o[0]))["name"], want, y, why]])
+		b.queue_free()
+	return bad
 
 ## bake the navmesh exactly like the game (from solid colliders) and walk between every spawn / site
 func check() -> Dictionary:
