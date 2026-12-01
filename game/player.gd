@@ -174,6 +174,7 @@ func _build() -> void:
 	add_child(_muzzle)
 	_col = CollisionShape3D.new()
 	_shape = CapsuleShape3D.new(); _shape.radius = 0.4; _shape.height = 2.15
+	StepUp.setup(self)
 	_col.shape = _shape; _col.position = Vector3(0, 1.075, 0)
 	add_child(_col)
 	_aim = GrenadeAim.new()
@@ -254,6 +255,7 @@ func _physics_process(delta: float) -> void:
 				_steps.jumped(self, true)
 	else:
 		velocity.y -= GRAVITY * delta
+	if la == null: StepUp.step(self, delta)                   # real stairs / kerbs: up a step instead of stopping
 	move_and_slide()
 	_steps.update(self, delta, true)
 

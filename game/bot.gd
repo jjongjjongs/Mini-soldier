@@ -382,6 +382,7 @@ func _ready() -> void:
 	add_child(_muzzle)
 	var col := CollisionShape3D.new()
 	var cs := CapsuleShape3D.new(); cs.radius = 0.4; cs.height = 2.15
+	StepUp.setup(self)
 	col.shape = cs; col.position = Vector3(0, 1.075, 0)
 	add_child(col)
 	_agent = NavigationAgent3D.new()
@@ -522,6 +523,7 @@ func _physics_process(delta: float) -> void:
 	if not _ladder_step():
 		if not is_on_floor():
 			velocity.y -= GRAVITY * delta
+		StepUp.step(self, delta)
 	move_and_slide()
 	_steps.update(self, delta)
 
