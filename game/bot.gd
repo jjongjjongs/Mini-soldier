@@ -53,6 +53,14 @@ var last_shot_t := -99.0     # radar: enemies show briefly after they fire
 var frozen := false            # round prep: can't move or shoot
 var busy := false              # planting / defusing: stand still
 var objective := Vector3.INF   # where to go when not fighting
+var obj_route := PackedVector3Array()   # optional: walk these first (in order), then to the objective
+var _obj_i := 0
+func set_route(r: PackedVector3Array) -> void:
+	obj_route = r; _obj_i = 0
+	var nd := INF                                              # pick it up where we are (a re-assignment mid-way)
+	for i in r.size():
+		var d := r[i].distance_to(global_position)
+		if d < nd: nd = d; _obj_i = i
 var engage_range := 0.0        # > 0: only chase enemies this close or in sight        # some bots close in for the knife when a target is near
 # grenades: lob one at a mid-range target (more likely when it's behind cover)
 const NADE_MIN := 7.0
@@ -162,11 +170,16 @@ func _wander(delta: float) -> void:
 	if _reload_t > 0.0:
 		_reload_t -= delta
 		if _reload_t <= 0.0: _ammo[wid] = int(Weapons.get_w(wid)["mag"])
+	# the routes have just been worked out: take one and drop the old-style roam goal
+	if team != -1 and route_i < 0 and Lanes.sets.has("team"):
+		_pick_lane()
+		if _goal_mem == -1: _goal = Vector3.INF; _via = Vector3.INF
 	# chase what we know - but a far-off fight in another lane does not pull us out of ours
 	var latest := -1; var lt := -1.0
 	for k in _mem.keys():
 		var mp: Vector3 = _mem[k]["pos"]
-		var near := mp.distance_to(global_position) < 22.0 or _lane_of(mp) == lane or roam_pts.is_empty()
+		var near := mp.distance_to(global_position) < 22.0 or roam_pts.is_empty() or \
+			(Lanes.dist_to("team", route_i, mp) < 14.0 if route_i >= 0 else _lane_of(mp) == lane)
 		if near and float(_mem[k]["t"]) > lt: lt = float(_mem[k]["t"]); latest = k
 	if latest != -1 and latest != _goal_mem:
 		_goal_mem = latest; _goal = _mem[latest]["pos"]; _via = Vector3.INF
@@ -199,12 +212,44 @@ func _lane_band() -> float:
 	var zmin := 1e9; var zmax := -1e9
 	for q in roam_pts: zmin = minf(zmin, q.z); zmax = maxf(zmax, q.z)
 	return maxf((zmax - zmin) / 6.0, 4.0)
+## lanes (Lanes, found from the map): each life a bot takes the team's route with the fewest teammates on it and walks
+## it toward the enemy side, back again at the far end. (Old way, while the routes are not worked out yet / none:
+## a band of the map, north / middle / south.)
+var route_i := -1               # which of Lanes.sets["team"]
+const LANE_ENGAGE := 26.0       # on a route: enemies closer than this are fought wherever they are
+var _rdir := 1                  # +1 / -1 along it: toward the enemy (flips at the ends)
 func _pick_lane() -> void:
 	var r := randf()
 	lane = -1 if r < 0.35 else (1 if r < 0.7 else 0)
 	_push = -signf(global_position.x) if absf(global_position.x) > 3.0 else (1.0 if randf() < 0.5 else -1.0)
+	route_i = -1
+	var ls: Array = Lanes.sets.get("team", [])
+	if team == -1 or ls.is_empty(): return
+	var use := []; use.resize(ls.size()); use.fill(0)
+	for b in get_tree().get_nodes_in_group("bots"):
+		if b != self and b.team == team and b.route_i >= 0 and b.route_i < ls.size(): use[b.route_i] += 1
+	var best := 0
+	for i in ls.size():
+		if use[i] < use[best] or (use[i] == use[best] and randf() < 0.5): best = i
+	route_i = best; _rdir = int(Lanes.fwd.get(team, 1))
 
 func _roam_point() -> Vector3:
+	if team != -1 and route_i < 0 and Lanes.sets.has("team"): _pick_lane()           # (routes just came in)
+	if team != -1 and route_i >= 0:
+		var wp: PackedVector3Array = (Lanes.sets["team"] as Array)[route_i]
+		var near := 0; var nd := INF
+		for i in wp.size():
+			var d := wp[i].distance_to(global_position)
+			if d < nd: nd = d; near = i
+		if nd > 12.0: return wp[near]                                               # off the route: back onto it
+		var nx := near + _rdir * 2
+		if nx < 0 or nx >= wp.size():                                               # at an end: turn round
+			_rdir = -_rdir; nx = clampi(near + _rdir * 2, 0, wp.size() - 1)
+		return wp[nx]
+	if team == -1 and not Lanes.spots.is_empty():                                  # free-for-all: anywhere on the map
+		for tries in 10:
+			var p: Vector3 = Lanes.spots[randi() % Lanes.spots.size()]
+			if p.distance_to(global_position) > 15.0: return p
 	if roam_pts.is_empty(): return global_position
 	var mine: Array = []
 	for q in roam_pts:
@@ -514,7 +559,12 @@ func _physics_process(delta: float) -> void:
 	elif objective != Vector3.INF:
 		var tf := objective - global_position; tf.y = 0.0
 		if tf.length() > 1.4 and not (tf.length() < 3.0 and _agent.is_navigation_finished()):   # (a prop on the spot: close enough)
-			_move_to(objective, tf)
+			var dest := objective
+			while _obj_i < obj_route.size() - 2:                  # a given way there (bomb: attackers split over the routes to the site)
+				var w: Vector3 = obj_route[_obj_i]
+				if Vector2(w.x - global_position.x, w.z - global_position.z).length() < 3.5: _obj_i += 1
+				else: dest = w; break
+			_move_to(dest, Vector3(dest.x - global_position.x, 0, dest.z - global_position.z))
 			_unstick(delta)
 			var mv := Vector3(velocity.x, 0, velocity.z)
 			if mv.length() > 0.1: look_at(global_position + mv, Vector3.UP)
@@ -677,6 +727,11 @@ func _clear_to(to: Vector3) -> bool:
 func _engaged() -> bool:
 	if _target == null or not _alive_of(_target):
 		return false
+	if objective == Vector3.INF and route_i >= 0:
+		# on a route: fight what is close, what is on our way and whoever is shooting us - a far-off enemy seen across
+		# the map on another route is not worth leaving ours for (that route's bots deal with it)
+		if _hit_t < 2.5 or global_position.distance_to(_target.global_position) <= LANE_ENGAGE: return true
+		return Lanes.dist_to("team", route_i, _target.global_position) < 12.0
 	if objective == Vector3.INF or engage_range <= 0.0:
 		return true
 	var d := global_position.distance_to(_target.global_position)

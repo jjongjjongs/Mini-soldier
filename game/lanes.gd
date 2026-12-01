@@ -1,4 +1,5 @@
 class_name Lanes
+extends Node
 ## Routes between the two teams, found from the map itself (no hand work, any map). The shortest walk from one side's
 ## spawns to the other's is lane 1; then every spot the map analysis knows (cover, chokes, high ground, open ground) is
 ## tried as a "go by here" point: the walk spawn -> spot -> other spawn. The one that shares least of its way with the
@@ -10,7 +11,55 @@ const NEAR := 6.0               # a route point this close to a found lane = "th
 const SAME := 0.3               # sharing more than this much of its length with found lanes: not a new lane
 const LONGER := 2.0             # at most this much longer than the shortest way
 
-static var lanes: Array = []    # [PackedVector3Array waypoints from `from` to `to`]
+static var lanes: Array = []    # [PackedVector3Array waypoints from `from` to `to`] (last find)
+static var sets := {}           # key -> lanes: "team" (red side -> blue side / attackers' side -> defenders'), "A" / "B" (attackers -> site)
+static var fwd := {0: 1, 1: -1} # team -> which way along the "team" lanes is toward the enemy
+static var version := 0         # +1 each time a set of routes is ready (modes hand them out again)
+static var spots: Array = []    # free-for-all roaming: map-analysis spots spread over the whole map
+
+## a mode asks for its routes once the spawns are known: {key: [from, to]}; worked out on the next frames (after the
+## navmesh and the map analysis are in) by a node under the scene; until then bots roam the old way
+static func request(scene: Node, jobs: Dictionary) -> void:
+	sets.clear(); spots.clear()
+	var old := scene.get_node_or_null("Lanes")
+	if old: old.queue_free(); old.name = "LanesOld"
+	var n := Lanes.new(); n.name = "Lanes"; n.set_meta("jobs", jobs); scene.add_child(n)
+
+func _ready() -> void:
+	var map: RID = get_viewport().world_3d.navigation_map
+	while NavigationServer3D.map_get_iteration_id(map) == 0 or MapIntel.points.is_empty():
+		await get_tree().physics_frame
+		if not is_inside_tree(): return
+	await get_tree().physics_frame
+	var pts: Array = MapIntel.points.map(func(q): return q["p"])
+	var sp: Array = []
+	for p in pts:
+		var far := true
+		for k in sp: if (k as Vector3).distance_to(p) < 9.0: far = false; break
+		if far: sp.append(p)
+	spots = sp
+	var jobs: Dictionary = get_meta("jobs")
+	for key in jobs:
+		var j: Array = jobs[key]
+		var t0 := Time.get_ticks_msec()
+		var found := find(map, j[0], j[1], pts).duplicate()
+		sets[key] = found
+		version += 1
+		print("LANES %s: %d (%s m) in %d ms" % [key, found.size(), ", ".join(found.map(func(w): return str(roundi(_len(w))))), Time.get_ticks_msec() - t0])
+		await get_tree().physics_frame
+
+static func mid(a: Array) -> Vector3:
+	var s := Vector3.ZERO
+	for p in a: s += p
+	return s / maxf(a.size(), 1)
+
+## the lane (of `key`) whose route passes closest to p, and how close
+static func dist_to(key: String, i: int, p: Vector3) -> float:
+	var arr: Array = sets.get(key, [])
+	if i < 0 or i >= arr.size(): return INF
+	var best := INF
+	for q in arr[i]: best = minf(best, Vector2(q.x - p.x, q.z - p.z).length() + absf(q.y - p.y))
+	return best
 
 static func _route(map: RID, pts: Array) -> PackedVector3Array:
 	var r := PackedVector3Array()

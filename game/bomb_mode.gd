@@ -191,6 +191,10 @@ func _start_round() -> void:
 		for side in ["att", "def"]:
 			var st: Array[Vector3] = []; st.assign(SpawnUtil.settle(get_world_3d(), info[side])); info[side] = st
 	var att_sp: Array = info["att"]; var def_sp: Array = info["def"]
+	if not Lanes.sets.has("team") and get_node_or_null("Lanes") == null:   # routes: attackers' side -> defenders' / each site
+		Lanes.request(self, {"team": [Lanes.mid(att_sp), Lanes.mid(def_sp)],
+			"A": [Lanes.mid(att_sp), _site_center("A")], "B": [Lanes.mid(att_sp), _site_center("B")]})
+	Lanes.fwd = {att_team: 1, 1 - att_team: -1}
 	var k := 0
 	for n in _members(att_team):
 		n.respawn_at(_spawn_k(att_sp, k)); k += 1
@@ -255,6 +259,7 @@ func _process(dt: float) -> void:
 	if state == "over": return
 	if _net and not Net.is_host():
 		_client_tick(dt); return
+	if _lanes_v != Lanes.version and state in ["prep", "live"] and bomb_state == "carried": _assign_objectives()   # (the routes just came in)
 	if _net:
 		_sync_t -= dt
 		if _sync_t <= 0.0:
@@ -434,7 +439,9 @@ func _site_center(s: String) -> Vector3:
 		if np.distance_to(p) < 12.0: p = np + Vector3(0, 0.5, 0)
 	return p
 
+var _lanes_v := -1
 func _assign_objectives() -> void:
+	_lanes_v = Lanes.version
 	var def_team := 1 - att_team
 	var other := "B" if plan_site == "A" else "A"
 	var mid: Vector3 = info.get("mid", Vector3(0, 0.5, -15))
@@ -443,17 +450,26 @@ func _assign_objectives() -> void:
 	match bomb_state:
 		"planted":
 			var i := 0
+			for b in ab + db: b.set_route(PackedVector3Array())
 			for b in ab:
 				var a := TAU * float(i) / maxf(1.0, ab.size())
 				b.objective = bomb_pos + Vector3(cos(a), 0, sin(a)) * 6.0; i += 1
 			for b in db: b.objective = bomb_pos
 		_:
 			var i := 0
+			var to_site: Array = Lanes.sets.get(plan_site, []); var to_other: Array = Lanes.sets.get(other, [])
 			for b in ab:
+				var had: Vector3 = b.objective
 				if i < 3: b.objective = _site_center(plan_site) + _jit(2.5)
 				elif i == 3: b.objective = _site_center(other) + _jit(3.0)
 				else: b.objective = mid + _jit(3.0)
+				# the push onto the site: spread over the different ways there (not all down the shortest one)
+				if had.distance_to(b.objective) > 6.0 or b.obj_route.is_empty():
+					if i < 3 and not to_site.is_empty(): b.set_route(to_site[i % to_site.size()])
+					elif i == 3 and not to_other.is_empty(): b.set_route(to_other[0])
+					else: b.set_route(PackedVector3Array())
 				i += 1
+			for b in db: b.set_route(PackedVector3Array())
 			_defense(db, mid)
 
 func _defense(db: Array, mid: Vector3) -> void:
