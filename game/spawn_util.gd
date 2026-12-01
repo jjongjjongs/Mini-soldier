@@ -10,6 +10,37 @@ static func grounded(world: World3D, pts: Array) -> Array:
 		if not h.is_empty(): ok.append(p)
 	return ok if not ok.is_empty() else pts
 
+## Can a soldier stand at `foot` (a point on a floor)? floor right under it, head room for the whole body, and the
+## body touching no wall / pillar. If not, the nearest spot on the same floor (rings up to 4 m) that can, else null.
+## The editor snaps every spawn it places with this; a match checks its spawns with it too.
+static func stand_spot(space: PhysicsDirectSpaceState3D, foot: Vector3, exclude: Array[RID] = []) -> Variant:
+	if _can_stand(space, foot, exclude): return _floor_under(space, foot, exclude)
+	for r in [0.5, 1.0, 1.5, 2.0, 3.0, 4.0]:
+		var n := int(ceil(TAU * r / 0.6))
+		for i in n:
+			var a := TAU * i / n
+			var q := foot + Vector3(cos(a) * r, 0, sin(a) * r)
+			var f = _floor_under(space, q, exclude)
+			if f == null or absf((f as Vector3).y - foot.y) > 0.45: continue     # another floor: not this one
+			if _can_stand(space, f, exclude): return f
+	return null
+
+static func _floor_under(space: PhysicsDirectSpaceState3D, p: Vector3, exclude: Array[RID]) -> Variant:
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.5, 0), p + Vector3(0, -0.6, 0)); q.exclude = exclude
+	var h := space.intersect_ray(q)
+	if h.is_empty() or (h["normal"] as Vector3).y < 0.7: return null
+	return h["position"]
+
+static var _cap_shape: CapsuleShape3D
+static func _can_stand(space: PhysicsDirectSpaceState3D, foot: Vector3, exclude: Array[RID]) -> bool:
+	var f = _floor_under(space, foot, exclude)
+	if f == null: return false
+	if _cap_shape == null:
+		_cap_shape = CapsuleShape3D.new(); _cap_shape.radius = 0.4 * Soldier.WORLD; _cap_shape.height = 2.15 * Soldier.WORLD
+	var sq := PhysicsShapeQueryParameters3D.new(); sq.shape = _cap_shape; sq.exclude = exclude; sq.collision_mask = 3
+	sq.transform = Transform3D(Basis(), (f as Vector3) + Vector3(0, 1.075 * Soldier.WORLD + 0.06, 0))
+	return space.intersect_shape(sq, 1).is_empty()
+
 ## a spawn point in the air (above a roof / over a drop / left from an older size of a model) is moved down onto
 ## the first floor under it; one with nothing under it at all is dropped (unless every point is like that)
 static func settle(world: World3D, pts: Array) -> Array:
@@ -20,7 +51,8 @@ static func settle(world: World3D, pts: Array) -> Array:
 		var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(v + Vector3(0, 0.3, 0), v + Vector3(0, -300, 0)))
 		if h.is_empty(): continue
 		var fy: float = (h["position"] as Vector3).y
-		out.append(Vector3(v.x, fy + 1.0, v.z) if v.y - fy > 1.6 else v)
+		var f = stand_spot(space, Vector3(v.x, fy, v.z))              # and a spot a soldier fits (no wall / low ceiling)
+		out.append((f as Vector3) + Vector3(0, 1.0, 0) if f != null else Vector3(v.x, fy + 1.0, v.z))
 	return out if not out.is_empty() else pts
 
 ## anyone below every floor of the map (tunnels are at -3) has fallen out

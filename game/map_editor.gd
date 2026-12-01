@@ -335,7 +335,24 @@ func _put_marker(id: String, at: Vector3) -> void:
 	add_obj(id)
 	var o: Array = _d["objs"][_sel]
 	o[1] = snappedf(at.x, 0.1); o[2] = snappedf(at.y, 0.01); o[3] = snappedf(at.z, 0.1)
+	if not _fit_marker(_sel):                           # nowhere to stand there: it is not placed
+		_d["objs"].remove_at(_sel); _objs_root.remove_child(_nodes[_sel]); _nodes[_sel].queue_free(); _nodes.remove_at(_sel)
+		_sel = -1; _update_sel(); return
 	_refresh_obj(_sel)
+
+## a spawn goes where a soldier can really stand on that floor: under it a floor, over it head room, no wall in
+## the body - else the nearest such spot on the same floor (the same test the match uses). A site only needs its floor.
+func _fit_marker(i: int) -> bool:
+	var o: Array = _d["objs"][i]
+	if not String(o[0]).begins_with("sp_"): return true
+	var f = SpawnUtil.stand_spot(_world.get_world_3d().direct_space_state, Vector3(float(o[1]), float(o[2]), float(o[3])), _edge_rids())
+	if f == null:
+		WorkshopScreen.toast(self, "여기는 캐릭터가 설 수 없어요 (벽·낮은 천장) · 다른 곳에 놓아 주세요")
+		return false
+	var moved := Vector2(float(o[1]) - (f as Vector3).x, float(o[3]) - (f as Vector3).z).length() > 0.2
+	o[1] = snappedf((f as Vector3).x, 0.1); o[2] = snappedf((f as Vector3).y, 0.01); o[3] = snappedf((f as Vector3).z, 0.1)
+	if moved: WorkshopScreen.toast(self, "벽에 붙어 있어서 바로 옆 설 수 있는 자리로 옮겼어요")
+	return true
 
 func _pick(p: Vector2) -> int:
 	var r := _ray(p)
@@ -421,6 +438,10 @@ func _press(p: Vector2, down: bool) -> void:
 			if h != null: _put_marker_asking(_arm, h)
 		elif not _moved and _touch.size() <= 1:              # a tap: select (or deselect)
 			_sel = _pick(p); _update_sel()
+		if _moved and _press_obj >= 0 and _press_obj < _d["objs"].size() and String(_d["objs"][_press_obj][0]).begins_with("sp_"):
+			if not _fit_marker(_press_obj):                         # a dragged spawn settles where a soldier fits, else back
+				var o: Array = _d["objs"][_press_obj]; o[1] = _drag_start_obj.x; o[2] = _drag_start_obj.y; o[3] = _drag_start_obj.z
+			_refresh_obj(_press_obj)
 		_press_obj = -1
 
 func _drag(p: Vector2, rel: Vector2) -> void:
