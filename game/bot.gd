@@ -561,9 +561,14 @@ func _unstick(delta: float, dest := Vector3.INF) -> void:
 				for pp in path:
 					acc += prev.distance_to(pp); prev = pp
 					if acc >= 2.0: to = pp; break
-				if to == Vector3.INF or to.distance_to(global_position) > 4.0:
+				if to == Vector3.INF or to.distance_to(global_position) > 4.0 or not _clear_to(to):
 					to = NavigationServer3D.map_get_closest_point(map, global_position + (goal - global_position).normalized() * 2.0)
-				global_position = to + Vector3(0, 0.3, 0); velocity = Vector3.ZERO
+				# never across a wall / a shut door / glass: only a spot it could walk to in a straight line (else it
+				# keeps its place, backs off and plans again)
+				if _clear_to(to): global_position = to + Vector3(0, 0.3, 0); velocity = Vector3.ZERO
+				else:
+					_side_dir = (global_position - goal).normalized(); _side_dir.y = 0.0; _side_t = 0.6
+					_agent.target_position = global_position; _agent.target_position = goal
 				_tries = 0
 		else:
 			_tries = 0
@@ -582,6 +587,17 @@ func _unstick(delta: float, dest := Vector3.INF) -> void:
 		var f := Vector3(velocity.x, 0, velocity.z).normalized()
 		_side_dir = f.rotated(Vector3.UP, PI * 0.5 * (1.0 if randf() < 0.5 else -1.0))
 		_side_t = 0.5
+
+## nothing solid (wall, door leaf, glass) between here and `to` at knee and chest height
+func _clear_to(to: Vector3) -> bool:
+	var space := get_world_3d().direct_space_state
+	var ex: Array[RID] = [get_rid()]
+	for c in get_tree().get_nodes_in_group("combatant"): if c is CollisionObject3D: ex.append((c as CollisionObject3D).get_rid())
+	for h in [0.4, 1.2]:
+		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, h, 0), to + Vector3(0, h, 0))
+		q.collision_mask = 3; q.exclude = ex
+		if not space.intersect_ray(q).is_empty(): return false
+	return true
 
 # fight the current target? With an objective, ignore far enemies we can't see
 func _engaged() -> bool:
