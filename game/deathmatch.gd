@@ -45,6 +45,7 @@ func _ready() -> void:
 	var good: Array[Vector3] = []
 	good.assign(SpawnUtil.grounded(get_world_3d(), SpawnUtil.settle(get_world_3d(), _spawns))); _spawns = good
 	Lanes.request(self, {})                      # (no teams: bots roam the map-analysis spots all over the map)
+	if not Net.active() or Net.is_host(): MapMemory.begin(Controls.sel_map)   # (bots learn this map from the people on it)
 	if Net.active():
 		_net = NetPvP.new().setup(self, player); add_child(_net)       # LAN: people + the room's AI
 		player.global_position = _free_spawn()
@@ -268,6 +269,7 @@ func _build_result(layer: CanvasLayer) -> void:
 	layer.add_child(_result)
 
 func _exit_tree() -> void:
+	MapMemory.commit()
 	if _saved_primary != "":
 		Controls.loadout[0] = _saved_primary; Controls.save_settings()   # never leave the sniper saved as your primary
 	Controls.lock_primary = ""

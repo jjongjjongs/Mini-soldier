@@ -192,6 +192,7 @@ func _start_round() -> void:
 			var st: Array[Vector3] = []; st.assign(SpawnUtil.settle(get_world_3d(), info[side])); info[side] = st
 	var att_sp: Array = info["att"]; var def_sp: Array = info["def"]
 	if not Lanes.sets.has("team") and get_node_or_null("Lanes") == null:   # routes: attackers' side -> defenders' / each site
+		if not Net.active() or Net.is_host(): MapMemory.begin(Controls.sel_map)
 		Lanes.request(self, {"team": [Lanes.mid(att_sp), Lanes.mid(def_sp)],
 			"A": [Lanes.mid(att_sp), _site_center("A")], "B": [Lanes.mid(att_sp), _site_center("B")]})
 	Lanes.fwd = {att_team: 1, 1 - att_team: -1}
@@ -388,6 +389,7 @@ func _enemy_near(n: Node3D, r: float) -> bool:
 func _plant(site: String) -> void:
 	bomb_state = "planted"; bomb_t = FUSE; plant_prog = 0.0
 	if carrier == player: Missions.add("plant")
+	if att_team == player.team: MapMemory.site_taken(site, carrier is PlayerBody or carrier is RemotePlayer)   # (people's side: their habit)
 	bomb_pos = carrier.global_position
 	_bomb_skin = Profile.equipped("bomb") if carrier == player else ("bomb_base" if not carrier is RemotePlayer else String(Net.lobby.get((carrier as RemotePlayer).peer, {}).get("bomb", "bomb_base")))
 	if _net: _bcast("plant", [site, bomb_pos, _bomb_skin, _net.key_of(carrier)])
@@ -495,6 +497,9 @@ func _assign_objectives() -> void:
 func _defense(db: Array, mid: Vector3) -> void:
 	var spots := [_site_center("A") + Vector3(-3, 0, -3), _site_center("B") + Vector3(3, 0, -3),
 		_site_center("A") + Vector3(4, 0, 2), _site_center("B") + Vector3(-4, 0, 2), mid]
+	# learnt: people's side keeps going for one site -> the middle defender sits there instead (3 on it, 1 on the other)
+	var fav := MapMemory.fav_site() if att_team == player.team and MapMemory.active(Controls.bot_diff) else ""
+	if fav != "": spots[4] = _site_center(fav) + Vector3(0, 0, 4)
 	for i in db.size():
 		db[i].objective = spots[i % spots.size()] + _jit(1.5)
 
@@ -696,3 +701,6 @@ func _client_tick(dt: float) -> void:
 		_my_act = holding
 		Net.p_event.rpc_id(1, "act", [holding])
 	if holding: _key_sounds(dt, player, "key" if Controls.act_label == "설치" else "defuse")
+
+func _exit_tree() -> void:
+	MapMemory.commit()

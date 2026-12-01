@@ -39,6 +39,7 @@ func set_zmode(on: bool) -> void:
 	else: zloadout = loadout.duplicate(); loadout = _pvp_loadout.duplicate() if _pvp_loadout.size() == 3 else ["m4", "pistol", "knife"]
 	zmode = on; weapon_id = str(loadout[0]); slot = 0
 var bot_diff: String = "reg"      # 출격 준비: bot difficulty (persisted)
+var bot_learn := true             # 출격 준비: bots learn each map from the matches played on it (MapMemory)
 var team_size: int = 5            # 출격 준비: players per team in 팀 데스매치 / 폭파미션 (3..6, persisted)
 var lock_primary: String = ""     # 스나전 map: everyone's primary is this (not saved)
 var dm_count: int = 8             # 출격 준비: players in 데스매치 incl. you (6..12, persisted)
@@ -264,6 +265,7 @@ func _load_best() -> void:
 		weapon_id = str(loadout[0])
 		bot_diff = str(data.get("bot_diff", "reg"))
 		if not ["rook", "reg", "vet", "elite"].has(bot_diff): bot_diff = "reg"
+		bot_learn = bool(data.get("bot_learn", true))
 		sel_map = str(data.get("sel_map", "downtown"))
 		team_size = clampi(int(data.get("team_size", 5)), 3, 6)
 		dm_count = clampi(int(data.get("dm_count", 8)), 6, 12)
@@ -286,6 +288,6 @@ func _save_best() -> void:
 		"look_sens": look_sens, "scope_sens": scope_sens, "view_fp": view_fp, "left_handed": left_handed,
 		"hud_layout": hud_layout, "loadout": (_pvp_loadout if zmode and _pvp_loadout.size() == 3 else loadout),
 		"zloadout": (loadout if zmode else zloadout),
-		"bot_diff": bot_diff, "sel_map": sel_map, "layout_v": 2, "team_size": team_size, "dm_count": dm_count, "wave_mode": wave_mode,
+		"bot_diff": bot_diff, "bot_learn": bot_learn, "sel_map": sel_map, "layout_v": 2, "team_size": team_size, "dm_count": dm_count, "wave_mode": wave_mode,
 	}))
 	f.close()

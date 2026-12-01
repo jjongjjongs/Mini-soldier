@@ -75,6 +75,7 @@ var kind := ""          # survival / dm / team
 var _map_box: GridContainer
 var _diff_box: VBoxContainer
 var _detail: GridContainer
+var _learn_box: HBoxContainer       # 봇 학습: on / off, how much this map is remembered, wipe
 var _slots: VBoxContainer
 var _summary: Label
 var _view_btns: Array = []   # [1인칭, 3인칭]
@@ -144,6 +145,8 @@ func _ready() -> void:
 	_diff_box = VBoxContainer.new(); _diff_box.position = Vector2(16, 48); _diff_box.size = Vector2(268, 300)
 	_diff_box.add_theme_constant_override("separation", 8)
 	c2.add_child(_diff_box)
+	_learn_box = HBoxContainer.new(); _learn_box.position = Vector2(16, 470); _learn_box.add_theme_constant_override("separation", 8)
+	c2.add_child(_learn_box)
 	_detail = GridContainer.new(); _detail.columns = 2
 	_detail.position = Vector2(16, 368); _detail.size = Vector2(268, 120)
 	_detail.add_theme_constant_override("v_separation", 6)
@@ -305,6 +308,24 @@ func _refresh() -> void:
 		var a := _label(r[0], 14, MUTED); a.custom_minimum_size = Vector2(134, 0); _detail.add_child(a)
 		var v := _label(r[1], 14, FG); v.custom_minimum_size = Vector2(134, 0)
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _detail.add_child(v)
+	# bots learn this map (MapMemory)
+	for c in _learn_box.get_children(): c.queue_free()
+	if kind in ["team", "bomb", "dm"]:
+		var sm := MapMemory.summary(Controls.sel_map)
+		var tb := Button.new(); tb.focus_mode = Control.FOCUS_NONE; tb.custom_minimum_size = Vector2(160, 40)
+		tb.text = ("봇 학습 켜짐 · %d판" % sm[0]) if Controls.bot_learn else "봇 학습 꺼짐"
+		tb.add_theme_font_size_override("font_size", 15); tb.add_theme_color_override("font_color", FG)
+		for k in ["normal", "hover", "pressed"]: tb.add_theme_stylebox_override(k, _sb(SEL_BG if Controls.bot_learn else CARD, ACCENT if Controls.bot_learn else LINE2, 2 if Controls.bot_learn else 1, 10))
+		tb.pressed.connect(func() -> void: Sfx.play("ui"); Controls.bot_learn = not Controls.bot_learn; Controls.save_settings(); _refresh())
+		_learn_box.add_child(tb)
+		var wb := Button.new(); wb.focus_mode = Control.FOCUS_NONE; wb.custom_minimum_size = Vector2(100, 40)
+		wb.text = "기억 지우기"; wb.disabled = sm[0] == 0
+		wb.add_theme_font_size_override("font_size", 15); wb.add_theme_color_override("font_color", Color(1.0, 0.75, 0.72))
+		for k in ["normal", "hover", "pressed", "disabled"]: wb.add_theme_stylebox_override(k, _sb(CARD, LINE2, 1, 10))
+		wb.pressed.connect(func() -> void: Sfx.play("ui"); MapMemory.wipe(Controls.sel_map); _refresh())
+		_learn_box.add_child(wb)
+		if Controls.bot_learn and sm[0] > 0 and Controls.bot_diff == "rook":
+			tb.text = "봇 학습 · 신병은 안 씀"
 	# player count
 	if _count_box:
 		for c in _count_box.get_children(): c.queue_free()

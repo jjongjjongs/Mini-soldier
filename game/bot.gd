@@ -204,6 +204,35 @@ func _wander(delta: float) -> void:
 	_unstick(delta, dest)
 	var mv := Vector3(velocity.x, 0, velocity.z)
 	if mv.length() > 0.1: look_at(global_position + mv, Vector3.UP)
+	_watch_spots(delta)
+
+## learnt (MapMemory, 정규 and up): walking past a spot people often shoot from - look that way (so someone there is
+## seen sooner), and now and then lob a grenade onto it (keeping one for fights)
+var _watch_cd := 0.0
+var _watch_at := Vector3.INF
+var _spot_nade_cd := randf_range(6.0, 12.0)
+func _watch_spots(delta: float) -> void:
+	if not MapMemory.active(_diff_id()) or MapMemory.hot.is_empty(): return
+	_watch_cd -= delta; _spot_nade_cd -= delta
+	if _watch_cd <= 0.0:
+		_watch_cd = 0.5; _watch_at = Vector3.INF
+		var sp := MapMemory.spot_near(global_position, 40.0)
+		if sp != Vector3.INF:
+			var eye := global_position + Vector3(0, 1.4, 0)
+			var q := PhysicsRayQueryParameters3D.create(eye, sp + Vector3(0, 1.2, 0)); q.collision_mask = 1; q.exclude = [get_rid()]
+			if get_world_3d().direct_space_state.intersect_ray(q).is_empty(): _watch_at = sp
+	if _watch_at != Vector3.INF:
+		var to := _watch_at - global_position; to.y = 0.0
+		if to.length() > 1.0: look_at(global_position + to, Vector3.UP)
+		var d := to.length()
+		if _spot_nade_cd <= 0.0 and nades >= 2 and d >= NADE_MIN and d <= 24.0:
+			_spot_nade_cd = randf_range(18.0, 30.0)
+			if randf() < 0.35:
+				_nade_to = _watch_at + Vector3(randf_range(-1.0, 1.0), 0, randf_range(-1.0, 1.0))
+				_throw_nade()
+
+func _diff_id() -> String:
+	return diff if diff != "" else Controls.bot_diff
 
 # lanes: each life the bot takes one band of the map (north / middle / south) and pushes along it
 var lane := 0                   # -1 north, 0 middle, 1 south
@@ -231,9 +260,16 @@ func _pick_lane() -> void:
 	var use := []; use.resize(ls.size()); use.fill(0)
 	for b in get_tree().get_nodes_in_group("bots"):
 		if b != self and b.team == team and b.route_i >= 0 and b.route_i < ls.size(): use[b.route_i] += 1
+	# learnt (MapMemory, not 신병): a route where people keep killing bots counts as up to two extra teammates on it
+	var cost := []; var dmax := 0.0
+	var dang := []
+	for i in ls.size():
+		var dg := MapMemory.route_danger(ls[i]) if MapMemory.active(_diff_id()) else 0.0
+		dang.append(dg); dmax = maxf(dmax, dg)
+	for i in ls.size(): cost.append(float(use[i]) + (dang[i] / dmax * 2.0 if dmax > 0.0 else 0.0) + randf() * 0.01)
 	var best := 0
 	for i in ls.size():
-		if use[i] < use[best] or (use[i] == use[best] and randf() < 0.5): best = i
+		if cost[i] < cost[best]: best = i
 	route_i = best; _rdir = int(Lanes.fwd.get(team, 1))
 
 func _roam_point() -> Vector3:
@@ -453,6 +489,7 @@ func hit(dmg: int, _is_head: bool = false, attacker = null) -> void:
 		var to := (attacker as Node3D).global_position - global_position
 		if Vector2(to.x, to.z).length() > 0.5: look_at(global_position + Vector3(to.x, 0, to.z), Vector3.UP)
 	if hp <= 0.0:
+		MapMemory.bot_killed(self, attacker)
 		alive = false
 		_windup_t = -1.0
 		if _soldier: _soldier.windup(false); _soldier.set_dead(true)
