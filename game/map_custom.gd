@@ -80,7 +80,7 @@ func build_custom(id: String) -> Dictionary:
 		return r
 	var red: Array[Vector3] = up.call(pts["sp_red"]); var blue: Array[Vector3] = up.call(pts["sp_blue"]); var ffa: Array[Vector3] = up.call(pts["sp_ffa"])
 	ffa = ffa + red + blue                           # free-for-all: every spawn the map has ...
-	if ffa.size() < 14: ffa += _open_spots(14 - ffa.size(), ffa)     # ... plus open ground, so 12 players never share 2 spots
+	if ffa.size() < 14 and not d.get("as_is", false): ffa += _open_spots(14 - ffa.size(), ffa)     # ... plus open ground, so 12 players never share 2 spots (an imported map: only the spawns its maker placed)
 	if ffa.is_empty(): ffa = [Vector3(0, 1, 0)] as Array[Vector3]
 	if red.is_empty(): red = ffa
 	if blue.is_empty(): blue = ffa

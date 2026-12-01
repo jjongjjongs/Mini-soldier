@@ -24,6 +24,8 @@ static var test_bots := -1        # deathmatch: bots in a play test (-1 = the so
 var ws_id := ""
 var markers_only := false          # 맵으로 쓰기: the map stays as it is - only spawns / bomb sites are placed
 var _arm := ""                     # a marker picked on the left: the next tap on the map puts it there
+var _cap := INF                    # 층 고르기: markers go on the surfaces at or below this height (roofs above are skipped)
+var _floors: Array = []            # the floor levels found in the map ([height, count]), lowest first
 var _d := {}
 var _sel := -1
 var _tool := "move"
@@ -136,6 +138,10 @@ func _rebuild() -> void:
 	_make_ground()
 	for o in _d["objs"]:
 		var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
+	_floors = []
+	if _cap != INF:
+		for n in _nodes:
+			for g in (n as Node).find_children("*", "GeometryInstance3D", true, false): (g as GeometryInstance3D).transparency = 0.55
 	if _sel >= _nodes.size(): _sel = -1
 	_update_sel()
 
@@ -212,6 +218,10 @@ func _surface_hit(p: Vector2) -> Variant:
 	var q := PhysicsRayQueryParameters3D.create(r[0], (r[0] as Vector3) + (r[1] as Vector3) * 900.0); q.exclude = _edge_rids()
 	var sp := _world.get_world_3d().direct_space_state
 	var h := sp.intersect_ray(q)
+	for i in 12:                                          # 층 고르기: look through roofs / floors above the chosen level
+		if not h or (h["position"] as Vector3).y <= _cap + 0.3: break
+		q.from = (h["position"] as Vector3) + (r[1] as Vector3) * 0.03
+		h = sp.intersect_ray(q)
 	if not h: return _ground_hit(p, 0.0)
 	if (h["normal"] as Vector3).y >= 0.5: return h["position"]
 	# a wall's side: the floor just in front of it (a marker stands on something, never on a vertical face)
@@ -222,9 +232,62 @@ func _surface_hit(p: Vector2) -> Variant:
 
 ## the top surface at (x, z) (a ray down from high up)
 func _top_at(x: float, z: float) -> float:
-	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 400, z), Vector3(x, -10, z)); q.exclude = _edge_rids()
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, minf(400.0, _cap + 0.3), z), Vector3(x, -10, z)); q.exclude = _edge_rids()
 	var h := _world.get_world_3d().direct_space_state.intersect_ray(q)
 	return snappedf((h["position"] as Vector3).y, 0.01) if h else 0.0
+
+## the floor levels of the map: on a 2 m grid, every upward surface under each point (a ray down, then on below it);
+## heights that cover a fair share of the points are floors (1층, 2층, ... 맨 위)
+func _find_floors() -> Array:
+	var sp := _world.get_world_3d().direct_space_state
+	var D := MapGround.dims(_d)
+	var bins := {}; var n := 0
+	var x := -D.x * 0.5 + 1.0
+	while x < D.x * 0.5:
+		var z := -D.y * 0.5 + 1.0
+		while z < D.y * 0.5:
+			var top := 400.0
+			for k in 8:
+				var q := PhysicsRayQueryParameters3D.create(Vector3(x, top, z), Vector3(x, -10, z)); q.exclude = _edge_rids()
+				var h := sp.intersect_ray(q)
+				if not h: break
+				var y: float = (h["position"] as Vector3).y
+				if (h["normal"] as Vector3).y > 0.7:
+					var b := snappedf(y, 0.25); bins[b] = int(bins.get(b, 0)) + 1
+				top = y - 0.05
+			n += 1
+			z += 2.0
+		x += 2.0
+	var hs := bins.keys(); hs.sort()
+	var out := []
+	for b in hs:
+		if int(bins[b]) < maxi(3, int(n * 0.015)): continue
+		if not out.is_empty() and float(b) - float(out[-1][0]) < 1.5:      # one floor: keep the busier height
+			if int(bins[b]) > int(out[-1][1]): out[-1] = [b, bins[b]]
+			continue
+		out.append([b, bins[b]])
+	return out
+
+## 층 고르기: markers land on that floor (anything higher is looked through), the models turn see-through
+func _set_cap(c: float) -> void:
+	_cap = c
+	for n in _nodes:
+		if is_instance_valid(n):
+			for g in (n as Node).find_children("*", "GeometryInstance3D", true, false): (g as GeometryInstance3D).transparency = 0.0 if c == INF else 0.55
+	_panel_right(); _hint_text()
+
+func _floor_row() -> void:
+	if _floors.is_empty(): _floors = _find_floors()
+	if _floors.size() < 2: return
+	_right.add_child(WorkshopScreen.label("층 고르기 (위층·지붕은 투명해져요)", 13, MUTED))
+	var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 4); g.add_theme_constant_override("v_separation", 4); _right.add_child(g)
+	var all := WorkshopScreen.button("모든 층", _cap == INF, 13); all.custom_minimum_size = Vector2(78, 34); g.add_child(all)
+	all.pressed.connect(func() -> void: Sfx.play("ui"); _set_cap(INF))
+	for i in _floors.size():
+		var y := float(_floors[i][0])
+		var nm := ("옥상" if i == _floors.size() - 1 and i >= 2 else "%d층" % (i + 1)) + " %.1fm" % y
+		var b := WorkshopScreen.button(nm, is_equal_approx(_cap, y + 1.2), 13); b.custom_minimum_size = Vector2(78, 34); g.add_child(b)
+		b.pressed.connect(func() -> void: Sfx.play("ui"); _set_cap(y + 1.2))
 
 ## the invisible 30 m edge walls: taps and drops go through them (a camera outside the map looks over them)
 func _edge_rids() -> Array[RID]:
@@ -565,6 +628,7 @@ func _panel_right() -> void:
 			var gb := WorkshopScreen.button("바닥에 붙이기", false, 13); gb.custom_minimum_size = Vector2(106, 34); hb.add_child(gb)
 			gb.pressed.connect(func() -> void: Sfx.play("ui"); _setv(2, snappedf(-MapKit.lowest(o), 0.01)))   # lowest corner onto the ground
 		var is_site := String(o[0]).begins_with("site_")
+		if MapKit.is_marker(String(o[0])): _floor_row()
 		if String(o[0]) == "ladder":                    # 사다리: length 1 - 10 m instead of a size %
 			var hl := _row("길이")
 			var L := MapKit.ladder_len(o)
@@ -626,6 +690,7 @@ func _panel_right() -> void:
 	if markers_only:                                  # 스폰·폭탄 구역만 정하는 화면: modes + check
 		_right.add_child(WorkshopScreen.label("스폰·폭탄 구역 정하기", 18, FG))
 		var n := WorkshopScreen.label("맵은 불러온 그대로예요.\n왼쪽 카드를 고르고 맵을 탭해서 놓아요.", 13, MUTED); _right.add_child(n)
+		_floor_row()
 		_modes_block()
 		var ck2 := WorkshopScreen.button("점검 · 봇 길찾기", false, 15); ck2.custom_minimum_size = Vector2(244, 40); _right.add_child(ck2)
 		ck2.pressed.connect(func() -> void: Sfx.play("ui"); check())
