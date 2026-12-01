@@ -32,6 +32,11 @@ func _run() -> void:
 		me._arm = id
 		var sp: Vector2 = me._cam.unproject_position(w) * me.size / Vector2(me._vp.size)
 		me._press(sp, true); me._press(sp, false)
+		for c in me.get_children():                       # more than one height under the finger: take the top one
+			if c is ColorRect and c.get_child_count() > 0:
+				for b in (c.get_child(0) as Control).get_children():
+					if b is Button and (b as Button).text != "취소": (b as Button).pressed.emit(); break
+				c.get_parent().remove_child(c)
 	var off: Array = MapKit.info(String(me._d["objs"][0][0]))["off"]
 	var o0: Array = me._d["objs"][0]
 	place.call("sp_ffa", Vector3(-18 + float(o0[1]), 10.45, -14 + float(o0[3])))
@@ -60,6 +65,7 @@ func _run() -> void:
 	var sc = current_scene
 	var crates := 0
 	for n in sc.find_children("*", "", true, false): if String(n.name).begins_with("AutoRoute") or String(n.name).begins_with("Route"): crates += 1
+	print("BOMB att ", (sc.info["att"] as Array).map(func(v): return (v as Vector3).snapped(Vector3.ONE * 0.1)), " def ", (sc.info["def"] as Array).map(func(v): return (v as Vector3).snapped(Vector3.ONE * 0.1)))
 	print("BOMB scene ", sc.name, " player at ", sc.player.global_position.snapped(Vector3.ONE * 0.1), " added route crates ", crates)
 	sc.player.face(Vector3(0, 1.4, 0))
 	for i in 30: await process_frame
