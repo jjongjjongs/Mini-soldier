@@ -375,7 +375,13 @@ func _press(p: Vector2, down: bool) -> void:
 			_drag_hit0 = h if h != null else _drag_start_obj
 			_push_undo()
 	else:
-		if not _moved and _touch.size() <= 1 and _arm != "":   # a marker is picked: put it where the finger is
+		var on_mark := -1                                  # a tap on a spawn / site already there selects it (to move / delete)
+		if not _moved and _touch.size() <= 1 and _arm != "":
+			var pk := _pick(p)
+			if pk >= 0 and MapKit.is_marker(String(_d["objs"][pk][0])): on_mark = pk
+		if on_mark >= 0:
+			_arm = ""; _sel = on_mark; _catalog(); _hint_text(); _update_sel()
+		elif not _moved and _touch.size() <= 1 and _arm != "":   # a marker is picked: put it where the finger is
 			var h = _surface_hit(p)
 			if h != null: _put_marker(_arm, h)
 		elif not _moved and _touch.size() <= 1:              # a tap: select (or deselect)
@@ -639,7 +645,7 @@ func _panel_right() -> void:
 			var ln := WorkshopScreen.label("오를 곳 높이에 맞춰 주세요. 위쪽 손잡이가 꺾인 쪽을\n벽·단상에 붙이면 위로 넘어갈 수 있어요", 13, MUTED)
 			ln.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ln.custom_minimum_size = Vector2(240, 0); _right.add_child(ln)
 		var hs := _row("설치 구역" if is_site else "크기")
-		if String(o[0]) == "ladder": hs.visible = false
+		if String(o[0]) == "ladder" or String(o[0]).begins_with("sp_"): hs.visible = false     # (a spawn has no size)
 		var hi := 2.5 if is_site else 2.0
 		_small(hs, "－", func() -> void: _setv(5, maxf(0.5, snappedf(float(o[5]) - (0.125 if is_site else 0.1), 0.005))))
 		var sv := WorkshopScreen.label(("%.0f×%.0fm" % [MapCustom.SITE * float(o[5]), MapCustom.SITE * float(o[5])]) if is_site else "%d%%" % int(round(float(o[5]) * 100.0)), 16, FG); sv.custom_minimum_size = Vector2(84, 0); sv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hs.add_child(sv)
@@ -685,6 +691,11 @@ func _panel_right() -> void:
 		else:
 			var note := WorkshopScreen.label("폭탄은 이 사각형 안에서 설치돼요.\n4~20m · 회전한 방향 그대로" if is_site else "게임용 표시 · 경기에서는 안 보여요", 13, MUTED)
 			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; note.custom_minimum_size = Vector2(240, 0); _right.add_child(note)
+			var dl := WorkshopScreen.button("이 표시 삭제", false, 15); dl.custom_minimum_size = Vector2(244, 42); _right.add_child(dl)
+			dl.add_theme_color_override("font_color", BAD)
+			dl.pressed.connect(func() -> void: Sfx.play("ui"); _del(); _hint_text())
+			var dn := WorkshopScreen.button("선택 해제", false, 14); dn.custom_minimum_size = Vector2(244, 36); _right.add_child(dn)
+			dn.pressed.connect(func() -> void: Sfx.play("ui"); _sel = -1; _update_sel())
 		return
 	# nothing selected: the map itself
 	if markers_only:                                  # 스폰·폭탄 구역만 정하는 화면: modes + check
