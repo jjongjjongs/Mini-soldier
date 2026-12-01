@@ -55,8 +55,11 @@ var busy := false              # planting / defusing: stand still
 var objective := Vector3.INF   # where to go when not fighting
 var obj_route := PackedVector3Array()   # optional: walk these first (in order), then to the objective
 var _obj_i := 0
-func set_route(r: PackedVector3Array) -> void:
-	obj_route = r; _obj_i = 0
+var hold_i := -1                # wait at this point of the route until `route_go` (the team goes in together)
+var route_go := true
+var holding := false
+func set_route(r: PackedVector3Array, hold := -1) -> void:
+	obj_route = r; _obj_i = 0; hold_i = hold; route_go = hold < 0; holding = false
 	var nd := INF                                              # pick it up where we are (a re-assignment mid-way)
 	for i in r.size():
 		var d := r[i].distance_to(global_position)
@@ -560,11 +563,17 @@ func _physics_process(delta: float) -> void:
 		var tf := objective - global_position; tf.y = 0.0
 		if tf.length() > 1.4 and not (tf.length() < 3.0 and _agent.is_navigation_finished()):   # (a prop on the spot: close enough)
 			var dest := objective
+			holding = false
 			while _obj_i < obj_route.size() - 2:                  # a given way there (bomb: attackers split over the routes to the site)
 				var w: Vector3 = obj_route[_obj_i]
-				if Vector2(w.x - global_position.x, w.z - global_position.z).length() < 3.5: _obj_i += 1
+				if Vector2(w.x - global_position.x, w.z - global_position.z).length() < 3.5:
+					if _obj_i == hold_i and not route_go: holding = true; break      # at the meeting point: wait for the others
+					_obj_i += 1
 				else: dest = w; break
-			_move_to(dest, Vector3(dest.x - global_position.x, 0, dest.z - global_position.z))
+			if holding:
+				velocity.x = 0.0; velocity.z = 0.0
+			else:
+				_move_to(dest, Vector3(dest.x - global_position.x, 0, dest.z - global_position.z))
 			_unstick(delta)
 			var mv := Vector3(velocity.x, 0, velocity.z)
 			if mv.length() > 0.1: look_at(global_position + mv, Vector3.UP)

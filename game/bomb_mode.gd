@@ -260,6 +260,7 @@ func _process(dt: float) -> void:
 	if _net and not Net.is_host():
 		_client_tick(dt); return
 	if _lanes_v != Lanes.version and state in ["prep", "live"] and bomb_state == "carried": _assign_objectives()   # (the routes just came in)
+	if state == "live" and bomb_state == "carried": _regroup(dt)
 	if _net:
 		_sync_t -= dt
 		if _sync_t <= 0.0:
@@ -440,6 +441,21 @@ func _site_center(s: String) -> Vector3:
 	return p
 
 var _lanes_v := -1
+var _hold_t := 0.0
+## attackers split over the routes to the site wait at their meeting points until every one of them still alive is
+## there (or 12 s after the first got there), then all go onto the site at once - not one by one into the defenders
+func _regroup(dt: float) -> void:
+	var waiting := 0; var going := 0
+	for b in _members(att_team):
+		if not (b is BotPlayer) or not b.alive or b.route_go or b.hold_i < 0: continue
+		if b.holding: waiting += 1
+		else: going += 1
+	if waiting == 0: _hold_t = 0.0; return
+	_hold_t += dt
+	if going == 0 or _hold_t > 12.0:
+		for b in _members(att_team):
+			if b is BotPlayer: b.route_go = true
+		_hold_t = 0.0
 func _assign_objectives() -> void:
 	_lanes_v = Lanes.version
 	var def_team := 1 - att_team
@@ -465,8 +481,12 @@ func _assign_objectives() -> void:
 				else: b.objective = mid + _jit(3.0)
 				# the push onto the site: spread over the different ways there (not all down the shortest one)
 				if had.distance_to(b.objective) > 6.0 or b.obj_route.is_empty():
-					if i < 3 and not to_site.is_empty(): b.set_route(to_site[i % to_site.size()])
-					elif i == 3 and not to_other.is_empty(): b.set_route(to_other[0])
+					if i == 2 and to_site.size() > 1:
+						# two go the short way, one comes round another way (a second angle onto the site, not a lone
+						# trickle: splitting all three over the routes cut the plants from 6 of 7 rounds to 3-4 of 8)
+						var rr: PackedVector3Array = to_site[1]
+						b.set_route(rr, maxi(0, rr.size() - 4))
+					elif i == 3 and to_other.size() > 1: b.set_route(to_other[1])   # the lurker on the other site: not down the middle
 					else: b.set_route(PackedVector3Array())
 				i += 1
 			for b in db: b.set_route(PackedVector3Array())

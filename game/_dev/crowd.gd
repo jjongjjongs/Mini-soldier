@@ -28,7 +28,7 @@ func _run() -> void:
 		await physics_frame
 		var ps := []
 		for c in current_scene.get_tree().get_nodes_in_group("combatant"):
-			if c is PlayerBody or c is BotPlayer: ps.append((c as Node3D).global_position)
+			if c is PlayerBody or c is BotPlayer: ps.append((c as Node3D).global_position); print("  ", c.name, " ", c.get_class(), " ", (c as Node3D).global_position)
 		var close := 0
 		for i in ps.size():
 			for j in range(i + 1, ps.size()):
