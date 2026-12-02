@@ -11,6 +11,7 @@ func _run() -> void:
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.75, 0.75, 0.78); we.environment = e; vp.add_child(we)
 	for id in MapKit.meta():
 		if MapKit.is_marker(id): continue
+		if OS.has_environment("ONLY") and not (id in OS.get_environment("ONLY").split(",")): continue
 		var n := MapKit.make([id, 0, 0, 0, 0, 1.0, "", false], true)
 		vp.add_child(n)
 		var s: Array = MapKit.info(id)["size"]

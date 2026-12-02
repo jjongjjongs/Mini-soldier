@@ -112,9 +112,9 @@ def define(g):
     def pine():
         cyl(V((0, 0, 0.9)), 0.2, 1.8, BARK, v=10)
         for k, (z, r) in enumerate([(1.3, 1.5), (2.3, 1.2), (3.2, 0.9), (4.0, 0.6)]):
-            cyl(V((0, 0, z + 0.55)), r, 1.4, NEED, v=12, r2=0.05)
-            o = cyl(V((0, 0, z + 0.72)), r * 0.85, 0.5, SNOW, v=12, r2=0.15)
-        sph(V((0.6, 0.4, 0.05)), 0.6, SNOW, (1.2, 1, 0.2), 2)
+            n = cyl(V((0, 0, z + 0.55)), r, 1.4, NEED, v=12, r2=0.05); n["vis"] = True
+            o = cyl(V((0, 0, z + 0.72)), r * 0.85, 0.5, SNOW, v=12, r2=0.15); o["vis"] = True
+        o = sph(V((0.6, 0.4, 0.05)), 0.6, SNOW, (1.2, 1, 0.2), 2); o["vis"] = True
     O["pine_snow"] = ("눈 쌓인 소나무", "높이 5m · 줄기만 충돌 · 가지는 시야 가림", "prop", pine)
     def ice_rock():
         for k, (x, y, s) in enumerate([(0, 0, 1.2), (1.4, 0.5, 0.8), (-1.2, 0.6, 0.7)]):
@@ -200,6 +200,29 @@ def define(g):
             cyl(V((x, 0, 1.3)), 0.04, 2.6, JW, v=8)
             box(V((x + 0.45, 0, 2.3)), (0.9, 0.03, 0.55), m, b=0)
     O["jp_flags"] = ("시작 · 체크포인트 · 골 ★", "떨어지면 마지막 체크포인트로 · 기록 측정 · 점프맵 모드 필요", "code", flags)
+    # ================================================================ 모래 벽 (adobe / sandstone)
+    def sand_wall(L=4.1, H=2.6, T=0.45):
+        ADO = mat("t_adobe", (0.8, 0.64, 0.44), 0.95, grime=0.3, scale=2.5); BRK = mat("t_mudbrick", (0.7, 0.52, 0.34), 0.95, grime=0.25)
+        box(V((0, 0, H / 2)), (L, T, H), ADO, b=0.06)
+        rnd = random.Random(int(L * 10 + H))
+        for k in range(6):                                                   # plaster fallen off: mud bricks show
+            x = rnd.uniform(-L / 2 + 0.4, L / 2 - 0.4); z = rnd.uniform(0.3, H - 0.4)
+            for j in range(3):
+                for i in range(2):
+                    b = box(V((x + i * 0.27 + (j % 2) * 0.13, -T / 2 - 0.012, z + j * 0.12)), (0.24, 0.03, 0.1), BRK, b=0); b["vis"] = True
+        for k in range(int(L / 0.6)):                                         # worn, uneven top
+            box(V((-L / 2 + 0.3 + k * 0.6, 0, H + rnd.uniform(0.0, 0.08))), (0.62, T + 0.04, 0.14), ADO, rz=rnd.uniform(-0.03, 0.03), b=0)
+    O["sand_wall"] = ("모래 벽 (흙벽돌)", "4.1m · 높이 2.6m · 벽돌 벽과 같은 크기", "wall", sand_wall)
+    O["sand_wall_low"] = ("낮은 모래 벽", "4m · 높이 1.1m · 허리 엄폐", "cover", lambda: sand_wall(4.0, 1.1, 0.4))
+    # ---- single pieces for the catalogue (sizes / heights / lengths as separate pieces)
+    def sq(s, m): box(V((0, 0, 0.15)), (s, s, 0.3), m, b=0.05); box(V((0, 0, -0.05)), (s * 0.92, s * 0.92, 0.1), JD, b=0)
+    def rd(r, m): cyl(V((0, 0, 0.15)), r, 0.3, m, v=28); cyl(V((0, 0, -0.07)), r * 0.9, 0.14, JD, v=28)
+    def pil(h): cyl(V((0, 0, h / 2)), 0.45, h, JW, v=18); cyl(V((0, 0, h + 0.05)), 0.5, 0.1, JR, v=18)
+    def bm(L): box(V((0, 0, 0.125)), (L, 0.35, 0.25), JP, b=0.03)
+    for s, m in ((3.0, JP), (2.0, JP2), (1.4, JP), (1.0, JP2)): O["jp_sq_%d" % round(s * 10)] = ("사각 발판 %gm" % s, "", "jump", (lambda s=s, m=m: sq(s, m)))
+    for d, m in ((2.6, JG), (2.0, JW), (1.6, JG), (1.2, JW)): O["jp_rd_%d" % round(d * 10)] = ("원형 발판 지름 %gm" % d, "", "jump", (lambda d=d, m=m: rd(d / 2, m)))
+    for h in (1.0, 2.0, 3.0, 4.0, 5.5): O["jp_pil_%d" % round(h * 10)] = ("기둥 발판 %gm" % h, "", "jump", (lambda h=h: pil(h)))
+    for L in (4, 8, 12): O["jp_beam_%d" % L] = ("외나무 다리 %dm" % L, "", "jump", (lambda L=L: bm(L)))
     CAM.update({"cliff": (0.6, -1.2, 0.8), "dirt_ramp": (0.7, -1.1, 0.8), "jp_square": (0.5, -1.2, 0.8), "jp_round": (0.5, -1.2, 0.8),
                 "jp_pillar": (0.45, -1.2, 0.75), "jp_beam": (0.6, -1.1, 0.8), "jp_steps": (0.5, -1.2, 0.8), "jp_flags": (0.5, -1.2, 0.8),
                 "cactus": (0.8, -1.1, 0.9), "pine_snow": (0.8, -1.1, 0.8), "log": (0.6, -1.1, 0.9), "stone_wall": (0.6, -1.1, 0.9)})

@@ -435,7 +435,9 @@ func _press(p: Vector2, down: bool) -> void:
 			_arm = ""; _sel = on_mark; _catalog(); _hint_text(); _update_sel()
 		elif not _moved and _touch.size() <= 1 and _arm != "":   # a marker is picked: put it where the finger is
 			var h = _surface_hit(p)
-			if h != null: _put_marker_asking(_arm, h)
+			if h != null:
+				if _taps(_arm): _put_obj(_arm, h)
+				else: _put_marker_asking(_arm, h)
 		elif not _moved and _touch.size() <= 1:              # a tap: select (or deselect)
 			_sel = _pick(p); _update_sel()
 		if _moved and _press_obj >= 0 and _press_obj < _d["objs"].size() and String(_d["objs"][_press_obj][0]).begins_with("sp_"):
@@ -504,6 +506,23 @@ func add_obj(id: String) -> void:
 	var o := [id, snappedf(p.x, 0.5), 0.0, snappedf(p.z, 0.5), 0.0, 1.0, "", MapKit.default_mode(id)]
 	if id == "ladder": o += [0.0, 0.0, 0.0, 0.0, 3.0]               # (length 3 m)
 	if MapKit.is_marker(id): o[2] = _top_at(float(o[1]), float(o[3]))   # on the roof / deck / hill below
+	_d["objs"].append(o)
+	var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
+	_sel = _d["objs"].size() - 1
+	_update_sel()
+
+## jump-map pieces are put down by tapping, again and again (a course is many pieces); the card stays picked
+func _taps(id: String) -> bool:
+	return String(MapKit.info(id).get("cat", "")) == "점프맵"
+
+## a piece where the finger tapped: on the floor / the top of what is there (a platform on a pillar...)
+func _put_obj(id: String, at: Vector3) -> void:
+	if _d["objs"].size() >= MapKit.MAX_OBJS:
+		WorkshopScreen.toast(self, "오브젝트는 %d개까지예요 (폰 성능)" % MapKit.MAX_OBJS); return
+	_push_undo()
+	var x := snappedf(at.x, 0.5); var z := snappedf(at.z, 0.5)
+	if _grid: x = round(at.x); z = round(at.z)
+	var o := [id, x, snappedf(maxf(at.y, 0.0), 0.05), z, 0.0, 1.0, "", MapKit.default_mode(id)]
 	_d["objs"].append(o)
 	var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
 	_sel = _d["objs"].size() - 1
@@ -638,7 +657,7 @@ func _catalog() -> void:
 			cr.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(cr)
 		var l := WorkshopScreen.label(String(MapKit.info(id)["name"]), 13, FG); l.position = Vector2(6, 76); l.size = Vector2(108, 20)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.clip_text = true; b.add_child(l)
-		if MapKit.is_marker(id):                       # spawns / sites: pick, then tap the map (or tap again: in the middle)
+		if MapKit.is_marker(id) or _taps(id):          # spawns / sites / jump pieces: pick, then tap the map (as many as you like)
 			if _arm == id:
 				for st in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(st, WorkshopScreen.sb(Color(0.3, 0.17, 0.06), ACCENT, 3, 8))
 			b.pressed.connect(func() -> void:
@@ -875,7 +894,7 @@ func _modes_block() -> void:
 func _hint_text() -> void:
 	if not is_instance_valid(_hint): return
 	if _arm != "":
-		_hint.text = "'%s' 놓을 곳을 맵에서 탭하세요 (지붕·2층·언덕 위도 돼요)\n같은 카드를 한 번 더 누르면 그만 놓기 · 놓은 것은 끌어서 옮기기" % MapKit.info(_arm).get("name", "")
+		_hint.text = ("'%s' 놓을 곳을 맵에서 탭하세요 · 탭할 때마다 하나씩 (다른 발판 위에도)\n같은 카드를 한 번 더 누르면 그만 놓기 · 높이는 선택해서 올리기" if _taps(_arm) else "'%s' 놓을 곳을 맵에서 탭하세요 (지붕·2층·언덕 위도 돼요)\n같은 카드를 한 번 더 누르면 그만 놓기 · 놓은 것은 끌어서 옮기기") % MapKit.info(_arm).get("name", "")
 		_hint.add_theme_color_override("font_color", ACCENT)
 	else:
 		_hint.text = ("왼쪽에서 스폰·폭탄 구역을 고르고 맵을 탭해서 놓아요\n" if markers_only else "") + "한 손가락: 화면 회전 · 두 손가락: 이동 / 확대·축소\nS펜·손가락: 탭 = 선택 · 선택한 것을 끌면 옮기기"
