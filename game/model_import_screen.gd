@@ -211,9 +211,9 @@ func _panel() -> void:
 	_right.add_child(WorkshopScreen.label("크기 (높이를 맞춤) · 지금 %.1f × %.1f × %.1f m" % [b.size.x, b.size.y, b.size.z], 15, MUTED))
 	var h1 := _row()
 	var cur := b.size.y
-	_btn(h1, "－", false, 48, func() -> void: _set["height"] = maxf(0.1, snappedf(cur - (maxf(0.5, snappedf(cur * 0.05, 0.5)) if cur > 2.0 else 0.1), 0.1)); _apply(); _panel(); _place_cam(), 20)
+	_btn(h1, "-", false, 48, func() -> void: _set["height"] = maxf(0.1, snappedf(cur - (maxf(0.5, snappedf(cur * 0.05, 0.5)) if cur > 2.0 else 0.1), 0.1)); _apply(); _panel(); _place_cam(), 20)
 	var hv := WorkshopScreen.label("높이 %.1f m" % cur, 19, FG); hv.custom_minimum_size = Vector2(120, 0); hv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h1.add_child(hv)
-	_btn(h1, "＋", false, 48, func() -> void: _set["height"] = snappedf(cur + (maxf(0.5, snappedf(cur * 0.05, 0.5)) if cur >= 2.0 else 0.1), 0.1); _apply(); _panel(); _place_cam(), 20)
+	_btn(h1, "+", false, 48, func() -> void: _set["height"] = snappedf(cur + (maxf(0.5, snappedf(cur * 0.05, 0.5)) if cur >= 2.0 else 0.1), 0.1); _apply(); _panel(); _place_cam(), 20)
 	_btn(h1, "원본 크기", float(_set["height"]) == 0.0, 124, func() -> void: _set["height"] = 0.0; _apply(); _panel(); _place_cam())
 	# 단위: glTF is metres, but files made in centimetres / millimetres / inches come in 100x too big or too small
 	var hu := _row()

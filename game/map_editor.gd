@@ -62,8 +62,16 @@ var _drag_hit0 := Vector3.ZERO
 var _pinch0 := 0.0
 # panels
 var _name: LineEdit
-var _cards: GridContainer
-var _cat_box: HFlowContainer
+var _cards: TouchStrip             # 아래 서랍: the pieces of the chosen category (thumb-drag, tap to pick)
+var _cat_box: TouchStrip           # 아래 서랍: the categories (thumb-drag, tap to choose)
+var _drawer: Panel
+var _drawer_tab: Button
+var _drawer_open := true
+var _search: LineEdit
+var _right_panel: Control
+var _right_open := true
+var _card_ids: Array = []          # what each card in _cards is ("" = 불러오기)
+var _cat_ids: Array = []
 var _right: VBoxContainer
 var _tool_btns := {}
 var _check_lbl: Label
@@ -510,6 +518,7 @@ func add_obj(id: String) -> void:
 	_d["objs"].append(o)
 	var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
 	_sel = _d["objs"].size() - 1
+	_note_recent(id)
 	_update_sel()
 
 ## jump-map pieces are put down by tapping, again and again (a course is many pieces); the card stays picked
@@ -525,6 +534,7 @@ func _put_obj(id: String, at: Vector3) -> void:
 	if _grid: x = round(at.x); z = round(at.z)
 	var o := [id, x, snappedf(maxf(at.y, 0.0), 0.05), z, 0.0, 1.0, "", MapKit.default_mode(id)]
 	if id == "jp_move": o += [0, 4.0, 0.0, 0.0, 4.0]
+	_note_recent(id)
 	_d["objs"].append(o)
 	var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
 	_sel = _d["objs"].size() - 1
@@ -564,8 +574,8 @@ func _build_ui(nm: String) -> void:
 	_name.add_theme_font_size_override("font_size", 20); _name.add_theme_stylebox_override("normal", WorkshopScreen.sb(Color(0, 0, 0, 0.3), LINE, 1, 8))
 	add_child(_name)
 	var x := 356.0
-	for t in [["move", "이동"], ["rotate", "회전"], ["dup", "복제"], ["del", "삭제"], ["undo", "↶"], ["redo", "↷"], ["grid", "격자 1m"]]:
-		var b := WorkshopScreen.button(t[1], false, 16); b.position = Vector2(x, 10); b.size = Vector2(70 if t[0] != "grid" else 92, 44)
+	for t in [["move", "이동"], ["rotate", "회전"], ["dup", "복제"], ["del", "삭제"], ["undo", "되돌리기"], ["redo", "다시"], ["grid", "격자 1m"]]:
+		var b := WorkshopScreen.button(t[1], false, 16); b.position = Vector2(x, 10); b.size = Vector2({"grid": 92, "undo": 92}.get(t[0], 70), 44)
 		x += b.size.x + 6
 		add_child(b); _tool_btns[t[0]] = b
 		var key: String = t[0]
@@ -581,29 +591,43 @@ func _build_ui(nm: String) -> void:
 			_tools())
 	_tools()
 
-	var left := WorkshopScreen.panel(Vector2(12, 74), Vector2(262, 520)); add_child(left)
-	left.self_modulate = Color(1, 1, 1, 0.94)
-	var lt := WorkshopScreen.label("오브젝트  · 기존 맵에서 쓰는 것", 15, FG); lt.position = Vector2(12, 8); left.add_child(lt)
-	_cat_box = HFlowContainer.new(); _cat_box.position = Vector2(8, 32); _cat_box.size = Vector2(246, 136)
-	_cat_box.add_theme_constant_override("h_separation", 4); _cat_box.add_theme_constant_override("v_separation", 4); left.add_child(_cat_box)
-	var sc := ScrollContainer.new(); sc.position = Vector2(8, 176); sc.size = Vector2(246, 336)
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; left.add_child(sc)
-	_cards = GridContainer.new(); _cards.columns = 2
-	_cards.add_theme_constant_override("h_separation", 6); _cards.add_theme_constant_override("v_separation", 6); sc.add_child(_cards)
+	# 아래 서랍 (bottom drawer): a row of categories and a row of big cards, both moved with the thumb; folds away
+	_drawer = Panel.new(); _drawer.add_theme_stylebox_override("panel", WorkshopScreen.sb(Color(0.07, 0.08, 0.1, 0.94), ACCENT, 0, 0))
+	add_child(_drawer)
+	var line := ColorRect.new(); line.color = ACCENT; line.set_anchors_preset(Control.PRESET_TOP_WIDE); line.offset_bottom = 2; _drawer.add_child(line)
+	_cat_box = TouchStrip.new(); _cat_box.position = Vector2(12, 10); _drawer.add_child(_cat_box)
+	_cat_box.row.add_theme_constant_override("separation", 8)
+	_cat_box.picked.connect(func(i: int) -> void:
+		Sfx.play("ui")
+		var c: String = _cat_ids[i]
+		if c == "@full": markers_only = false; _arm = ""; _catalog(); _panel_right(); _hint_text(); return
+		_cat = c; _search.text = ""; _catalog())
+	_search = LineEdit.new(); _search.placeholder_text = "이름으로 찾기"; _search.clear_button_enabled = true
+	_search.add_theme_font_size_override("font_size", 18); _search.add_theme_stylebox_override("normal", WorkshopScreen.sb(CARD, LINE, 1, 10))
+	_search.add_theme_stylebox_override("focus", WorkshopScreen.sb(CARD, ACCENT, 2, 10)); _drawer.add_child(_search)
+	_search.text_changed.connect(func(_t: String) -> void: _catalog())
+	_cards = TouchStrip.new(); _cards.position = Vector2(12, 62); _drawer.add_child(_cards)
+	_cards.row.add_theme_constant_override("separation", 10)
+	_cards.picked.connect(func(i: int) -> void: _card_pick(i))
+	_drawer_tab = WorkshopScreen.button("오브젝트 ▼", true, 15); _drawer_tab.size = Vector2(130, 34); add_child(_drawer_tab)
+	_drawer_tab.pressed.connect(func() -> void: Sfx.play("ui"); _drawer_open = not _drawer_open; _layout())
 	_catalog()
 
-	_view_box = HBoxContainer.new(); _view_box.position = Vector2(12, 606); _view_box.add_theme_constant_override("separation", 6); add_child(_view_box)
+	_view_box = HBoxContainer.new(); _view_box.position = Vector2(12, 72); _view_box.add_theme_constant_override("separation", 6); add_child(_view_box)
 	for v in [["top", "위에서"], ["3d", "3D"], ["walk", "걸어보기"]]:
-		var b := WorkshopScreen.button(v[1], false, 16); b.custom_minimum_size = Vector2(84, 44); b.set_meta("v", v[0])
+		var b := WorkshopScreen.button(v[1], false, 15); b.custom_minimum_size = Vector2(80, 38); b.set_meta("v", v[0])
 		var key: String = v[0]
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _play(0) if key == "walk" else _view(key))
 		_view_box.add_child(b)
 	_hint = WorkshopScreen.label("한 손가락: 화면 회전 · 두 손가락: 이동 / 확대·축소\nS펜·손가락: 탭 = 선택 · 선택한 것을 끌면 옮기기 (회전 도구: 좌우로 끌기)", 13, FG)
-	_hint.position = Vector2(290, 650); add_child(_hint)
+	_hint.position = Vector2(282, 74); add_child(_hint)
 	_hint_text()
+	var rt := WorkshopScreen.button("설정 ▶", false, 15); rt.size = Vector2(96, 44); add_child(rt)
+	WorkshopScreen.fit(rt, Vector2(1172, 10), Vector2(96, 44), "right")
+	rt.pressed.connect(func() -> void: Sfx.play("ui"); _right_open = not _right_open; rt.text = "설정 ▶" if _right_open else "설정 ◀"; _layout())
 
 	var right := WorkshopScreen.panel(Vector2(1000, 74), Vector2(268, 634)); add_child(right)
-	WorkshopScreen.fit(right, Vector2(1000, 74), Vector2(268, 634), "right")
+	WorkshopScreen.fit(right, Vector2(1000, 74), Vector2(268, 634), "right"); _right_panel = right
 	right.self_modulate = Color(1, 1, 1, 0.94)
 	var rsc := ScrollContainer.new(); rsc.position = Vector2(12, 8); rsc.size = Vector2(250, 500)   # (scrolls when the settings are long)
 	rsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(rsc)
@@ -614,6 +638,44 @@ func _build_ui(nm: String) -> void:
 	var sv := WorkshopScreen.button("저장", true, 20); sv.position = Vector2(12, 574); sv.size = Vector2(244, 50); right.add_child(sv)
 	sv.pressed.connect(func() -> void: Sfx.play("ui"); _save(); WorkshopScreen.toast(self, "저장했어요"))
 	_panel_right()
+	_layout()
+
+## where the drawer / its tab / the settings panel sit (open or folded)
+const DRAWER_H := 200.0
+func _layout() -> void:
+	if _right_panel: _right_panel.visible = _right_open
+	var rgap := 292.0 if _right_open else 12.0
+	_drawer.visible = _drawer_open
+	WorkshopScreen.fit(_drawer, Vector2(0, 720 - DRAWER_H), Vector2(1280 - rgap, DRAWER_H), "stretch")
+	await get_tree().process_frame
+	var w := _drawer.size.x
+	_search.position = Vector2(w - 232, 8); _search.size = Vector2(220, 44)
+	_cat_box.size = Vector2(w - 260, 44)
+	_cards.size = Vector2(w - 24, 130)
+	_drawer_tab.text = "오브젝트 ▼" if _drawer_open else "오브젝트 ▲"
+	_drawer_tab.position = Vector2(12, (720 - DRAWER_H - 40) if _drawer_open else 676)
+
+## the pieces recently put on a map (newest first) - the 최근 category
+static func recent() -> Array:
+	return (Profile._d.get("mk_recent", []) as Array).filter(func(i): return MapKit.meta().has(i) or ModelLib.is_model(i))
+static func _note_recent(id: String) -> void:
+	if MapKit.is_marker(id): return
+	var r: Array = Profile._d.get("mk_recent", [])
+	r.erase(id); r.push_front(id); Profile._d["mk_recent"] = r.slice(0, 16)
+
+func _card_pick(i: int) -> void:
+	Sfx.play("ui")
+	var id: String = _card_ids[i]
+	if id == "@none": return
+	if id == "":                                       # ＋ 불러오기: the import screen, then back here
+		var scr := ModelImportScreen.new(); add_child(scr)
+		scr.tree_exited.connect(func() -> void: if is_inside_tree(): _catalog())
+		return
+	if MapKit.is_marker(id) or _taps(id):              # spawns / sites / jump pieces: pick, then tap the map (as many as you like)
+		_arm = "" if _arm == id else id                 # (the same card again: stop placing - nothing is added)
+		_catalog(); _hint_text()
+	else:
+		_arm = ""; add_obj(id); _catalog()
 
 func _tools() -> void:
 	for k in _tool_btns:
@@ -626,49 +688,50 @@ func _style_on(b: Button, on: bool) -> void:
 	b.add_theme_color_override("font_hover_color", Color(0.08, 0.06, 0.04) if on else ACCENT)
 
 func _catalog() -> void:
-	for c in _cat_box.get_children(): c.queue_free()
+	if _cat_box == null: return
+	_cat_box.clear(); _cat_ids.clear()
+	var chip := func(t: String, on: bool, key: String) -> void:
+		var c := Panel.new(); c.add_theme_stylebox_override("panel", WorkshopScreen.sb(ACCENT if on else CARD, ACCENT if on else LINE, 2, 22))
+		var l := WorkshopScreen.label(t, 18, Color(0.08, 0.06, 0.04) if on else FG); l.position = Vector2(18, 9); c.add_child(l)
+		c.custom_minimum_size = Vector2(l.get_minimum_size().x + 36, 44)
+		_cat_box.add_item(c); _cat_ids.append(key)
+	var q := _search.text.strip_edges() if _search else ""
 	if markers_only:                                  # 스폰·폭탄 구역만: no other objects here
 		_cat = "게임"
-		var fb := WorkshopScreen.button("전체 편집으로", false, 14); fb.custom_minimum_size = Vector2(120, 30); _cat_box.add_child(fb)
-		fb.pressed.connect(func() -> void: Sfx.play("ui"); markers_only = false; _arm = ""; _catalog(); _panel_right(); _hint_text())
-	for c in ([] if markers_only else MapKit.CATS):
-		var b := WorkshopScreen.button(c, c == _cat, 13); b.custom_minimum_size = Vector2(44, 30)   # (16 categories: 4 rows)
-		b.pressed.connect(func() -> void: Sfx.play("ui"); _cat = c; _catalog())
-		_cat_box.add_child(b)
-	for c in _cards.get_children(): c.queue_free()
-	if _cat == "내 모델":                              # ＋ 불러오기: the import screen, then back here
-		var ib := Button.new(); ib.focus_mode = Control.FOCUS_NONE; ib.custom_minimum_size = Vector2(118, 100)
-		for s in ["normal", "hover", "pressed"]: ib.add_theme_stylebox_override(s, WorkshopScreen.sb(CARD, ACCENT, 2, 8))
-		var pl := WorkshopScreen.label("＋", 40, ACCENT); pl.position = Vector2(40, 6); ib.add_child(pl)
-		var il := WorkshopScreen.label("불러오기", 14, ACCENT); il.position = Vector2(6, 76); il.size = Vector2(108, 20); il.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ib.add_child(il)
-		ib.pressed.connect(func() -> void:
-			Sfx.play("ui"); var scr := ModelImportScreen.new(); add_child(scr)
-			scr.tree_exited.connect(func() -> void: if is_inside_tree(): _catalog()))
-		_cards.add_child(ib)
-	for id in MapKit.ids(_cat):
-		var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(118, 100)
-		for s in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(s, WorkshopScreen.sb(CARD, LINE, 1, 8))
+		chip.call("전체 편집으로", false, "@full")
+		chip.call("스폰·폭탄 구역", true, "게임")
+	else:
+		chip.call("최근", _cat == "최근" and q == "", "최근")
+		for c in MapKit.CATS: chip.call(c, c == _cat and q == "", c)
+		var at := _cat_ids.find(_cat)
+		if at >= 0: _cat_box.show_item(at)
+	_cards.clear(); _card_ids.clear()
+	var ids: Array
+	if q != "": ids = MapKit.ids("전체").filter(func(i): return String(MapKit.info(i).get("name", "")).to_lower().contains(q.to_lower()))
+	elif _cat == "최근": ids = recent()
+	else: ids = MapKit.ids(_cat)
+	if _cat == "내 모델" and q == "":
+		var ib := Panel.new(); ib.add_theme_stylebox_override("panel", WorkshopScreen.sb(CARD, ACCENT, 2, 10)); ib.custom_minimum_size = Vector2(140, 126)
+		var pl := WorkshopScreen.label("+", 48, ACCENT); pl.position = Vector2(56, 8); ib.add_child(pl)
+		var il := WorkshopScreen.label("불러오기", 16, ACCENT); il.position = Vector2(6, 96); il.size = Vector2(128, 22); il.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ib.add_child(il)
+		_cards.add_item(ib); _card_ids.append("")
+	if ids.is_empty():
+		var e := WorkshopScreen.label("최근에 놓은 것이 없어요 · 카테고리에서 골라 보세요" if _cat == "최근" and q == "" else "찾는 이름이 없어요", 16, MUTED)
+		e.custom_minimum_size = Vector2(400, 126); e.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; _cards.add_item(e); _card_ids.append("@none")
+	for id in ids:
+		var armed: bool = _arm == id
+		var b := Panel.new(); b.custom_minimum_size = Vector2(140, 126)
+		b.add_theme_stylebox_override("panel", WorkshopScreen.sb(Color(0.3, 0.17, 0.06) if armed else CARD, ACCENT if armed else LINE, 3 if armed else 1, 10))
 		var path := "res://assets/mapkit/thumbs/%s.png" % id
 		var utex := ModelLib.card(id) if ModelLib.is_model(id) else null
 		if utex or ResourceLoader.exists(path):
 			var tr := TextureRect.new(); tr.texture = utex if utex else load(path); tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; tr.position = Vector2(4, 2); tr.size = Vector2(110, 72)
-			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(tr)
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; tr.position = Vector2(6, 4); tr.size = Vector2(128, 88); b.add_child(tr)
 		else:
-			var cr := ColorRect.new(); cr.color = MapKit.MARKERS.get(id, {}).get("col", Color.GRAY); cr.position = Vector2(34, 14); cr.size = Vector2(50, 50)
-			cr.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(cr)
-		var l := WorkshopScreen.label(String(MapKit.info(id)["name"]), 13, FG); l.position = Vector2(6, 76); l.size = Vector2(108, 20)
+			var cr := ColorRect.new(); cr.color = MapKit.MARKERS.get(id, {}).get("col", Color.GRAY); cr.position = Vector2(40, 16); cr.size = Vector2(60, 60); b.add_child(cr)
+		var l := WorkshopScreen.label(String(MapKit.info(id)["name"]), 15, FG); l.position = Vector2(4, 98); l.size = Vector2(132, 22)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.clip_text = true; b.add_child(l)
-		if MapKit.is_marker(id) or _taps(id):          # spawns / sites / jump pieces: pick, then tap the map (as many as you like)
-			if _arm == id:
-				for st in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(st, WorkshopScreen.sb(Color(0.3, 0.17, 0.06), ACCENT, 3, 8))
-			b.pressed.connect(func() -> void:
-				Sfx.play("ui")
-				if _arm == id: _arm = ""                   # (the same card again: stop placing - nothing is added)
-				else: _arm = id
-				_catalog(); _hint_text())
-		else: b.pressed.connect(func() -> void: Sfx.play("ui"); _arm = ""; add_obj(id))
-		_cards.add_child(b)
+		_cards.add_item(b); _card_ids.append(id)
 
 func _row(label: String) -> HBoxContainer:
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 4)
@@ -735,16 +798,16 @@ func _panel_right() -> void:
 			for rw in [["거리", JumpPiece.DIST, JumpPiece.move_dist(o), 1.0, 12.0, 0.5, "%.1fm"], ["왕복", JumpPiece.PERIOD, JumpPiece.move_period(o), 1.5, 12.0, 0.5, "%.1f초"]]:
 				var hr := _row(String(rw[0]))
 				var k: int = rw[1]; var cur: float = rw[2]; var lo: float = rw[3]; var hi: float = rw[4]; var stp: float = rw[5]
-				_small(hr, "－", func() -> void: _setv(k, clampf(cur - stp, lo, hi), true), 36)
+				_small(hr, "-", func() -> void: _setv(k, clampf(cur - stp, lo, hi), true), 36)
 				var lv := WorkshopScreen.label(String(rw[6]) % cur, 15, FG); lv.custom_minimum_size = Vector2(70, 0); lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hr.add_child(lv)
-				_small(hr, "＋", func() -> void: _setv(k, clampf(cur + stp, lo, hi), true), 36)
+				_small(hr, "+", func() -> void: _setv(k, clampf(cur + stp, lo, hi), true), 36)
 			_right.add_child(WorkshopScreen.label("빨간 선과 흐린 발판 = 가는 곳", 13, MUTED))
 		var hs := _row("설치 구역" if is_site else "크기")
 		if String(o[0]) == "ladder" or String(o[0]).begins_with("sp_"): hs.visible = false     # (a spawn has no size)
 		var hi := 2.5 if is_site else 2.0
-		_small(hs, "－", func() -> void: _setv(5, maxf(0.5, snappedf(float(o[5]) - (0.125 if is_site else 0.1), 0.005))))
+		_small(hs, "-", func() -> void: _setv(5, maxf(0.5, snappedf(float(o[5]) - (0.125 if is_site else 0.1), 0.005))))
 		var sv := WorkshopScreen.label(("%.0f×%.0fm" % [MapCustom.SITE * float(o[5]), MapCustom.SITE * float(o[5])]) if is_site else "%d%%" % int(round(float(o[5]) * 100.0)), 16, FG); sv.custom_minimum_size = Vector2(84, 0); sv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hs.add_child(sv)
-		_small(hs, "＋", func() -> void: _setv(5, minf(hi, snappedf(float(o[5]) + (0.125 if is_site else 0.1), 0.005))))
+		_small(hs, "+", func() -> void: _setv(5, minf(hi, snappedf(float(o[5]) + (0.125 if is_site else 0.1), 0.005))))
 		var dspec: Dictionary = MapKit.info(String(o[0])).get("door", {})
 		if not dspec.is_empty():                       # 문: how far open it starts (the game opens / shuts it from there)
 			var swing: bool = dspec.get("kind", "") == "swing"
@@ -755,10 +818,10 @@ func _panel_right() -> void:
 				var k: int = rw[1]
 				var cur := float(o[k]) if o.size() > k else (float(o[8]) if o.size() > 8 else 0.0)
 				var hd := _row(String(rw[0]))
-				_small(hd, "－", func() -> void: _setv(k, maxf(0.0, snappedf(cur - step, 0.001)), true))
+				_small(hd, "-", func() -> void: _setv(k, maxf(0.0, snappedf(cur - step, 0.001)), true))
 				var tv := ("%d°" % int(round(cur * 90.0))) if swing else ("%d%%" % int(round(cur * 100.0)))
 				var lv := WorkshopScreen.label(tv, 16, FG); lv.custom_minimum_size = Vector2(84, 0); lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hd.add_child(lv)
-				_small(hd, "＋", func() -> void: _setv(k, minf(1.0, snappedf(cur + step, 0.001)), true))
+				_small(hd, "+", func() -> void: _setv(k, minf(1.0, snappedf(cur + step, 0.001)), true))
 			var nt := {"door_wood": "총·수류탄으로 부서져요", "door_gate": "닫혀도 총알·시야는 통과", "door_auto": "다가가면 저절로 열려요", "door_shutter": "반쯤 열면 앉아서 통과"}
 			if nt.has(String(o[0])): _right.add_child(WorkshopScreen.label(nt[String(o[0])], 13, MUTED))
 		if not MapKit.is_marker(String(o[0])):
@@ -809,9 +872,9 @@ func _panel_right() -> void:
 	for a in [["가로", "w", D.x], ["세로", "h", D.y]]:            # 30 - 120 m in 10 m steps
 		var hz := _row(String(a[0]))
 		var key: String = a[1]; var cur: int = a[2]
-		_small(hz, "－", func() -> void: _ground_set(key, maxi(MapGround.MIN, cur - 10)))
+		_small(hz, "-", func() -> void: _ground_set(key, maxi(MapGround.MIN, cur - 10)))
 		var v := WorkshopScreen.label("%d m" % cur, 16, FG); v.custom_minimum_size = Vector2(84, 0); v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hz.add_child(v)
-		_small(hz, "＋", func() -> void: _ground_set(key, mini(MapGround.MAX, cur + 10)))
+		_small(hz, "+", func() -> void: _ground_set(key, mini(MapGround.MAX, cur + 10)))
 	_right.add_child(WorkshopScreen.label("모양", 14, MUTED))
 	var gs := GridContainer.new(); gs.columns = 3; gs.add_theme_constant_override("h_separation", 5); gs.add_theme_constant_override("v_separation", 5); _right.add_child(gs)
 	for sh in MapGround.SHAPES:

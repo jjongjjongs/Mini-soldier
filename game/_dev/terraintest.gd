@@ -24,25 +24,21 @@ func _run() -> void:
 	# 점프맵: pick the card, tap the map 5 times along a line, then a pillar and a platform tapped onto its top
 	me._cat = "점프맵"; me._catalog()
 	for i in 4: await process_frame
-	var card := func(id: String) -> Button:
-		for b in me._cards.get_children():
-			if b is Button:
-				for l in b.get_children():
-					if l is Label and (l as Label).text == String(MapKit.info(id)["name"]): return b
-		return null
+	var card := func(id: String) -> Object:                  # (the drawer's card: picking it = a tap on it)
+		var o := RefCounted.new(); o.set_meta("id", id); return o
 	me._view("3d"); me._target = Vector3(30, 0, 20); me._dist = 40.0; me._yaw = 0.3; me._pitch = -1.2; me._place_cam()
 	for i in 6: await process_frame
 	var tap := func(w: Vector3) -> void:
 		var sp: Vector2 = me._cam.unproject_position(w) * me.size / Vector2(me._vp.size)
 		me._press(sp, true); me._press(sp, false)
-	(card.call("jp_sq_20") as Button).pressed.emit()
+	me._card_pick(me._card_ids.find("jp_sq_20"))
 	print("ARMED ", me._arm)
 	var n0: int = me._d["objs"].size()
 	for k in 5: tap.call(Vector3(20 + k * 3.0, 0, 20))
 	print("TAPPED 5 -> added %d, still armed %s" % [me._d["objs"].size() - n0, me._arm])
-	(card.call("jp_sq_20") as Button).pressed.emit()                    # same card again: stop
-	(card.call("jp_pil_30") as Button).pressed.emit(); tap.call(Vector3(40, 0, 20)); (card.call("jp_pil_30") as Button).pressed.emit()
-	(card.call("jp_sq_14") as Button).pressed.emit(); tap.call(Vector3(40, 3.1, 20)); (card.call("jp_sq_14") as Button).pressed.emit()
+	me._card_pick(me._card_ids.find("jp_sq_20"))                        # same card again: stop
+	me._card_pick(me._card_ids.find("jp_pil_30")); tap.call(Vector3(40, 0, 20)); me._card_pick(me._card_ids.find("jp_pil_30"))
+	me._card_pick(me._card_ids.find("jp_sq_14")); tap.call(Vector3(40, 3.1, 20)); me._card_pick(me._card_ids.find("jp_sq_14"))
 	var last: Array = me._d["objs"][-1]
 	print("PLATFORM tapped onto the 3 m pillar top -> y %.2f" % float(last[2]))
 	# raise the 5 platforms into a climbing line (0.0, 0.5, 1.0, 1.5, 2.0 m) with the height control

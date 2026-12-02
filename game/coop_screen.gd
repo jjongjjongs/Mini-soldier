@@ -54,7 +54,7 @@ func _show_home() -> void:
 	var hs := _label("내 폰이 방장", 13, MUTED); hs.position = Vector2(112, 18); c1.add_child(hs)
 	var mk := _card_btn(Vector2(16, 50), Vector2(388, 170), true)
 	c1.add_child(mk)
-	var plus := _label("＋", 52, ACCENT); plus.position = Vector2(170, 22); mk.add_child(plus)
+	var plus := _label("+", 52, ACCENT); plus.position = Vector2(170, 22); mk.add_child(plus)
 	var mt := _label("새 방 만들기", 22, FG); mt.position = Vector2(130, 96); mk.add_child(mt)
 	var ms := _label("맵 · 좀비 강도 · 웨이브는 방장이 정해요", 13, MUTED); ms.position = Vector2(84, 132); mk.add_child(ms)
 	mk.pressed.connect(func() -> void:
@@ -259,7 +259,7 @@ func _team_panel(t: int, pos: Vector2, size: Vector2, ids: Array) -> void:
 			row.add_theme_stylebox_override("panel", _sb(Color(0, 0, 0, 0), LINE, 1, 8))
 			var e2 := _label("빈 자리", 14, Color(0.4, 0.44, 0.48)); e2.position = Vector2(14, y); row.add_child(e2)
 			if host:
-				var ai := _small_btn("＋ AI", Vector2(row.size.x - 86, (rh - 6 - 26) * 0.5), Vector2(78, 26)); ai.add_theme_font_size_override("font_size", 13)
+				var ai := _small_btn("+ AI", Vector2(row.size.x - 86, (rh - 6 - 26) * 0.5), Vector2(78, 26)); ai.add_theme_font_size_override("font_size", 13)
 				ai.pressed.connect(func() -> void: Sfx.play("ui"); Net.add_bot(t)); row.add_child(ai)
 
 ## 데스매치: everyone in one list (people first, then AI, then free slots), shown as two columns of 6
@@ -295,7 +295,7 @@ func _ffa_panel(first: int, pos: Vector2, size: Vector2, ids: Array) -> void:
 			row.add_theme_stylebox_override("panel", _sb(Color(0, 0, 0, 0), LINE, 1, 8))
 			var e2 := _label("빈 자리", 14, Color(0.4, 0.44, 0.48)); e2.position = Vector2(14, y); row.add_child(e2)
 			if host:
-				var ai := _small_btn("＋ AI", Vector2(row.size.x - 86, (rh - 6 - 26) * 0.5), Vector2(78, 26)); ai.add_theme_font_size_override("font_size", 13)
+				var ai := _small_btn("+ AI", Vector2(row.size.x - 86, (rh - 6 - 26) * 0.5), Vector2(78, 26)); ai.add_theme_font_size_override("font_size", 13)
 				ai.pressed.connect(func() -> void: Sfx.play("ui"); Net.add_bot(0)); row.add_child(ai)
 
 ## bot difficulty picker (host)
