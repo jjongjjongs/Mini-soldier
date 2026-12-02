@@ -336,14 +336,14 @@ static func _wire(st: SurfaceTool, a: Vector3, b: Vector3, sag: float, n := 12, 
 
 static func _slope(sl: Array) -> StaticBody3D:
 	var S := Vector3(float(sl[0]), float(sl[2]), -float(sl[1]))
-	var rz := float(sl[3]); var run := float(sl[4]); var rise := float(sl[5]); var w := float(sl[6]) * 0.5
+	var rz := float(sl[3]); var run := float(sl[4]); var rise := float(sl[5]); var w := float(sl[6]) * 0.5 + 0.2   # (+20 cm a side: right out to the steps' ends, so their edges never catch a foot)
 	var d := Vector3(cos(rz), 0, -sin(rz)); var sd := d.cross(Vector3.UP).normalized()
 	# 6 cm above the step corners (a capsule never catches an edge), carried flat over the top tread onto what is above
 	const LIFT := 0.06
 	var E := S + d * run; var T := E + d * 0.3; var up := Vector3.UP
 	var pts := PackedVector3Array()
 	for side in [sd * w, -sd * w]:
-		pts.append_array([S + side, S + side + up * LIFT, E + side + up * (rise + LIFT), T + side + up * (rise + LIFT), T + side + up * (rise - 0.3), E + side])
+		pts.append_array([S - d * 0.3 + side, S + side, S + side + up * LIFT, E + side + up * (rise + LIFT), T + side + up * (rise + LIFT), T + side + up * (rise - 0.3), E + side])   # (a 30 cm lead-in: no lip at the foot)
 	var sh := ConvexPolygonShape3D.new(); sh.points = pts
 	var cs := CollisionShape3D.new(); cs.shape = sh
 	var sb := StaticBody3D.new(); sb.name = "StairSlope"; sb.add_child(cs)

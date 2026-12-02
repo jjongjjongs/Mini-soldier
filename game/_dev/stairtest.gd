@@ -50,7 +50,12 @@ func _run() -> void:
 				if head_on: slow = 0; continue
 				if hv < 2.0: slow += 1
 				else: slow = 0
-				if slow == 3: stops += 1
+				if slow == 3:
+					stops += 1
+					if OS.has_environment("DBG"):
+						var kc := KinematicCollision3D.new(); var blocked := pl.test_move(pl.global_transform, d * 0.1, kc)
+						print("   TEST blocked ", blocked, " n ", kc.get_normal() if blocked else Vector3.ZERO, " at ", (kc.get_position() - base) if blocked else Vector3.ZERO, " col ", (kc.get_collider() as Node).name if blocked else "", " vel ", pl.velocity.snapped(Vector3(0.01,0.01,0.01)), " floor ", pl.is_on_floor())
+					if OS.has_environment("DBG"): print("   STOP ", id, " dir ", dir_i * 45, " at ", (p - base).snapped(Vector3(0.01, 0.01, 0.01)), " contacts ", range(pl.get_slide_collision_count()).map(func(i): return [pl.get_slide_collision(i).get_normal().snapped(Vector3(0.01, 0.01, 0.01)), (pl.get_slide_collision(i).get_position() - base).snapped(Vector3(0.01, 0.01, 0.01))]))
 				if hv >= 2.0 and hv < 3.5: hitch += 1
 			C.move = Vector2.ZERO
 			if ymax - base.y > 0.8:                         # it climbed: turn round and walk back down
