@@ -1,14 +1,14 @@
 extends Node3D
 ## Bomb defusal (폭파미션): 5 vs 5 rounds. Attackers carry one bomb, plant it on
 ## site A or B (hold 3 s inside the marked area); it explodes 40 s later unless a
-## defender defuses it (hold 6 s next to it). No respawn within a round. 7 round
+## defender defuses it (hold 5 s next to it). No respawn within a round. 7 round
 ## wins take the match; sides swap after round 6. Red = the player's team.
 
 const ROUND_TIME := 105.0
 const PREP := 5.0
 const PLANT := 3.0
 const FUSE := 40.0
-const DEFUSE := 6.0
+const DEFUSE := 5.0
 const WIN := 7
 const HALF := 6
 const END_DELAY := 4.0
