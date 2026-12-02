@@ -62,8 +62,8 @@ func _show_home() -> void:
 		if Net.host_room(): _show_room())
 	var info := _label("• 친구 폰이 같은 와이파이에 있거나\n• 내 폰의 핫스팟에 연결되어 있으면 돼요\n• 인터넷 데이터는 쓰지 않아요\n• 최대 6명 · 인원에 맞춰 좀비가 강해져요", 15, MUTED)
 	info.position = Vector2(18, 240); c1.add_child(info)
-	var ip := Net.lan_ip()
-	var net := _label("내 네트워크: %s" % (ip if ip != "" else "연결 안 됨 (와이파이 / 핫스팟 확인)"), 13, MUTED if ip != "" else Color(1, 0.55, 0.45))
+	var ip := Net.lan_ip(); var ts := Net.ts_ip()
+	var net := _label("내 네트워크: %s%s" % [ip if ip != "" else ("없음" if ts != "" else "연결 안 됨 (와이파이 / 핫스팟 확인)"), ("  · Tailscale %s" % ts) if ts != "" else ""], 13, MUTED if ip != "" or ts != "" else Color(1, 0.55, 0.45))
 	net.position = Vector2(18, 440); c1.add_child(net)
 
 	var c2 := _panel(Vector2(464, 84), Vector2(788, 480)); _body.add_child(c2)
@@ -73,8 +73,8 @@ func _show_home() -> void:
 	_rooms_box = VBoxContainer.new(); _rooms_box.custom_minimum_size = Vector2(740, 0); _rooms_box.add_theme_constant_override("separation", 8)
 	sc.add_child(_rooms_box)
 	var sep := ColorRect.new(); sep.color = LINE; sep.position = Vector2(16, 368); sep.size = Vector2(756, 1); c2.add_child(sep)
-	var cl := _label("목록에 안 보이면 방 코드 입력", 15, MUTED); cl.position = Vector2(16, 396); c2.add_child(cl)
-	_code_edit = LineEdit.new(); _code_edit.placeholder_text = "_ _ _ _"; _code_edit.max_length = 4
+	var cl := _label("목록에 없으면 방 코드\n(Tailscale: 5글자 · 주소)", 15, MUTED); cl.position = Vector2(16, 384); c2.add_child(cl)
+	_code_edit = LineEdit.new(); _code_edit.placeholder_text = "코드 / 100.x.x.x"; _code_edit.max_length = 40
 	_code_edit.position = Vector2(250, 384); _code_edit.size = Vector2(200, 48)
 	_code_edit.add_theme_font_size_override("font_size", 24)
 	_code_edit.add_theme_stylebox_override("normal", _sb(CARD, LINE, 1, 8))
@@ -84,7 +84,7 @@ func _show_home() -> void:
 	jb.pressed.connect(func() -> void:
 		Sfx.play("ui")
 		if Net.join_code(_code_edit.text): _msg.text = "연결 중…"
-		else: _msg.text = "방 코드를 확인해 주세요 (4글자)")
+		else: _msg.text = "방 코드를 확인해 주세요 (와이파이 4글자 · Tailscale 5글자 또는 100.x 주소)")
 	Net.browse_start()
 	_fill_rooms()
 
@@ -121,7 +121,7 @@ func _show_room() -> void:
 	var st: Dictionary = Net.settings
 	var m: String = st.get("mode", "coop")
 	var title := "%s 의 방" % String(Net.lobby.get(1, {}).get("name", "방장")) if Net.lobby.has(1) else "방"
-	_top("‹ 나가기", "협동 모드 · 대기실", title, "방 코드 %s" % (Net.room_code() if host else "-"), func() -> void: Sfx.play("ui"); Net.leave(); _show_home())
+	_top("‹ 나가기", "협동 모드 · 대기실", title, ("방 코드 %s%s" % [Net.room_code(), ("  · Tailscale %s (%s)" % [Net.ts_code(), Net.ts_ip()]) if Net.ts_ip() != "" else ""]) if host else "방 코드 -", func() -> void: Sfx.play("ui"); Net.leave(); _show_home())
 	# bot difficulty (top right): host opens the picker, others see it
 	var db := _small_btn("봇 난이도 · %s ▾" % _diff_name(String(st.get("diff", "reg"))), Vector2(0, 0), Vector2(250, 48))
 	db.anchor_left = 1.0; db.anchor_right = 1.0; db.offset_left = -278; db.offset_right = -28; db.offset_top = 18; db.offset_bottom = 66

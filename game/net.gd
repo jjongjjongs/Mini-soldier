@@ -119,7 +119,54 @@ func room_code() -> String:
 		s = CODE_CHARS[v % 32] + s; v /= 32
 	return s
 
+## Tailscale (100.64.0.0/10, the same "virtual LAN" between phones anywhere): no broadcasts there, and the first
+## two numbers differ per phone, so it has its own 5-letter code (the last 22 bits) - or type the 100.x address /
+## the device's Tailscale name
+static func ts_ip() -> String:
+	for a in IP.get_local_addresses():
+		if a.count(".") != 3: continue
+		var p := a.split(".")
+		if int(p[0]) == 100 and int(p[1]) >= 64 and int(p[1]) <= 127: return a
+	return ""
+
+func ts_code() -> String:
+	var ip := ts_ip()
+	if ip == "": return ""
+	var p := ip.split(".")
+	var v := (int(p[1]) - 64) * 65536 + int(p[2]) * 256 + int(p[3])
+	var s := ""
+	for i in 5:
+		s = CODE_CHARS[v % 32] + s; v /= 32
+	return s
+
+## what the joiner typed -> an address: a 4-letter LAN code, a 5-letter Tailscale code, an IP, or a name
+static func parse_target(text: String, mine: String) -> String:
+	var t := text.strip_edges()
+	if t.is_valid_ip_address(): return t
+	var up := t.to_upper()
+	var ok := up.length() in [4, 5]
+	for ch in up: if CODE_CHARS.find(ch) < 0: ok = false
+	if ok:
+		var v := 0
+		for ch in up: v = v * 32 + CODE_CHARS.find(ch)
+		if up.length() == 5:
+			if v >= 64 * 65536: return ""
+			return "100.%d.%d.%d" % [64 + v / 65536, (v / 256) % 256, v % 256]
+		if mine == "" or v > 65535: return ""
+		var p := mine.split(".")
+		return "%s.%s.%d.%d" % [p[0], p[1], v / 256, v % 256]
+	if t.length() >= 2 and t.find(" ") < 0:                      # a Tailscale / host name (MagicDNS)
+		var r := IP.resolve_hostname(t, IP.TYPE_IPV4)
+		if r.is_valid_ip_address(): return r
+	return ""
+
 func join_code(code: String) -> bool:
+	var to := parse_target(code, lan_ip())
+	if to == "": return false
+	join(to)
+	return true
+
+func _old_join_code(code: String) -> bool:
 	code = code.strip_edges().to_upper()
 	if code.length() != 4: return false
 	var v := 0
@@ -136,7 +183,7 @@ func join_code(code: String) -> bool:
 static func lan_ip() -> String:
 	var best := ""
 	for a in IP.get_local_addresses():
-		if a.count(".") != 3 or a.begins_with("127.") or a.begins_with("169.254."): continue
+		if a.count(".") != 3 or a.begins_with("127.") or a.begins_with("169.254.") or a == ts_ip(): continue
 		if a.begins_with("192.168.") or a.begins_with("10.") or a.begins_with("172."): return a
 		if best == "": best = a
 	return best
