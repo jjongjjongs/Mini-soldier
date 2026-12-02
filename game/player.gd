@@ -285,6 +285,8 @@ func _physics_process(delta: float) -> void:
 			_sync_hud()
 	elif Controls.consume_reload() and not melee and int(_ammo.get(_wid(), 0)) < _mag_of(_wid()):
 		_start_reload()
+	elif not melee and _mag_of(_wid()) > 0 and int(_ammo.get(_wid(), 0)) <= 0 and _fire_cd <= 0.0 and _swap_t <= 0.0 and alive:
+		_start_reload()                        # empty: reload on its own (no extra tap needed)
 
 	# grenade: hold = aim + trajectory preview, release = throw
 	eye_h = lerpf(eye_h, (1.0 if crouched else 1.4) * Soldier.WORLD, minf(1.0, delta * 10.0))
