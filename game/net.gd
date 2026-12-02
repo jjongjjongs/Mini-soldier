@@ -65,7 +65,15 @@ func _my_entry() -> Dictionary:
 	return {"name": Profile.nick(), "ready": false, "load": _zload(), "pload": _pload(), "fin": _finishes(),
 		"body": Profile.equipped("body").substr(5), "skin": Profile.equipped("skin"), "skin_data": Workshop.get_item(Profile.equipped("skin")).get("data", {}), "fx_data": _fx_data(), "gun_data": GunKit.mine_in(_zload() + _pload()), "gear": Profile.equipped("gear").substr(5),
 		"wfx": Profile.equipped("wfx"), "cfx": Profile.equipped("cfx"), "suit": Profile.equipped("suit"), "kit": Profile.equipped("kit"),
-		"tracer": Profile.equipped("tracer"), "killfx": Profile.equipped("killfx"), "bomb": Profile.equipped("bomb")}
+		"tracer": Profile.equipped("tracer"), "killfx": Profile.equipped("killfx"), "bomb": Profile.equipped("bomb"),
+		"trail": Profile.equipped("trail"), "ctr": _counters()}
+
+## the guns I carry that wear a kill counter, with their counts
+static func _counters() -> Dictionary:
+	var out := {}
+	for w in _zload() + _pload():
+		if CosX.counter_on(String(w)): out[String(w)] = CosX.kills(String(w))
+	return out
 
 ## effects I made in 제작 and wear (id -> data): the others' phones need them to draw them
 static func _fx_data() -> Dictionary:

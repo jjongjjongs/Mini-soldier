@@ -53,6 +53,7 @@ func setup(id: int, entry: Dictionary, col: Color) -> RemotePlayer:
 		for k in fxd: if fxd[k] is Dictionary: FxCos.defs[String(k)] = fxd[k]     # their 제작 effects
 	_body.wfx = String(entry.get("wfx", "")); _body.cfx = String(entry.get("cfx", "")); _body.fx_preview = false
 	_body.finishes = entry.get("fin", {})
+	var ctr = entry.get("ctr", {}); if ctr is Dictionary: _body.counters = ctr
 	tracer_id = String(entry.get("tracer", "tr_basic")); killfx_id = String(entry.get("killfx", "kill_none"))
 	add_child(_body); _body.scale = Vector3.ONE * Soldier.WORLD
 	var suit: Color = Profile.item(String(entry.get("suit", ""))).get("col", Color(0.95, 0.62, 0.24))
@@ -60,6 +61,7 @@ func setup(id: int, entry: Dictionary, col: Color) -> RemotePlayer:
 	_body.setup(suit, kit)
 	var load: Array = entry.get("pload" if use_pvp_load else "load", entry.get("load", ["m4"]))
 	_set_weapon(String(load[0]) if load.size() else "m4")
+	CosX.add_trail(self, String(entry.get("trail", "")))
 	_tag = Label3D.new(); _tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _tag.no_depth_test = true; _tag.fixed_size = true
 	_tag.pixel_size = 0.0012; _tag.font_size = 28; _tag.outline_size = 8; _tag.modulate = col; _tag.text = pname
 	_tag.position = Vector3(0, 2.75, 0); add_child(_tag)

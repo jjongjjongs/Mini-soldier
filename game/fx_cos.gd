@@ -313,6 +313,8 @@ static func emitter(o: Dictionary) -> CPUParticles3D:
 	if o.has("spin"): p.angular_velocity_min = -float(o["spin"]); p.angular_velocity_max = float(o["spin"])
 	if o.has("rot"): p.angle_min = 0.0; p.angle_max = 360.0
 	if o.has("pos"): p.position = o["pos"]
+	if o.has("tang"): p.tangential_accel_min = (o["tang"] as Vector2).x; p.tangential_accel_max = (o["tang"] as Vector2).y
+	if o.has("radial"): p.radial_accel_min = (o["radial"] as Vector2).x; p.radial_accel_max = (o["radial"] as Vector2).y
 	p.emitting = true
 	return p
 
@@ -481,7 +483,16 @@ static func custom_opts(d: Dictionary) -> Dictionary:
 	if o.has("petal"):
 		var pm := QuadMesh.new(); pm.size = Vector2(0.24, 0.13) * sz; o["mesh"] = pm; o["mat"] = glow_mat("core", false); o["curve"] = shrink(1.0, 0.4)
 	elif not o.has("add"): o["add"] = gl > 0.15
-	o["ramp"] = ramp([Color(c1.r, c1.g, c1.b, a if o.has("rot") or o.has("petal") else 0.0), Color(c1.r, c1.g, c1.b, a), Color(c2.r, c2.g, c2.b, a * 0.8), Color(c2.r, c2.g, c2.b, 0.0)])
+	var a0 := a if o.has("rot") or o.has("petal") else 0.0
+	if String(d.get("c3", "")) != "":                 # 가운데 색: first -> middle -> last
+		var c3 := _col(d, "c3", c1)
+		o["ramp"] = ramp([Color(c1.r, c1.g, c1.b, a0), Color(c1.r, c1.g, c1.b, a), Color(c3.r, c3.g, c3.b, a), Color(c2.r, c2.g, c2.b, a * 0.8), Color(c2.r, c2.g, c2.b, 0.0)])
+	else:
+		o["ramp"] = ramp([Color(c1.r, c1.g, c1.b, a0), Color(c1.r, c1.g, c1.b, a), Color(c2.r, c2.g, c2.b, a * 0.8), Color(c2.r, c2.g, c2.b, 0.0)])
+	match String(d.get("path", "line")):             # 움직임 모양
+		"spiral": o["tang"] = Vector2(3.0, 5.0) * sp; o["radial"] = Vector2(-1.2, -0.6) * sp
+		"zigzag": o["vel"] = (o["vel"] as Vector2) * 2.5 + Vector2(0.3, 0.6); o["damp"] = Vector2(5.0, 9.0); o["spread"] = 180.0; o["life"] = float(o["life"]) * 0.6
+		"wave": o["tang"] = Vector2(-3.0, 3.0) * sp
 	o["c1"] = c1; o["c2"] = c2
 	return o
 
@@ -520,3 +531,5 @@ static func custom_kill(d: Dictionary, parent: Node, c: Vector3) -> void:
 	flash(parent, c, o["c1"], 3.0 * clampf(float(d.get("glow", 0.7)), 0.2, 1.0))
 	var shape := String(d.get("shape", "fire"))
 	if shape in ["aura", "bolt", "frost"]: shock(parent, c - Vector3(0, 1.0, 0), o["c2"], 1.8, 0.5)
+	var snd := String(d.get("snd", ""))
+	if snd != "" and Sfx.has(snd): Sfx.play_at(snd, c)

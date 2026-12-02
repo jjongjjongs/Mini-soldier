@@ -8,7 +8,7 @@ extends RefCounted
 const PATH := "user://profile.json"
 
 # ---------------------------------------------------------------- catalogue
-const CATS := [["zweapon", "좀비 무기"], ["body", "캐릭터"], ["skin", "캐릭터 스킨"], ["killfx", "킬 이펙트"], ["tracer", "탄환 효과"], ["wfx", "무기 효과"], ["cfx", "캐릭터 효과"], ["bomb", "폭탄 스킨"], ["suit", "완장 색"], ["finish", "무기 도색"], ["title", "칭호"]]
+const CATS := [["zweapon", "좀비 무기"], ["body", "캐릭터"], ["skin", "캐릭터 스킨"], ["killfx", "킬 이펙트"], ["tracer", "탄환 효과"], ["wfx", "무기 효과"], ["cfx", "캐릭터 효과"], ["bomb", "폭탄 스킨"], ["suit", "완장 색"], ["finish", "무기 도색"], ["counter", "처치 카운터"], ["trail", "점프 궤적"], ["title", "칭호"]]
 const ITEMS := [
 	# zombie-mode weapons: owned, then picked in the wave survival loadout (no "equip" here)
 	{"id": "zw_axe", "cat": "zweapon", "wid": "axe", "name": "소방 도끼", "price": 500},
@@ -100,8 +100,59 @@ const ITEMS := [
 	{"id": "tt_hunter", "cat": "title", "name": "좀비 사냥꾼", "price": 150},
 	{"id": "tt_ghost", "cat": "title", "name": "그림자", "price": 200},
 	{"id": "tt_legend", "cat": "title", "name": "전설의 병사", "price": 300},
+	# 처치 카운터: a kill-count screen on that gun (owned = on)
+	{"id": "ctr_ak", "cat": "counter", "wid": "ak", "name": "SC-7 카운터", "price": 200, "col": Color(0.06, 0.06, 0.07)},
+	{"id": "ctr_m4", "cat": "counter", "wid": "m4", "name": "AR-9R 카운터", "price": 200, "col": Color(0.06, 0.06, 0.07)},
+	{"id": "ctr_mp5", "cat": "counter", "wid": "mp5", "name": "SM-7 카운터", "price": 200, "col": Color(0.06, 0.06, 0.07)},
+	{"id": "ctr_shotgun", "cat": "counter", "wid": "shotgun", "name": "펌프 샷건 카운터", "price": 200, "col": Color(0.06, 0.06, 0.07)},
+	{"id": "ctr_sniper", "cat": "counter", "wid": "sniper", "name": "SR-7L 카운터", "price": 200, "col": Color(0.06, 0.06, 0.07)},
+	{"id": "ctr_rpk", "cat": "counter", "wid": "rpk", "name": "LMG-76 카운터", "price": 200, "col": Color(0.06, 0.06, 0.07)},
+	{"id": "ctr_pistol", "cat": "counter", "wid": "pistol", "name": "권총 카운터", "price": 150, "col": Color(0.06, 0.06, 0.07)},
+	{"id": "ctr_revolver", "cat": "counter", "wid": "revolver", "name": "리볼버 카운터", "price": 150, "col": Color(0.06, 0.06, 0.07)},
+	# 점프 궤적: a glowing tail while in the air (CosX.TRAILS)
+	{"id": "trail_none", "cat": "trail", "name": "없음", "price": 0, "col": Color(0.25, 0.27, 0.3)},
+	{"id": "trail_star", "cat": "trail", "name": "별빛 꼬리", "price": 250, "col": Color(0.8, 0.4, 1.0), "col2": Color(0.35, 0.9, 1.0), "pat": 5},
+	{"id": "trail_dust", "cat": "trail", "name": "흙먼지", "price": 150, "col": Color(0.62, 0.55, 0.45), "col2": Color(0.8, 0.74, 0.62), "pat": 5},
+	{"id": "trail_fire", "cat": "trail", "name": "불꽃", "price": 250, "col": Color(1.0, 0.3, 0.05), "col2": Color(1.0, 0.8, 0.3), "pat": 5},
+	{"id": "trail_rainbow", "cat": "trail", "name": "무지개", "price": 300, "col": Color(1.0, 0.3, 0.3), "col2": Color(0.3, 0.7, 1.0), "pat": 7},
+	{"id": "trail_bolt", "cat": "trail", "name": "번개", "price": 300, "col": Color(0.45, 0.65, 1.0), "col2": Color(0.95, 0.97, 1.0), "pat": 5},
+	{"id": "trail_leaf", "cat": "trail", "name": "낙엽", "price": 200, "col": Color(0.95, 0.55, 0.15), "col2": Color(0.75, 0.3, 0.1), "pat": 5},
 ]
-const DEFAULT_EQUIP := {"body": "body_rookie", "gear": "gear_helmet", "suit": "suit_orange", "kit": "kit_brown", "finish": "fin_none", "title": "tt_rookie", "killfx": "kill_none", "tracer": "tr_basic", "wfx": "wfx_none", "cfx": "cfx_none", "bomb": "bomb_base"}
+
+## 세트: themed sets at 30% off the full prices of the pieces you do not have yet (bought = owned + worn)
+const BUNDLES := [
+	{"id": "set_neon", "name": "네온 사이버", "items": ["fin_neon", "tr_neon", "wfx_spark", "suit_night", "trail_bolt", "bomb_cyber"], "c1": Color(0.1, 0.9, 1.0), "c2": Color(1.0, 0.2, 0.8)},
+	{"id": "set_desert", "name": "사막 특수부대", "items": ["skin_rookie_desert", "fin_desert", "suit_desert", "trail_dust", "bomb_desert"], "c1": Color(0.85, 0.7, 0.45), "c2": Color(0.5, 0.4, 0.25)},
+	{"id": "set_hunter", "name": "좀비 사냥꾼", "items": ["fin_crimson", "suit_crimson", "kill_pixel", "cfx_shadow", "trail_fire", "tt_hunter"], "c1": Color(0.8, 0.2, 0.15), "c2": Color(0.5, 0.85, 0.3)},
+	{"id": "set_gold", "name": "황금 수집가", "items": ["wfx_gold", "kill_coin", "trail_star", "bomb_gold", "tt_legend"], "c1": Color(1.0, 0.8, 0.3), "c2": Color(0.6, 0.45, 0.15)},
+]
+const SET_OFF := 0.3
+
+static func bundle(id: String) -> Dictionary:
+	for b in BUNDLES: if b["id"] == id: return b
+	return {}
+
+## what the set costs you: the pieces you lack (and can wear), full price, 30% off, rounded to 10
+static func bundle_price(b: Dictionary) -> Array:      # [set price, those pieces at full price, how many]
+	var full := 0; var n := 0
+	for id in b["items"]:
+		var it := item(String(id))
+		if it.is_empty() or owns(String(id)) or int(it["price"]) <= 0: continue
+		full += int(it["price"]); n += 1
+	return [int(round(full * (1.0 - SET_OFF) / 10.0)) * 10, full, n]
+
+static func buy_bundle(b: Dictionary) -> bool:
+	_load()
+	var pr := bundle_price(b)
+	if int(pr[2]) == 0 or not Missions.spend(int(pr[0])): return false
+	for id in b["items"]:
+		var it := item(String(id))
+		if it.is_empty() or int(it["price"]) <= 0: continue
+		if not String(id) in _d["owned"]: _d["owned"].append(String(id))
+	save()
+	for id in b["items"]: equip(String(id))            # wear the set (a skin only if its character is yours)
+	return true
+const DEFAULT_EQUIP := {"body": "body_rookie", "gear": "gear_helmet", "suit": "suit_orange", "kit": "kit_brown", "finish": "fin_none", "title": "tt_rookie", "killfx": "kill_none", "tracer": "tr_basic", "wfx": "wfx_none", "cfx": "cfx_none", "bomb": "bomb_base", "trail": "trail_none"}
 
 static var _d := {}
 static var _loaded := false
@@ -172,6 +223,7 @@ static func equipped(cat: String) -> String:
 	_load()
 	if cat == "zweapon": return ""
 	if cat == "skin": return skin_id(equipped("body"))
+	if cat == "counter": return ""                    # (each gun's counter: owned = on)
 	var e := String(_d["equip"].get(cat, DEFAULT_EQUIP[cat]))
 	if Workshop.is_ws(e) and Workshop.get_item(e).is_empty(): return DEFAULT_EQUIP[cat]    # (deleted in 제작)
 	return e
@@ -189,7 +241,7 @@ static func buy(id: String) -> bool:
 static func equip(id: String) -> void:
 	_load()
 	var it := item(id)
-	if it.is_empty() or not owns(id) or it["cat"] == "zweapon": return
+	if it.is_empty() or not owns(id) or it["cat"] in ["zweapon", "counter"]: return
 	if it["cat"] == "skin":
 		if not owns(String(it["body"])): return
 		_d["equip"]["skin_" + String(it["body"]).substr(5)] = id

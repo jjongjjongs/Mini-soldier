@@ -98,6 +98,7 @@ var gun_k := 1.0                   # weapon size multiplier (the chunky mini hol
 static var test_body := ""
 var cheap := false
 const FACE_MATS := ["R_Skin", "R_Blush", "R_EyeWhite", "R_Iris", "R_IrisDark", "R_Pupil", "R_Shine", "R_Lash", "R_Hair", "R_Bandage"]
+var counters := {}                 # gun id -> kills: 처치 카운터 shown on those guns (other players / previews)
 var fp_gun := false                # first-person arms: the gun pose comes from the view model (fp_gun_xf, soldier space)
 var fp_gun_xf := Transform3D()
 var pocket_off := Vector3.ZERO     # long guns: shift the shoulder pocket (bulky bodies)
@@ -548,6 +549,10 @@ func set_weapon(id: String) -> void:
 	if wfx != "" and wfx != "wfx_none": _wfx_node = FxCos.weapon_fx(wfx, _gun, L, 1.8)
 	if cosmetic: Profile.apply_finish(m, "", id)
 	elif not finishes.is_empty(): Profile.apply_finish(m, String(finishes.get(id, finishes.get("*", ""))), id)
+	if cosmetic and CosX.counter_on(id): CosX.attach_counter(m, id, CosX.kills(id))        # (my own soldier in a match)
+	elif counters.has(id):                                                                              # someone else's (or a shop try-on)
+		CosX.attach_counter(m, id, int(counters[id]))
+		var kc := m.get_node_or_null("KillCounter"); if kc: kc.set_meta("remote", true)
 
 ## a weapon's hold / size entry (a 제작 gun: measured from its parts)
 static func wdef(id: String) -> Dictionary:

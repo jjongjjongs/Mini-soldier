@@ -61,7 +61,9 @@ static func add(id: String, n := 1) -> void:
 	_load()
 	if id == "wave": Profile.best("best_wave", n)
 	elif id != "match" and id != "win": Profile.bump(id, n)
-	if id == "kill": Profile.bump("k_%s" % Controls.weapon_id, n)
+	if id == "kill":
+		Profile.bump("k_%s" % Controls.weapon_id, n)
+		if CosX.counter_on(Controls.weapon_id): CosX.counted(Engine.get_main_loop() as SceneTree, Controls.weapon_id)
 	var changed := false
 	for m in _data["list"]:
 		if m["id"] != id or m["done"]: continue

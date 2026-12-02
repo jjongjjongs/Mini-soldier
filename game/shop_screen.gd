@@ -113,12 +113,13 @@ func _rebuild_preview() -> void:
 		Profile.apply_bomb_skin(bm, _sel if String(Profile.item(_sel).get("cat", "")) == "bomb" else Profile.equipped("bomb"))
 		return
 	var zw := String(Profile.item(_sel).get("cat", "")) == "zweapon"
-	var gun_view := _cat == "finish" or _sel.begins_with("gold:") or String(Profile.item(_sel).get("cat", "")) == "finish" or zw
+	var ctr := String(Profile.item(_sel).get("cat", "")) == "counter"
+	var gun_view := _cat == "finish" or _sel.begins_with("gold:") or String(Profile.item(_sel).get("cat", "")) == "finish" or zw or ctr
 	if _gun_pv: _gun_pv.queue_free(); _gun_pv = null
 	if gun_view:
 		# the weapon on its own, side on, slowly turning (see the pattern / colour clearly)
 		_cam.fov = 30.0; _cam.position = Vector3(0, 10.0, 2.1); _cam.look_at_from_position(_cam.position, Vector3(0, 10.0, 0))
-		var wid2: String = _sel.substr(5) if _sel.begins_with("gold:") else (String(Profile.item(_sel)["wid"]) if zw else (Controls.loadout[0] if Controls.loadout[0] != "knife" and not Weapons.is_zombie(Controls.loadout[0]) else "m4"))
+		var wid2: String = _sel.substr(5) if _sel.begins_with("gold:") else (String(Profile.item(_sel)["wid"]) if zw or ctr else (Controls.loadout[0] if Controls.loadout[0] != "knife" and not Weapons.is_zombie(Controls.loadout[0]) else "m4"))
 		var g: Node3D = (load("res://assets/guns/%s.glb" % wid2) as PackedScene).instantiate()
 		var ab := AABB(); var first := true
 		for mi in g.find_children("*", "MeshInstance3D", true, false):
@@ -127,6 +128,8 @@ func _rebuild_preview() -> void:
 		_gun_pv = Node3D.new(); _gun_pv.position = Vector3(0, 10.0, 0); _vp.add_child(_gun_pv)
 		_gun_pv.add_child(g); g.scale = Vector3.ONE * sc; g.position = -ab.get_center() * sc
 		if not zw: Profile.apply_finish(g, "fin_gold" if _sel.begins_with("gold:") else (_sel if String(Profile.item(_sel).get("cat", "")) == "finish" else ""), wid2)
+		if ctr:                                         # the counter on the gun's left side, turned toward us
+			CosX.attach_counter(g, wid2, CosX.kills(wid2)); _gun_pv.rotation.y = PI
 		if zw: _zw_info(String(Profile.item(_sel)["wid"]))
 		elif _zw_lbl: _zw_lbl.visible = false
 	else:
@@ -137,7 +140,22 @@ func _rebuild_preview() -> void:
 	var sk := Profile.skin_mats(Profile.equipped("skin"))
 	var wid: String = Controls.loadout[0] if Controls.loadout[0] != "knife" else "m4"
 	var it := Profile.item(_sel)
-	if _sel.begins_with("gold:"):
+	var trail := Profile.equipped("trail")
+	var wfx := Profile.equipped("wfx"); var cfx := Profile.equipped("cfx")
+	if String(it.get("cat", "")) == "trail": trail = _sel
+	if String(it.get("cat", "")) == "wfx": wfx = _sel
+	if String(it.get("cat", "")) == "cfx": cfx = _sel
+	if _sel.begins_with("set:"):                       # the whole set on: colours, skin, finish, effects, trail
+		for sid in Profile.bundle(_sel.substr(4)).get("items", []):
+			var si := Profile.item(String(sid))
+			match String(si.get("cat", "")):
+				"suit": suit = si["col"]
+				"finish": fin = String(sid)
+				"skin": if Profile.owns(String(si["body"])): bd = String(si["body"]).substr(5); sk = Profile.skin_mats(String(sid))
+				"wfx": wfx = String(sid)
+				"cfx": cfx = String(sid)
+				"trail": trail = String(sid)
+	elif _sel.begins_with("gold:"):
 		wid = _sel.substr(5); fin = "fin_gold"
 	else:
 		match String(it.get("cat", "")):
@@ -147,8 +165,8 @@ func _rebuild_preview() -> void:
 			"body": bd = _sel.substr(5); sk = Profile.skin_mats(Profile.skin_id(_sel))
 			"skin": bd = String(it["body"]).substr(5); sk = Profile.skin_mats(_sel)
 	_soldier = Soldier.new(); _soldier.body = bd; _soldier.gear = gr; _soldier.skin = sk; _vp.add_child(_soldier)
-	_soldier.wfx = _sel if String(it.get("cat", "")) == "wfx" else Profile.equipped("wfx")
-	_soldier.cfx = _sel if String(it.get("cat", "")) == "cfx" else Profile.equipped("cfx")
+	_soldier.wfx = wfx
+	_soldier.cfx = cfx
 	_soldier.fx_preview = true
 	_soldier.setup(suit, kit)
 	_soldier.set_weapon(wid)
@@ -157,21 +175,28 @@ func _rebuild_preview() -> void:
 	else:
 		Profile.apply_finish(_soldier._wmodel, fin, wid)
 	_soldier.drive(0.0, true)
+	_hop = 0.0
+	if CosX.is_trail(trail) and (String(it.get("cat", "")) == "trail" or _sel.begins_with("set:")):
+		CosX.add_trail(_soldier, trail); _hop = 0.001             # it hops so the tail shows (camera a step back)
+		_cam.look_at_from_position(Vector3(-2.2, 1.7, -4.3), Vector3(0.0, 1.25, -0.1))
 
 func _refresh() -> void:
 	_coins.text = "◆ %d" % Missions.coins()
 	for c in _cats_box.get_children(): c.queue_free()
-	for c in [["today", "오늘의 상점"]] + Profile.CATS:
+	for c in [["set", "세트"], ["today", "오늘의 상점"]] + Profile.CATS:
 		var on: bool = c[0] == _cat
 		var b := Button.new(); b.text = c[1]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(150, 56); b.add_theme_font_size_override("font_size", 19)
 		for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, _sb(Color(0.118, 0.086, 0.051) if on else CARD, ACCENT if on else LINE, 2 if on else 1))
 		var cid: String = c[0]
-		b.pressed.connect(func() -> void: Sfx.play("ui"); _cat = cid; _sel = Profile.offers()[0] if cid == "today" else (Profile.items(cid)[0]["id"] if cid == "zweapon" else (("skin_%s_base" % Profile.equipped("body").substr(5) if cid == "skin" else Profile.DEFAULT_EQUIP.get(cid, "")) if Workshop.is_ws(Profile.equipped(cid)) else Profile.equipped(cid))); _refresh())
+		if cid == "set": b.text = "세트  NEW"
+		b.pressed.connect(func() -> void: Sfx.play("ui"); _cat = cid; _sel = ("set:" + String(Profile.BUNDLES[0]["id"])) if cid == "set" else (Profile.offers()[0] if cid == "today" else ("ctr_m4" if cid == "counter" else (Profile.items(cid)[0]["id"] if cid == "zweapon" else (("skin_%s_base" % Profile.equipped("body").substr(5) if cid == "skin" else Profile.DEFAULT_EQUIP.get(cid, "")) if Workshop.is_ws(Profile.equipped(cid)) else Profile.equipped(cid))))); _refresh())
 		_cats_box.add_child(b)
 	_cats_box.add_child(_lbl("\n오늘의 임무 3개를\n모두 깨면 하루 ◆ 120~180", 14, MUTED))
 	for c in _grid.get_children(): c.queue_free()
-	if _cat == "today":
+	if _cat == "set":
+		for bd in Profile.BUNDLES: _grid.add_child(_set_card(bd))
+	elif _cat == "today":
 		_grid.add_child(_gift_card())
 		for id in Profile.offers(): _grid.add_child(_card(Profile.item(id)))
 	else:
@@ -179,7 +204,17 @@ func _refresh() -> void:
 		if _cat == "finish":
 			for w in Weapons.ORDER_PRIMARY + Weapons.ORDER_SECONDARY + Weapons.ORDER_MELEE: _grid.add_child(_gold_card(w))
 	var col := ACCENT
-	if _sel.begins_with("gold:"):
+	if is_instance_valid(_set_list): _set_list.queue_free()
+	if _sel.begins_with("set:"):
+		var bd := Profile.bundle(_sel.substr(4))
+		var pr := Profile.bundle_price(bd)
+		_name.text = "세트 · " + String(bd["name"])
+		if int(pr[2]) == 0: _btn.text = "모두 보유"; col = Color(0.2, 0.26, 0.3)
+		else:
+			_btn.text = "◆ %d  세트 구매" % int(pr[0])
+			if Missions.coins() < int(pr[0]): _btn.text = "◆ %d  (코인 부족)" % int(pr[0]); col = Color(0.3, 0.3, 0.32)
+		_set_list = _set_contents(bd)
+	elif _sel.begins_with("gold:"):
 		var w := _sel.substr(5)
 		_name.text = "금장 · %s" % Weapons.get_w(w)["name"]
 		if not Profile.mastered(w):
@@ -197,6 +232,8 @@ func _refresh() -> void:
 		var price := Profile.price_today(_sel)
 		if sel.has("body") and not Profile.owns(String(sel["body"])):
 			_btn.text = "%s 먼저 구매" % String(Profile.item(String(sel["body"])).get("name", "캐릭터")); col = Color(0.3, 0.3, 0.32)
+		elif scat == "counter" and owned:
+			_btn.text = "달려 있음 · %d 처치" % CosX.kills(String(sel["wid"])); col = Color(0.2, 0.26, 0.3)
 		elif scat == "zweapon" and owned:
 			_btn.text = "보유 · 좀비 모드 장비에서 선택"; col = Color(0.2, 0.26, 0.3)
 		elif equipped:
@@ -252,6 +289,9 @@ func _card(it: Dictionary) -> Control:
 		var sub: String = {"body_rookie": "기본 · 고글 헬멧, 플레이트 캐리어", "body_scout": "전술 모자 · 가벼운 체스트 리그", "body_tech": "무전기 배낭 · 팔 단말기",
 			"body_sniper": "후드 · 마스크 · 길리 스카프", "body_heavy": "중장갑 · 어깨 보호대 · 탄띠"}.get(id, "")
 		var tl := _lbl(sub, 13, MUTED); tl.position = Vector2(8, 20); sw.add_child(tl)
+	elif cat == "counter":
+		sw.color = Color(0.06, 0.06, 0.07)
+		var cl := _lbl("%04d" % mini(CosX.kills(String(it["wid"])), 9999), 30, Color(1, 0.6, 0.15)); cl.position = Vector2(46, 6); sw.add_child(cl)
 	elif cat == "zweapon":
 		sw.color = Color(0.16, 0.08, 0.06)
 		var w := Weapons.get_w(String(it["wid"]))
@@ -279,7 +319,7 @@ func _card(it: Dictionary) -> Control:
 	var n := _lbl(it["name"], 17, FG); n.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(n)
 	top.add_child(_lbl(rar[0] if price > 0 else "", 12, rar[1])); v.add_child(top)
 	var today := Profile.price_today(id)
-	var tag := "캐릭터 필요" if locked else ("장착 중" if equipped else ("보유" if owned else ("숙련 보상" if mast else ("◆ %d" % today))))
+	var tag := "캐릭터 필요" if locked else ("장착 중" if equipped else (("달려 있음" if cat == "counter" else "보유") if owned else ("숙련 보상" if mast else ("◆ %d" % today))))
 	var tl := _lbl(tag, 15, OK if owned else Color(1.0, 0.8, 0.35))
 	if not owned and not mast and today < price:
 		var hb := HBoxContainer.new(); hb.mouse_filter = Control.MOUSE_FILTER_IGNORE; hb.add_child(tl)
@@ -288,6 +328,50 @@ func _card(it: Dictionary) -> Control:
 		v.add_child(tl)
 	b.pressed.connect(func() -> void: Sfx.play("ui"); _sel = id; _refresh())
 	return b
+
+## 세트: a card with the set's colours, how many pieces and the price (crossed-out full price beside it)
+var _set_list: Control
+func _set_card(bd: Dictionary) -> Control:
+	var id := "set:" + String(bd["id"])
+	var pr := Profile.bundle_price(bd)
+	var sel := id == _sel
+	var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(196, 150)
+	for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, _sb(Color(0.118, 0.086, 0.051) if sel else CARD, ACCENT if sel else LINE, 2 if sel else 1))
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 5); v.position = Vector2(10, 10); v.size = Vector2(176, 130)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(v)
+	var sw := ColorRect.new(); sw.custom_minimum_size = Vector2(176, 56); sw.color = (bd["c2"] as Color).darkened(0.55); sw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for k in 6:
+		var st := ColorRect.new(); st.color = bd["c1"] if k % 2 == 0 else bd["c2"]; st.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		st.size = Vector2(20, 38); st.position = Vector2(10 + k * 27, 9); sw.add_child(st)
+	v.add_child(sw)
+	var top := HBoxContainer.new(); top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var n := _lbl(String(bd["name"]), 17, FG); n.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(n)
+	top.add_child(_lbl("-%d%%" % int(Profile.SET_OFF * 100), 13, OK)); v.add_child(top)
+	if int(pr[2]) == 0: v.add_child(_lbl("모두 보유", 15, OK))
+	else:
+		var hb := HBoxContainer.new(); hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(_lbl("◆%d" % int(pr[1]), 13, MUTED)); hb.add_child(_lbl("  ◆%d" % int(pr[0]), 16, Color(1.0, 0.8, 0.35)))
+		hb.add_child(_lbl("  %d/%d개" % [int(pr[2]), (bd["items"] as Array).size()], 12, MUTED)); v.add_child(hb)
+	b.pressed.connect(func() -> void: Sfx.play("ui"); _sel = id; _refresh())
+	return b
+
+## what is in the set, over the preview (pieces you have: grey, not paid for)
+func _set_contents(bd: Dictionary) -> Control:
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _sb(Color(0.04, 0.05, 0.065, 0.9), LINE, 1, 10, 8))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 1); v.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(v)
+	v.add_child(_lbl("세트에 든 것 (%d)" % (bd["items"] as Array).size(), 14, Color(1.0, 0.8, 0.35)))
+	var catn := {}
+	for c in Profile.CATS: catn[c[0]] = c[1]
+	for id in bd["items"]:
+		var it := Profile.item(String(id))
+		var have := Profile.owns(String(id))
+		var h := HBoxContainer.new(); h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var a := _lbl(String(catn.get(String(it.get("cat", "")), "")), 12, MUTED); a.custom_minimum_size = Vector2(84, 0); h.add_child(a)
+		h.add_child(_lbl(String(it.get("name", "?")) + ("  · 보유" if have else ""), 12, MUTED if have else Color(0.6, 0.88, 1.0)))
+		v.add_child(h)
+	add_child(p); p.reset_size(); p.position = _vpc.position + Vector2(0, _vpc.size.y - p.get_combined_minimum_size().y - 4)
+	return p
 
 func _gift_card() -> Control:
 	var ready := Profile.gift_ready()
@@ -335,6 +419,9 @@ func _zw_info(wid: String) -> void:
 	_zw_lbl.text = String(Weapons.get_w(wid)["desc"])
 
 func _on_btn() -> void:
+	if _sel.begins_with("set:"):
+		if Profile.buy_bundle(Profile.bundle(_sel.substr(4))): Sfx.play("reload")
+		_refresh(); return
 	if _sel.begins_with("gold:"):
 		Profile.toggle_gold(_sel.substr(5)); Sfx.play("ui"); _refresh(); return
 	var scat := String(Profile.item(_sel).get("cat", ""))
@@ -348,8 +435,13 @@ func _on_btn() -> void:
 
 var _fx_t := 0.5
 var _fx_shots := 0
+var _hop := 0.0
 func _process(dt: float) -> void:
-	if _gun_pv: _gun_pv.rotation.y = sin(Time.get_ticks_msec() / 1000.0 * 0.6) * 0.5
+	if _gun_pv: _gun_pv.rotation.y = sin(Time.get_ticks_msec() / 1000.0 * 0.6) * 0.5 + (PI if String(Profile.item(_sel).get("cat", "")) == "counter" else 0.0)
+	if _hop > 0.0 and is_instance_valid(_soldier):                 # 점프 궤적: up, a long hang, down, a pause
+		_hop += dt
+		var ph := fmod(_hop, 1.8)
+		_soldier.position.y = sin(ph / 1.0 * PI) * 0.5 if ph < 1.0 else 0.0
 	# effect preview: the try-on soldier fires tracers / gets "killed" with the selected effect, on a loop
 	var cat := String(Profile.item(_sel).get("cat", ""))
 	if cat in ["killfx", "tracer"] and _soldier and is_instance_valid(_soldier) and _soldier.is_inside_tree():

@@ -41,6 +41,12 @@ func _ready() -> void:
 	_bank["roar"] = _make_roar()
 	_bank["scream"] = _make_scream()
 	_bank["slam"] = _make_boom()
+	# 제작 · 이펙트: kill sounds
+	_bank["fx_sparkle"] = _make_seq([[0.0, 0.5, 2600.0], [0.06, 0.45, 3300.0], [0.12, 0.4, 4100.0]])
+	_bank["fx_pop"] = _make_tone(420.0, 0.12, -1.2)
+	_bank["fx_whoosh"] = _make_whoosh(0.32, 0.5)
+	_bank["fx_zap"] = _make_zap()
+	_bank["fx_ding"] = _make_ding()
 	# every gun its own report + its own reload (shot_<id>, rel_<id>; anything without one falls back)
 	for id in GUN:
 		var g: Dictionary = GUN[id]

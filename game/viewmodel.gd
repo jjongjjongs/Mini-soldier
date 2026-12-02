@@ -134,6 +134,7 @@ func _set_weapon(id: String) -> void:
 	m.transform = Transform3D(rb * Basis.from_scale(Vector3.ONE * sc), -(rb * (ab.get_center() * sc)))
 	_gun = m
 	Profile.apply_finish(m, "", id)
+	if CosX.counter_on(id): CosX.attach_counter(m, id, CosX.kills(id))
 	if is_instance_valid(_wfx_node): _wfx_node.queue_free()
 	var wf := Profile.equipped("wfx")
 	if wf != "wfx_none": _wfx_node = FxCos.weapon_fx(wf, _holder, _len, 0.45)
