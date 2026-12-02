@@ -12,6 +12,7 @@ const SNAP := 0.6
 static func setup(body: CharacterBody3D) -> void:
 	body.floor_snap_length = SNAP
 	body.floor_max_angle = deg_to_rad(46.0)
+	body.floor_constant_speed = true          # stairs / ramps: the same walking speed going up (no crawl on the slope)
 
 static func _radius(body: CharacterBody3D) -> float:
 	if body.has_meta("step_r"): return float(body.get_meta("step_r"))

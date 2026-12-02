@@ -1,54 +1,74 @@
 extends SceneTree
-## stairs in an imported map (real steps, no hidden ramp): the player walks up the 3.2 m steps onto the deck,
-## and back down; a bot sent up there. Uses the newest 맵으로 쓰기 map (harbor_town, deck at x 16 z 14 + 1.13 m).
+## 계단: every stair piece of the map kit set down in an open field (Training ground is flat at x<-30?) - the real player
+## walks across it from 8 directions (straight / diagonal, up and down). Reports: how high it got, stops (speed < 40% for
+## 3+ frames while not walking into a wall head-on), one-frame hitches, and bobbing (y going down while walking up).
+var C
 func _initialize() -> void: _run()
 func _run() -> void:
 	await process_frame
+	C = root.get_node("Controls")
 	change_scene_to_file("res://Menu.tscn")
 	for i in 30: await process_frame
-	var id := ""
-	for it in Workshop.items("map"): if (it["data"] as Dictionary).get("as_is", false): id = it["id"]; break
-	var d: Dictionary = Workshop.get_item(id)["data"]
-	var o0: Array = d["objs"][0]
-	var base := 0.0
-	var C = root.get_node("Controls")
-	C.sel_map = id; C.reset(); C.view_fp = false
-	MapEditor.test_bots = 1
+	for sp in ["res://door_use.gd", "res://door.gd", "res://radar.gd", "res://jump_piece.gd"]: (load(sp) as GDScript).reload()
+	var ids: Array = OS.get_cmdline_user_args() if OS.get_cmdline_user_args().size() else ["steps_04", "steps_10", "steps_16", "steps_16w", "steps_32", "stairs", "city_stairs_entrance_concrete", "container_stack", "scaffold_stairs"]
+	C.reset(); C.set_zmode(false); C.view_fp = false; C.sel_map = "quarter"
 	change_scene_to_file("res://Deathmatch.tscn")
-	for i in 60: await process_frame
-	var sc = current_scene; var pl = sc.player
-	var hq := PhysicsRayQueryParameters3D.create(Vector3(9.0 + float(o0[1]), 50, 14.0 + float(o0[3])), Vector3(9.0 + float(o0[1]), -5, 14.0 + float(o0[3])))
-	base = (pl.get_world_3d().direct_space_state.intersect_ray(hq)["position"] as Vector3).y      # the map's ground there
-	for b in sc.find_children("*", "BotPlayer", true, false): b.frozen = true; b.global_position = Vector3(-25, base + 0.2, 25)
-	# steps_32 at Blender (14, -14) -> game (14, 14): steps rise toward +x up to the deck at x 14..22
-	var start := Vector3(9.0 + float(o0[1]), base + 0.2, 14.0 + float(o0[3])); var goal := Vector3(17.5 + float(o0[1]), 0, 14.0 + float(o0[3]))
-	pl.global_position = start; pl.velocity = Vector3.ZERO
-	for i in 20: await physics_frame
-	var maxy := -9.0; var jumps := 0
-	for f in 300:
-		pl.face(Vector3(goal.x, pl.global_position.y + 1.4, goal.z)); C.move = Vector2(0, -1)
-		await physics_frame
-		maxy = maxf(maxy, pl.global_position.y)
-		if f == 60: root.get_viewport().get_texture().get_image().save_png("/tmp/stair_up.png")
-		if Vector2(pl.global_position.x - goal.x, pl.global_position.z - goal.z).length() < 0.5: break
-	C.move = Vector2.ZERO
-	print("UP the steps: at (%.1f, %.2f) deck top %.2f, reached %s" % [pl.global_position.x, pl.global_position.y, base + 3.2, pl.global_position.y > base + 3.0])
-	var bump := 0.0; var lasty: float = pl.global_position.y
-	for f in 300:
-		pl.face(Vector3(start.x, pl.global_position.y + 1.4, start.z)); C.move = Vector2(0, -1)
-		await physics_frame
-		if pl.global_position.y > lasty + 0.05: bump += pl.global_position.y - lasty
-		lasty = pl.global_position.y
-		if Vector2(pl.global_position.x - start.x, pl.global_position.z - start.z).length() < 0.5: break
-	C.move = Vector2.ZERO
-	print("DOWN: at y %.2f (ground %.2f) hops on the way %.2f m" % [pl.global_position.y, base, bump])
-	pl.global_position = Vector3(-25, base + 1.0, -25); pl.velocity = Vector3.ZERO      # (out of the bot's way)
-	var b = sc.find_children("*", "BotPlayer", true, false)[0]
-	b.frozen = false; b.global_position = start; b.objective = Vector3(goal.x, base + 3.2, goal.z); b._target = null
-	var by := -9.0
-	for f in 600:
-		await physics_frame; b._target = null
-		by = maxf(by, b.global_position.y)
-		if f % 60 == 0: print("  bot f%d pos %s vel %s floor %s next %s" % [f, b.global_position.snapped(Vector3.ONE * 0.01), b.velocity.snapped(Vector3.ONE * 0.1), b.is_on_floor(), b._agent.get_next_path_position().snapped(Vector3.ONE * 0.1)])
-	print("BOT up the steps: highest %.2f (deck %.2f)" % [by, base + 3.2])
+	for i in 90: await process_frame
+	var sc: Node = current_scene; var pl: CharacterBody3D = sc.player
+	for b in sc.get("_bots"): (b as Node).set_physics_process(false); (b as Node).set_process(false); (b as Node3D).global_position = Vector3(0, -200, 0)
+	var MK = load("res://map_kit.gd")
+	var base := Vector3(0, 30, 0)                      # a test floor high above the map
+	var fl := StaticBody3D.new(); var fcs := CollisionShape3D.new(); var fb := BoxShape3D.new(); fb.size = Vector3(80, 1, 80); fcs.shape = fb; fl.add_child(fcs)
+	sc.add_child(fl); fl.global_position = base - Vector3(0, 0.5, 0)
+	for id in ids:
+		var o := [id, base.x, base.y, base.z, 0.0, 1.0, "", 1]
+		var n: Node3D = MK.make(o); sc.add_child(n)
+		var inf: Dictionary = MK.info(id); var sz: Array = inf["size"]
+		var top := base.y + float(sz[1])
+		var res := []
+		var tot_stop := 0; var tot_hitch := 0
+		for dir_i in 8:
+			var ang := TAU * dir_i / 8.0
+			var d := Vector3(sin(ang), 0, cos(ang))
+			var L := maxf(float(sz[0]), float(sz[2])) * 0.5 + 2.5
+			var start := base + Vector3(float(inf.get("off", [0, 0])[0]), 0, float(inf.get("off", [0, 0])[1])) - d * L
+			pl.global_position = start + Vector3(0, 0.2, 0); pl.velocity = Vector3.ZERO; pl.invuln_t = 99.0
+			var yaw := rad_to_deg(atan2(-d.x, -d.z)); pl.aim_yaw = yaw; pl.rotation.y = deg_to_rad(yaw)
+			for i in 8: await physics_frame
+			var top_at := Vector3.ZERO; var ymax := -99.0; var stops := 0; var hitch := 0; var slow := 0; var prev := pl.global_position; var bob := 0.0; var prevy := pl.global_position.y
+			for f in int(L * 2.0 / 5.0 * 60.0) + 30:
+				C.move = Vector2(0, -1); await physics_frame
+				var p := pl.global_position
+				var hv := Vector2(p.x - prev.x, p.z - prev.z).length() * 60.0
+				prev = p
+				if p.y > ymax + 0.01: ymax = p.y; top_at = p
+				if f < 8: continue
+				var head_on := false
+				for i in pl.get_slide_collision_count():
+					var nn := pl.get_slide_collision(i).get_normal(); var nh := Vector3(nn.x, 0, nn.z)
+					if nn.y < 0.7 and nh.length() > 0.1 and nh.normalized().dot(d) < -0.85: head_on = true
+				if head_on: slow = 0; continue
+				if hv < 2.0: slow += 1
+				else: slow = 0
+				if slow == 3: stops += 1
+				if hv >= 2.0 and hv < 3.5: hitch += 1
+			C.move = Vector2.ZERO
+			if ymax - base.y > 0.8:                         # it climbed: turn round and walk back down
+				pl.global_position = top_at - d * 0.3 + Vector3(0, 0.05, 0); pl.velocity = Vector3.ZERO
+				for i in 6: await physics_frame
+				var top_y := pl.global_position.y
+				pl.aim_yaw += 180.0; pl.rotation.y = deg_to_rad(pl.aim_yaw)
+				var air := 0; var dh := 0; var prev2 := pl.global_position
+				for f in int(L * 2.0 / 5.0 * 60.0):
+					C.move = Vector2(0, -1); await physics_frame
+					var hv2 := Vector2(pl.global_position.x - prev2.x, pl.global_position.z - prev2.z).length() * 60.0; prev2 = pl.global_position
+					if not pl.is_on_floor(): air += 1
+					if f > 6 and pl.global_position.y > base.y + 0.05 and hv2 < 3.5: dh += 1
+				C.move = Vector2.ZERO
+				res.append("(내려옴 %.1f→%.1fm 공중%d 덜컥%d)" % [top_y - base.y, pl.global_position.y - base.y, air, dh])
+			tot_stop += stops; tot_hitch += hitch
+			res.append("%d°:%s%.1fm%s" % [dir_i * 45, "" if stops == 0 else "멈춤%d " % stops, ymax - base.y, "" if hitch == 0 else " 덜컥%d" % hitch])
+		print("%-30s 높이 %.1f | 멈춤 %d 덜컥 %d | %s" % [id, float(sz[1]), tot_stop, tot_hitch, " ".join(res)])
+		n.queue_free()
+		for i in 3: await physics_frame
 	quit()
