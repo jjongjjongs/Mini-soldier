@@ -173,6 +173,38 @@ func _from_pieces() -> void:
 	for i in checks.size(): _cps.append([top.call(checks[i]), half.call(checks[i]), "체크포인트 %d" % (i + 1)])
 	_goal = top.call(goal)
 	_ground_fall = (_cps[0][0] as Vector3).y >= 1.0
+	# how long the course is: start -> each checkpoint (nearest next) -> goal
+	var left := _cps.slice(1); var at: Vector3 = _cps[0][0]; _course_len = 0.0
+	while not left.is_empty():
+		left.sort_custom(func(a, b): return at.distance_to(a[0]) < at.distance_to(b[0]))
+		_course_len += at.distance_to(left[0][0]); at = left[0][0]; left.pop_front()
+	_course_len += at.distance_to(_goal)
+
+## coins for a 제작 · 맵 course: worth it to build and to run, not to farm
+##   too short (< 20 m start -> checkpoints -> goal) or too quick (< 8 s): nothing
+##   a run: 8 + 0.25 per metre + 4 per checkpoint (10 .. 45), first finish of the course +30, a new best +10
+##   the same course: the first 3 finishes a day pay in full, after that a fifth
+##   all courses together: at most 400 a day
+const JC_MIN_LEN := 20.0
+const JC_MIN_TIME := 8.0
+const JC_DAY_CAP := 400
+var _course_len := 0.0
+func _custom_reward(first: bool, new_best: bool) -> Array:
+	if _course_len < JC_MIN_LEN or _t < JC_MIN_TIME:
+		return [0, "코스가 짧아서 코인 없음 (%dm 이상 · %d초 이상 걸리는 코스부터)" % [int(JC_MIN_LEN), int(JC_MIN_TIME)]]
+	var day := Time.get_date_string_from_system()
+	if String(Profile._d.get("jc_day", "")) != day: Profile._d["jc_day"] = day; Profile._d["jc_coins"] = 0; Profile._d["jc_runs"] = {}
+	var runs: Dictionary = Profile._d["jc_runs"]
+	var n := int(runs.get(_custom, 0)) + 1; runs[_custom] = n
+	var r := clampi(roundi(8.0 + _course_len * 0.25 + 4.0 * (_cps.size() - 1)), 10, 45)
+	var why := "코스 %dm · 체크포인트 %d" % [roundi(_course_len), _cps.size() - 1]
+	if n > 3: r = maxi(1, r / 5); why += " · 오늘 %d번째 완주 (4번째부터 1/5)" % n
+	if first: r += 30; why += " · 첫 완주 +30"
+	elif new_best: r += 10; why += " · 기록 경신 +10"
+	var room := JC_DAY_CAP - int(Profile._d.get("jc_coins", 0))
+	if r > room: r = maxi(0, room); why += " · 오늘 만든 코스 코인 한도(%d) 도달" % JC_DAY_CAP
+	Profile._d["jc_coins"] = int(Profile._d.get("jc_coins", 0)) + r
+	return [r, why]
 
 func _mover(a: Vector3, b: Vector3, period: float, phase: float) -> void:
 	var body := AnimatableBody3D.new(); body.sync_to_physics = true
@@ -280,7 +312,9 @@ func _finish() -> void:
 	if new_best: Profile._d[_best_key()] = _t; Profile.save()
 	# coins: 30 for a finish, +50 the first time, +20 for beating your best
 	var reward := 30 + (50 if first else 0) + (20 if new_best and not first else 0)
-	if _custom != "": reward = 0          # (a course anyone can build with the goal next to the start: records, no coins)
+	var why := ""
+	if _custom != "":
+		var cr := _custom_reward(first, new_best); reward = int(cr[0]); why = String(cr[1]); Profile.save()
 	Missions.record("미니게임 · 점프맵", "구름 계단" if _custom == "" else String(Workshop.get_item(_custom).get("name", "내 코스")), "완주 %s · 낙하 %d" % [_fmt(_t), _falls], true, "", reward)
 	Sfx.play("reload")
 	var layer := CanvasLayer.new(); layer.layer = 40; add_child(layer)
@@ -289,8 +323,8 @@ func _finish() -> void:
 	v.position = Vector2(-260, -170); v.size = Vector2(520, 340); v.add_theme_constant_override("separation", 14); layer.add_child(v)
 	for row in [["완주!", 56, Color("ffd36b")], ["기록 %s%s" % [_fmt(_t), "  · 최고 기록!" if new_best else ""], 32, Color.WHITE],
 			["낙하 %d회 · 최고 %s" % [_falls, _fmt(minf(_t, best) if best > 0.0 else _t)], 24, Color(1, 1, 1, 0.7)],
-			(["직접 만든 코스 · 기록만 남아요 (코인 없음)", 22, Color(1, 1, 1, 0.6)] if _custom != "" else
-			["획득 코인 ◆%d%s" % [reward, "  (첫 완주 +50)" if first else ("  (기록 경신 +20)" if new_best else "")], 28, Color("ffd36b")])]:
+			["획득 코인 ◆%d%s" % [reward, "" if _custom != "" else ("  (첫 완주 +50)" if first else ("  (기록 경신 +20)" if new_best else ""))], 28, Color("ffd36b")],
+			[why, 18, Color(1, 1, 1, 0.6)]]:
 		var l := Label.new(); l.text = row[0]; l.add_theme_font_size_override("font_size", row[1]); l.add_theme_color_override("font_color", row[2])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 	var hb := HBoxContainer.new(); hb.alignment = BoxContainer.ALIGNMENT_CENTER; hb.add_theme_constant_override("separation", 16); v.add_child(hb)
