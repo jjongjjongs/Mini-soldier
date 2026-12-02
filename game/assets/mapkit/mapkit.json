@@ -1,2935 +1,3925 @@
 {
- "bld_shop": {
-  "name": "2층 가게",
-  "cat": "건물",
-  "size": [
-   8.53,
-   8.28,
-   9.03
-  ],
-  "off": [
-   0.0,
-   0.75
-  ],
-  "ymin": -1.075,
-  "main": "brick",
-  "tris": 524
- },
- "bld_3f": {
-  "name": "3층 건물",
-  "cat": "건물",
-  "size": [
-   10.53,
-   10.4,
-   11.03
-  ],
-  "off": [
-   0.0,
-   0.75
-  ],
-  "ymin": 0.0,
-  "main": "pl1",
-  "tris": 584
- },
- "bld_tower": {
-  "name": "5층 빌딩",
-  "cat": "건물",
-  "size": [
-   10.99,
-   19.2,
-   12.48
-  ],
-  "off": [
-   -0.23,
-   0.52
-  ],
-  "ymin": 0.0,
-  "main": "conc",
-  "tris": 2084
- },
- "bld_ruin": {
-  "name": "부서진 건물",
-  "cat": "건물",
-  "size": [
-   9.64,
-   8.25,
-   8.58
-  ],
-  "off": [
-   0.05,
-   0.03
-  ],
-  "ymin": -0.273,
-  "main": "brick2",
-  "tris": 1266
- },
- "bld_white": {
-  "name": "흰 건물",
-  "cat": "건물",
-  "size": [
-   12.99,
-   10.4,
-   9.44
-  ],
-  "off": [
-   -0.23,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "white",
-  "tris": 1144
- },
- "wall_jersey": {
-  "name": "방호벽",
-  "cat": "벽·담",
-  "size": [
-   1.95,
-   1.1,
-   0.72
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "conc",
-  "tris": 56
- },
- "wall_fence": {
-  "name": "철망 방호벽",
-  "cat": "벽·담",
-  "size": [
-   4.03,
-   3.45,
-   0.72
-  ],
-  "off": [
-   -0.02,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "conc",
-  "tris": 176
- },
- "wall_conc": {
-  "name": "콘크리트 벽",
-  "cat": "벽·담",
-  "size": [
-   4.1,
-   3.11,
-   0.4
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "conc2",
-  "tris": 24
- },
- "wall_brick": {
-  "name": "벽돌 담",
-  "cat": "벽·담",
-  "size": [
-   4.1,
-   2.6,
-   0.38
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "brick",
-  "tris": 24
- },
- "wall_low": {
-  "name": "낮은 담",
-  "cat": "벽·담",
-  "size": [
-   4.0,
-   1.0,
-   0.3
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "conc",
-  "tris": 12
- },
- "car": {
-  "name": "승용차",
-  "cat": "차량",
-  "size": [
-   4.35,
-   1.45,
-   2.02
-  ],
-  "off": [
-   0.02,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "cc0",
-  "tris": 380
- },
- "car_burnt": {
-  "name": "불탄 차",
-  "cat": "차량",
-  "size": [
-   4.34,
-   1.45,
-   2.02
-  ],
-  "off": [
-   0.02,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "burnt",
-  "tris": 356
- },
- "car_flip": {
-  "name": "뒤집힌 차",
-  "cat": "차량",
-  "size": [
-   4.35,
-   1.45,
-   2.02
-  ],
-  "off": [
-   0.02,
-   -0.0
-  ],
-  "ymin": -0.5,
-  "main": "cc2",
-  "tris": 380
- },
- "bus_side": {
-  "name": "쓰러진 버스",
-  "cat": "차량",
-  "size": [
-   11.5,
-   2.9,
-   2.7
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": -0.1,
-  "main": "bus",
-  "tris": 356
- },
- "truck": {
-  "name": "군용 트럭",
-  "cat": "차량",
-  "size": [
-   5.97,
-   2.7,
-   3.95
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "hmv",
-  "tris": 400
- },
- "sandbags": {
-  "name": "모래주머니 (일자)",
-  "cat": "엄폐물",
-  "size": [
-   4.47,
-   1.02,
-   0.89
-  ],
-  "off": [
-   -0.14,
-   0.0
-  ],
-  "ymin": 0.006,
-  "main": "sand",
-  "tris": 900
- },
- "container": {
-  "name": "컨테이너",
-  "cat": "엄폐물",
-  "size": [
-   6.0,
-   2.6,
-   2.48
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "k1",
-  "tris": 284
- },
  "ammo_crates": {
-  "name": "탄약 상자",
   "cat": "엄폐물",
+  "main": "olive",
+  "name": "탄약 상자",
+  "off": [
+   0,
+   -0
+  ],
   "size": [
    0.9,
    0.9,
    1.6
   ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.075,
-  "main": "olive",
-  "tris": 48
+  "tris": 48,
+  "ymin": 0.075
  },
- "crate": {
-  "name": "나무 상자",
-  "cat": "엄폐물",
-  "size": [
-   1.24,
-   1.2,
-   1.24
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "crate",
-  "tris": 36
- },
- "conc_block": {
-  "name": "콘크리트 블록",
-  "cat": "엄폐물",
-  "size": [
-   2.0,
-   0.9,
-   1.0
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
+ "ammo_depot": {
+  "cat": "군사기지",
   "main": "conc",
-  "tris": 44
- },
- "drums": {
-  "name": "드럼통 3개",
-  "cat": "엄폐물",
-  "size": [
-   2.18,
-   1.0,
-   0.7
-  ],
+  "name": "탄약고",
   "off": [
-   0.0,
-   -0.0
+   0.32,
+   -0.86
   ],
-  "ymin": 0.0,
-  "main": "drum",
-  "tris": 156
+  "size": [
+   9.31,
+   3,
+   9.26
+  ],
+  "tris": 5028,
+  "ymin": -0
+ },
+ "assembly_stand": {
+  "cat": "학교",
+  "main": "x_tan",
+  "name": "조회대",
+  "off": [
+   0,
+   0.3
+  ],
+  "size": [
+   6,
+   2.4,
+   4.6
+  ],
+  "tris": 80,
+  "ymin": 0
+ },
+ "bamboo": {
+  "cat": "자연",
+  "main": "x_bamboo",
+  "name": "대나무 숲",
+  "off": [
+   -0.05,
+   -0.41
+  ],
+  "size": [
+   3.88,
+   9.88,
+   3.13
+  ],
+  "tris": 260,
+  "ymin": -0.282
+ },
+ "barn": {
+  "cat": "시골",
+  "ladders": [
+   [
+    -1.2,
+    0.05,
+    0,
+    0,
+    3.5
+   ]
+  ],
+  "lights": [
+   {
+    "a": 60,
+    "c": [
+     1,
+     0.85,
+     0.6
+    ],
+    "d": [
+     0,
+     -1,
+     -0
+    ],
+    "e": 600,
+    "k": "omni",
+    "p": [
+     0,
+     5.2,
+     1
+    ]
+   }
+  ],
+  "main": "barnred",
+  "name": "헛간",
+  "off": [
+   0,
+   0.04
+  ],
+  "size": [
+   8.77,
+   7.4,
+   10.58
+  ],
+  "tris": 1072,
+  "ymin": -0
  },
  "barrel": {
-  "name": "드럼통",
   "cat": "소품",
+  "main": "barrel",
+  "name": "드럼통",
+  "off": [
+   0,
+   -0
+  ],
   "size": [
    0.62,
    0.9,
    0.64
   ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "barrel",
-  "tris": 52
+  "tris": 52,
+  "ymin": 0
  },
- "bin": {
-  "name": "쓰레기통",
-  "cat": "소품",
-  "size": [
-   0.7,
-   1.1,
-   0.7
+ "barrel_fire": {
+  "cat": "조명",
+  "fx": [
+   [
+    "fire",
+    0,
+    0.95,
+    -0,
+    0.2
+   ]
   ],
+  "lights": [
+   {
+    "a": 60,
+    "c": [
+     1,
+     0.45,
+     0.15
+    ],
+    "d": [
+     0,
+     -1,
+     -0
+    ],
+    "e": 700,
+    "k": "omni",
+    "p": [
+     0,
+     1.4,
+     -0
+    ]
+   }
+  ],
+  "main": "rust",
+  "name": "드럼통 불",
   "off": [
-   0.0,
-   -0.0
+   -0.15,
+   -0.16
   ],
-  "ymin": 0.0,
-  "main": "bin",
-  "tris": 44
+  "size": [
+   2.53,
+   1.63,
+   2.17
+  ],
+  "tris": 928,
+  "ymin": -0
  },
- "tyres": {
-  "name": "타이어 더미",
-  "cat": "소품",
-  "size": [
-   0.78,
-   0.84,
-   0.8
-  ],
+ "barrier_arm": {
+  "cat": "엄폐물",
+  "main": "conc",
+  "name": "차단봉",
   "off": [
-   0.0,
-   -0.0
+   -0.22,
+   -0.2
   ],
-  "ymin": 0.01,
-  "main": "tyre",
-  "tris": 156
+  "size": [
+   5.36,
+   1.2,
+   0.9
+  ],
+  "tris": 168,
+  "ymin": 0
  },
- "hydrant": {
-  "name": "소화전",
-  "cat": "소품",
-  "size": [
-   0.34,
-   0.8,
-   0.36
-  ],
+ "basket_hoop": {
+  "cat": "학교",
+  "main": "x_white",
+  "name": "농구대",
   "off": [
-   0.0,
-   -0.0
+   0,
+   -0.06
   ],
-  "ymin": 0.0,
-  "main": "hyd",
-  "tris": 36
+  "size": [
+   1.6,
+   3.8,
+   1.25
+  ],
+  "tris": 1236,
+  "ymin": 0
+ },
+ "bell_pavilion": {
+  "cat": "산사",
+  "main": "",
+  "name": "종각",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   8.02,
+   9.37,
+   8.02
+  ],
+  "tris": 6446,
+  "ymin": 0
  },
  "bench": {
-  "name": "벤치",
   "cat": "소품",
+  "main": "wood",
+  "name": "벤치",
+  "off": [
+   0,
+   -0
+  ],
   "size": [
    2.2,
    0.56,
    0.6
   ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.1,
-  "main": "wood",
-  "tris": 36
+  "tris": 36,
+  "ymin": 0.1
  },
- "kiosk": {
-  "name": "노점",
+ "billboard": {
   "cat": "소품",
-  "size": [
-   2.4,
-   2.26,
-   1.6
-  ],
+  "main": "billb",
+  "name": "간판",
   "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.1,
-  "main": "aw0",
-  "tris": 96
- },
- "tent": {
-  "name": "군용 천막",
-  "cat": "소품",
-  "size": [
-   5.03,
-   2.42,
-   4.03
-  ],
-  "off": [
-   -0.01,
-   -0.0
-  ],
-  "ymin": -0.011,
-  "main": "olive",
-  "tris": 36
- },
- "floodlight": {
-  "name": "조명탑",
-  "cat": "소품",
-  "size": [
-   1.2,
-   6.5,
-   0.42
-  ],
-  "off": [
-   0.0,
+   0,
    0.01
   ],
-  "ymin": 0.0,
-  "main": "steel",
-  "tris": 44
+  "size": [
+   4.4,
+   5.4,
+   0.18
+  ],
+  "tris": 48,
+  "ymin": 0
  },
- "streetlamp": {
-  "name": "가로등",
+ "bin": {
   "cat": "소품",
-  "size": [
-   1.7,
-   6.4,
-   0.25
-  ],
+  "main": "bin",
+  "name": "쓰레기통",
   "off": [
-   0.75,
-   -0.0
+   0,
+   -0
   ],
-  "ymin": 0.0,
-  "main": "steel",
-  "tris": 40
+  "size": [
+   0.7,
+   1.1,
+   0.7
+  ],
+  "tris": 44,
+  "ymin": 0
  },
- "tree_dead": {
-  "name": "마른 나무",
-  "cat": "자연",
-  "size": [
-   1.82,
-   4.8,
-   1.61
-  ],
+ "blackboard": {
+  "cat": "학교",
+  "main": "x_board",
+  "name": "칠판",
   "off": [
-   0.0,
-   -0.0
+   0,
+   0.03
   ],
-  "ymin": 0.0,
-  "main": "bark",
-  "tris": 104
+  "size": [
+   3.1,
+   1.3,
+   0.17
+  ],
+  "tris": 96,
+  "ymin": 0.85
  },
- "rubble": {
-  "name": "잔해 더미",
-  "cat": "자연",
-  "size": [
-   3.23,
-   1.62,
-   2.75
-  ],
+ "bld_3f": {
+  "cat": "건물",
+  "main": "pl1",
+  "name": "3층 건물",
   "off": [
-   0.07,
-   0.01
+   0,
+   0.75
   ],
-  "ymin": -0.209,
+  "size": [
+   10.53,
+   10.4,
+   11.03
+  ],
+  "tris": 584,
+  "ymin": 0
+ },
+ "bld_ruin": {
+  "cat": "건물",
+  "main": "brick2",
+  "name": "부서진 건물",
+  "off": [
+   0.05,
+   0.03
+  ],
+  "size": [
+   9.64,
+   8.25,
+   8.58
+  ],
+  "tris": 1266,
+  "ymin": -0.273
+ },
+ "bld_shop": {
+  "cat": "건물",
+  "main": "brick",
+  "name": "2층 가게",
+  "off": [
+   0,
+   0.75
+  ],
+  "size": [
+   8.53,
+   8.28,
+   9.03
+  ],
+  "tris": 524,
+  "ymin": -1.075
+ },
+ "bld_tower": {
+  "cat": "건물",
   "main": "conc",
-  "tris": 216
+  "name": "5층 빌딩",
+  "off": [
+   -0.23,
+   0.52
+  ],
+  "size": [
+   10.99,
+   19.2,
+   12.48
+  ],
+  "tris": 2084,
+  "ymin": 0
  },
- "weeds": {
-  "name": "풀숲",
+ "bld_white": {
+  "cat": "건물",
+  "main": "white",
+  "name": "흰 건물",
+  "off": [
+   -0.23,
+   -0
+  ],
+  "size": [
+   12.99,
+   10.4,
+   9.44
+  ],
+  "tris": 1144,
+  "ymin": 0
+ },
+ "boat": {
+  "cat": "항구",
+  "main": "hull",
+  "name": "보트 (뭍에 올린)",
+  "off": [
+   -0.18,
+   -0
+  ],
+  "size": [
+   7.19,
+   3.76,
+   2.51
+  ],
+  "tris": 964,
+  "ymin": -0.005
+ },
+ "bollard": {
+  "cat": "항구",
+  "main": "conc",
+  "name": "계류 기둥 (안벽)",
+  "off": [
+   0.02,
+   0.71
+  ],
+  "size": [
+   5.05,
+   1.62,
+   4.62
+  ],
+  "tris": 1396,
+  "ymin": -0.036
+ },
+ "boulders": {
   "cat": "자연",
+  "main": "t_rock",
+  "name": "바위 무더기",
+  "off": [
+   0.21,
+   0.21
+  ],
+  "size": [
+   5.28,
+   2.18,
+   3.76
+  ],
+  "tris": 320,
+  "ymin": -0.23
+ },
+ "bunker": {
+  "cat": "군사기지",
+  "main": "conc",
+  "name": "벙커",
+  "off": [
+   0.59,
+   -2.25
+  ],
+  "size": [
+   12.33,
+   3.15,
+   10.73
+  ],
+  "tris": 4460,
+  "ymin": 0
+ },
+ "bus_side": {
+  "cat": "차량",
+  "main": "bus",
+  "name": "쓰러진 버스",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   11.5,
+   2.9,
+   2.7
+  ],
+  "tris": 356,
+  "ymin": -0.1
+ },
+ "bus_stop": {
+  "cat": "건물",
+  "main": "bsroof",
+  "name": "버스 정류장",
+  "off": [
+   -0.27,
+   -0.2
+  ],
+  "size": [
+   4.95,
+   2.85,
+   1.8
+  ],
+  "tris": 108,
+  "ymin": 0
+ },
+ "bush": {
+  "cat": "자연",
+  "main": "leaf",
+  "name": "덤불",
+  "off": [
+   0.22,
+   -0.01
+  ],
   "size": [
    2.54,
-   0.78,
-   2.4
+   1.31,
+   2.29
   ],
-  "off": [
-   0.07,
-   -0.0
-  ],
-  "ymin": -0.207,
-  "main": "dirt",
-  "tris": 76
+  "solid": 0,
+  "tris": 560,
+  "ymin": -0.166
  },
- "floor_asph": {
-  "name": "아스팔트 바닥",
-  "cat": "바닥·도로",
+ "cactus": {
+  "cat": "자연",
+  "main": "t_cact",
+  "name": "선인장",
+  "off": [
+   0.01,
+   -0.03
+  ],
   "size": [
-   8.0,
+   2.71,
+   2.95,
+   2.09
+  ],
+  "tris": 908,
+  "ymin": -0.066
+ },
+ "camo_net": {
+  "cat": "군사기지",
+  "main": "camo",
+  "name": "위장망",
+  "off": [
+   -0,
+   -0
+  ],
+  "size": [
+   10.42,
+   3.26,
+   8.12
+  ],
+  "tris": 6712,
+  "ymin": -0.006
+ },
+ "canteen_table": {
+  "cat": "학교",
+  "main": "x_steel",
+  "name": "급식실 탁자",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   3.2,
+   0.75,
+   1.8
+  ],
+  "tris": 72,
+  "ymin": 0.01
+ },
+ "car": {
+  "cat": "차량",
+  "main": "cc0",
+  "name": "승용차",
+  "off": [
+   0.02,
+   -0
+  ],
+  "size": [
+   4.35,
+   1.45,
+   2.02
+  ],
+  "tris": 380,
+  "ymin": 0
+ },
+ "car_burnt": {
+  "cat": "차량",
+  "main": "burnt",
+  "name": "불탄 차",
+  "off": [
+   0.02,
+   -0
+  ],
+  "size": [
+   4.34,
+   1.45,
+   2.02
+  ],
+  "tris": 356,
+  "ymin": 0
+ },
+ "car_flip": {
+  "cat": "차량",
+  "main": "cc2",
+  "name": "뒤집힌 차",
+  "off": [
+   0.02,
+   -0
+  ],
+  "size": [
+   4.35,
+   1.45,
+   2.02
+  ],
+  "tris": 380,
+  "ymin": -0.5
+ },
+ "chain_fence": {
+  "cat": "벽·담",
+  "main": "chain",
+  "name": "철망 펜스",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   4.06,
+   2.81,
+   0.42
+  ],
+  "solid": 2,
+  "tris": 1020,
+  "ymin": 0
+ },
+ "chair_fold": {
+  "cat": "실내",
+  "main": "chairred",
+  "name": "접이식 의자",
+  "off": [
+   0,
+   -0.01
+  ],
+  "size": [
+   0.43,
+   0.93,
+   0.45
+  ],
+  "solid": 0,
+  "tris": 72,
+  "ymin": -0.008
+ },
+ "chair_office": {
+  "cat": "실내",
+  "main": "fabric",
+  "name": "사무용 의자",
+  "off": [
+   0.03,
+   -0
+  ],
+  "size": [
+   0.63,
+   1.13,
+   0.66
+  ],
+  "solid": 0,
+  "tris": 244,
+  "ymin": -0
+ },
+ "city_brick_cornercolumn_bottom": {
+  "cat": "도시",
+  "colmode": "mesh",
+  "main": "",
+  "name": "벽돌 모서리 기둥",
+  "off": [
+   -0.4,
+   -0.4
+  ],
+  "path": "res://assets/city/brick-cornercolumn-bottom.glb",
+  "size": [
+   1.26,
+   3,
+   1.26
+  ],
+  "ymin": 0
+ },
+ "city_brick_inset_window_curved": {
+  "cat": "도시",
+  "colmode": "mesh",
+  "main": "",
+  "name": "아치 창 벽면",
+  "off": [
+   0,
+   -0.06
+  ],
+  "path": "res://assets/city/brick-inset-window-curved.glb",
+  "size": [
+   4,
+   3,
+   0.37
+  ],
+  "ymin": 0
+ },
+ "city_brick_plain_3": {
+  "cat": "도시",
+  "colmode": "mesh",
+  "main": "",
+  "name": "벽돌 벽면",
+  "off": [
+   0,
+   -0.1
+  ],
+  "path": "res://assets/city/brick-plain-3.glb",
+  "size": [
+   2,
+   3,
+   0.2
+  ],
+  "ymin": 0
+ },
+ "city_brick_window_trim": {
+  "cat": "도시",
+  "colmode": "mesh",
+  "main": "",
+  "name": "벽돌 창문 벽면",
+  "off": [
+   0,
+   -0.1
+  ],
+  "path": "res://assets/city/brick-window-trim.glb",
+  "size": [
+   2,
+   3,
+   0.3
+  ],
+  "ymin": 0
+ },
+ "city_building_medium_2_001": {
+  "cat": "도시",
+  "colmode": "mesh",
+  "main": "",
+  "name": "중형 건물",
+  "off": [
+   0,
+   -5.96
+  ],
+  "path": "res://assets/city/building-medium-2-001.glb",
+  "size": [
+   15.06,
+   25.01,
+   13.06
+  ],
+  "ymin": -0.01
+ },
+ "city_building_small_1": {
+  "cat": "도시",
+  "colmode": "mesh",
+  "main": "",
+  "name": "소형 건물",
+  "off": [
+   -1,
+   -4.96
+  ],
+  "path": "res://assets/city/building-small-1.glb",
+  "size": [
+   12.46,
+   17.03,
+   14.54
+  ],
+  "ymin": -0.012
+ },
+ "city_car_cop": {
+  "cat": "차량",
+  "colmode": "box",
+  "main": "",
+  "name": "경찰차",
+  "off": [
+   0,
+   0
+  ],
+  "path": "res://assets/city/car-cop.glb",
+  "size": [
+   1.78,
+   1.24,
+   3.73
+  ],
+  "ymin": -0.016
+ },
+ "city_car_normalcar1": {
+  "cat": "차량",
+  "colmode": "box",
+  "main": "",
+  "name": "승용차",
+  "off": [
+   0,
+   0
+  ],
+  "path": "res://assets/city/car-normalcar1.glb",
+  "size": [
+   1.81,
+   1.18,
+   4.22
+  ],
+  "ymin": 0.006
+ },
+ "city_car_normalcar2": {
+  "cat": "차량",
+  "colmode": "box",
+  "main": "",
+  "name": "승용차 2",
+  "off": [
+   0,
+   0.01
+  ],
+  "path": "res://assets/city/car-normalcar2.glb",
+  "size": [
+   1.64,
+   1.15,
+   3.31
+  ],
+  "ymin": -0.028
+ },
+ "city_car_sportscar": {
+  "cat": "차량",
+  "colmode": "box",
+  "main": "",
+  "name": "스포츠카",
+  "off": [
+   0,
+   0
+  ],
+  "path": "res://assets/city/car-sportscar.glb",
+  "size": [
+   1.8,
+   1.16,
+   3.97
+  ],
+  "ymin": -0.01
+ },
+ "city_car_suv": {
+  "cat": "차량",
+  "colmode": "box",
+  "main": "",
+  "name": "SUV",
+  "off": [
+   0,
+   0
+  ],
+  "path": "res://assets/city/car-suv.glb",
+  "size": [
+   2.11,
+   1.53,
+   4.21
+  ],
+  "ymin": -0.018
+ },
+ "city_car_taxi": {
+  "cat": "차량",
+  "colmode": "box",
+  "main": "",
+  "name": "택시",
+  "off": [
+   0,
+   0.1
+  ],
+  "path": "res://assets/city/car-taxi.glb",
+  "size": [
+   1.81,
+   1.31,
+   4.22
+  ],
+  "ymin": -0.011
+ },
+ "city_cornice_brick_center": {
+  "cat": "도시",
+  "colmode": "none",
+  "main": "",
+  "name": "벽돌 처마 장식",
+  "off": [
+   0,
+   -0.2
+  ],
+  "path": "res://assets/city/cornice-brick-center.glb",
+  "size": [
+   2,
+   1,
+   0.4
+  ],
+  "solid": 0,
+  "ymin": 0
+ },
+ "city_cornice_trim_center": {
+  "cat": "도시",
+  "colmode": "none",
+  "main": "",
+  "name": "처마 장식",
+  "off": [
+   0,
+   0.21
+  ],
+  "path": "res://assets/city/cornice-trim-center.glb",
+  "size": [
+   2,
+   1,
+   0.63
+  ],
+  "solid": 0,
+  "ymin": 0
+ },
+ "city_decal_crosswalk": {
+  "cat": "바닥·도로",
+  "colmode": "none",
+  "main": "",
+  "name": "횡단보도",
+  "off": [
+   0,
+   0
+  ],
+  "path": "res://assets/city/decal-crosswalk.glb",
+  "size": [
+   4.54,
+   0,
+   5.43
+  ],
+  "solid": 0,
+  "ymin": -0.148
+ },
+ "city_decal_doubleyellow_straight": {
+  "cat": "바닥·도로",
+  "colmode": "none",
+  "main": "",
+  "name": "중앙선",
+  "off": [
+   0,
+   0
+  ],
+  "path": "res://assets/city/decal-doubleyellow-straight.glb",
+  "size": [
+   6,
+   0,
+   0.39
+  ],
+  "solid": 0,
+  "ymin": -0.11
+ },
+ "city_door_1": {
+  "cat": "도시",
+  "colmode": "none",
+  "main": "",
+  "name": "문 (장식)",
+  "off": [
+   -0.5,
+   0
+  ],
+  "path": "res://assets/city/door-1.glb",
+  "size": [
+   1,
+   2.2,
+   0.26
+  ],
+  "solid": 0,
+  "ymin": 0
+ },
+ "city_doorframe_wooden": {
+  "cat": "도시",
+  "colmode": "mesh",
+  "main": "",
+  "name": "나무 문틀",
+  "off": [
+   0,
+   -0.02
+  ],
+  "path": "res://assets/city/doorframe-wooden.glb",
+  "size": [
+   2.3,
+   3,
+   0.48
+  ],
+  "ymin": 0
+ },
+ "city_floor_4x4": {
+  "cat": "도시",
+  "colmode": "mesh",
+  "main": "",
+  "name": "바닥판 4m",
+  "off": [
+   0,
+   0
+  ],
+  "path": "res://assets/city/floor-4x4.glb",
+  "size": [
+   4,
    0.1,
-   8.0
+   4
   ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": -0.1,
-  "main": "asph",
-  "tris": 12
+  "ymin": -0.1
  },
- "floor_side": {
-  "name": "인도 블록",
-  "cat": "바닥·도로",
-  "size": [
-   4.3,
-   0.16,
-   4.3
-  ],
+ "city_metal_firstfloor_wall": {
+  "cat": "도시",
+  "colmode": "mesh",
+  "main": "",
+  "name": "상가 1층 벽",
   "off": [
-   0.0,
-   -0.0
+   0,
+   -0.08
   ],
-  "ymin": 0.0,
-  "main": "side",
-  "tris": 24
+  "path": "res://assets/city/metal-firstfloor-wall.glb",
+  "size": [
+   2,
+   3,
+   0.24
+  ],
+  "ymin": 0
  },
- "platform": {
-  "name": "2층 발판",
-  "cat": "바닥·도로",
-  "size": [
-   4.0,
-   1.65,
-   4.0
-  ],
+ "city_metal_firstfloor_window": {
+  "cat": "도시",
+  "colmode": "mesh",
+  "main": "",
+  "name": "상가 쇼윈도",
   "off": [
-   0.0,
-   -0.0
+   0,
+   -0.09
   ],
-  "ymin": 0.0,
+  "path": "res://assets/city/metal-firstfloor-window.glb",
+  "size": [
+   2,
+   3,
+   0.26
+  ],
+  "ymin": 0
+ },
+ "city_metal_fullwindow": {
+  "cat": "도시",
+  "colmode": "mesh",
+  "main": "",
+  "name": "유리 벽면",
+  "off": [
+   0,
+   -0.1
+  ],
+  "path": "res://assets/city/metal-fullwindow.glb",
+  "size": [
+   2,
+   3,
+   0.23
+  ],
+  "ymin": 0
+ },
+ "city_prop_acunit": {
+  "cat": "소품",
+  "colmode": "box",
+  "main": "",
+  "name": "실외기",
+  "off": [
+   0.04,
+   0.15
+  ],
+  "path": "res://assets/city/prop-acunit.glb",
+  "size": [
+   0.89,
+   0.6,
+   0.35
+  ],
+  "ymin": 0
+ },
+ "city_prop_bollard": {
+  "cat": "소품",
+  "colmode": "mesh",
+  "main": "",
+  "name": "볼라드",
+  "off": [
+   0,
+   0
+  ],
+  "path": "res://assets/city/prop-bollard.glb",
+  "size": [
+   0.22,
+   0.89,
+   0.23
+  ],
+  "ymin": 0
+ },
+ "city_prop_manholecover": {
+  "cat": "바닥·도로",
+  "colmode": "none",
+  "main": "",
+  "name": "맨홀 뚜껑",
+  "off": [
+   0,
+   0
+  ],
+  "path": "res://assets/city/prop-manholecover.glb",
+  "size": [
+   0.93,
+   0.03,
+   0.93
+  ],
+  "solid": 0,
+  "ymin": -0.014
+ },
+ "city_prop_planter_single": {
+  "cat": "소품",
+  "colmode": "box",
+  "main": "",
+  "name": "화분",
+  "off": [
+   0,
+   0
+  ],
+  "path": "res://assets/city/prop-planter-single.glb",
+  "size": [
+   2,
+   0.6,
+   2
+  ],
+  "ymin": 0
+ },
+ "city_roof_4x4": {
+  "cat": "도시",
+  "colmode": "mesh",
+  "main": "",
+  "name": "지붕판 4m",
+  "off": [
+   0,
+   0
+  ],
+  "path": "res://assets/city/roof-4x4.glb",
+  "size": [
+   4,
+   0,
+   4
+  ],
+  "ymin": -0.2
+ },
+ "city_sidewalk_nocurb_3m": {
+  "cat": "바닥·도로",
+  "colmode": "mesh",
+  "main": "",
+  "name": "인도 3m (턱 없음)",
+  "off": [
+   0,
+   0
+  ],
+  "path": "res://assets/city/sidewalk-nocurb-3m.glb",
+  "size": [
+   3,
+   0.15,
+   3
+  ],
+  "ymin": -0.15
+ },
+ "city_sidewalk_planter": {
+  "cat": "바닥·도로",
+  "colmode": "mesh",
+  "main": "",
+  "name": "인도 화단",
+  "off": [
+   0,
+   0
+  ],
+  "path": "res://assets/city/sidewalk-planter.glb",
+  "size": [
+   1.97,
+   0.51,
+   1.77
+  ],
+  "ymin": 0
+ },
+ "city_sidewalk_straight_3m": {
+  "cat": "바닥·도로",
+  "colmode": "mesh",
+  "main": "",
+  "name": "인도 3m",
+  "off": [
+   0,
+   0
+  ],
+  "path": "res://assets/city/sidewalk-straight-3m.glb",
+  "size": [
+   3,
+   0.15,
+   3.01
+  ],
+  "ymin": -0.15
+ },
+ "city_sign_stop": {
+  "cat": "소품",
+  "colmode": "mesh",
+  "main": "",
+  "name": "정지 표지판",
+  "off": [
+   0.02,
+   0
+  ],
+  "path": "res://assets/city/sign-stop.glb",
+  "pscale": 4,
+  "size": [
+   0.09,
+   2.15,
+   0.55
+  ],
+  "ymin": 0
+ },
+ "city_stairs_entrance_concrete": {
+  "cat": "바닥·도로",
+  "colmode": "mesh",
+  "main": "",
+  "name": "건물 입구 계단",
+  "off": [
+   0,
+   1
+  ],
+  "path": "res://assets/city/stairs-entrance-concrete.glb",
+  "size": [
+   2,
+   1.01,
+   1.99
+  ],
+  "ymin": 0
+ },
+ "city_street_asphalt_6x6": {
+  "cat": "바닥·도로",
+  "colmode": "mesh",
+  "main": "",
+  "name": "도로 6m",
+  "off": [
+   0,
+   0
+  ],
+  "path": "res://assets/city/street-asphalt-6x6.glb",
+  "size": [
+   6,
+   0,
+   6
+  ],
+  "ymin": -0.15
+ },
+ "city_streetlight_double": {
+  "cat": "소품",
+  "colmode": "mesh",
+  "main": "",
+  "name": "쌍가로등",
+  "off": [
+   0,
+   0
+  ],
+  "path": "res://assets/city/streetlight-double.glb",
+  "pscale": 4.2,
+  "size": [
+   0.55,
+   4.62,
+   1.33
+  ],
+  "ymin": 0
+ },
+ "city_streetlight_single": {
+  "cat": "소품",
+  "colmode": "mesh",
+  "main": "",
+  "name": "가로등 (도시)",
+  "off": [
+   0,
+   0
+  ],
+  "path": "res://assets/city/streetlight-single.glb",
+  "pscale": 4.2,
+  "size": [
+   0.55,
+   4.58,
+   0.55
+  ],
+  "ymin": 0
+ },
+ "city_trafficlight": {
+  "cat": "소품",
+  "colmode": "mesh",
+  "main": "",
+  "name": "신호등 (도시)",
+  "off": [
+   0.12,
+   0
+  ],
+  "path": "res://assets/city/trafficlight.glb",
+  "pscale": 4.5,
+  "size": [
+   0.55,
+   3.92,
+   0.4
+  ],
+  "ymin": 0.001
+ },
+ "cliff": {
+  "cat": "지형",
+  "main": "t_rock",
+  "name": "절벽",
+  "off": [
+   0,
+   -0.85
+  ],
+  "size": [
+   8.2,
+   5.2,
+   4.9
+  ],
+  "tris": 904,
+  "ymin": -0.088
+ },
+ "conc_block": {
+  "cat": "엄폐물",
   "main": "conc",
-  "tris": 60
+  "name": "콘크리트 블록",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   2,
+   0.9,
+   1
+  ],
+  "tris": 44,
+  "ymin": 0
+ },
+ "container": {
+  "cat": "엄폐물",
+  "main": "k1",
+  "name": "컨테이너",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   6,
+   2.6,
+   2.48
+  ],
+  "tris": 284,
+  "ymin": 0
  },
  "container_open": {
-  "name": "컨테이너 (문 열림)",
   "cat": "엄폐물",
-  "size": [
-   6.0,
-   2.6,
-   2.66
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
   "main": "k2",
-  "tris": 408
- },
- "container_through": {
-  "name": "컨테이너 (앞뒤 열림)",
-  "cat": "엄폐물",
+  "name": "컨테이너 (문 열림)",
+  "off": [
+   0,
+   -0
+  ],
   "size": [
-   6.0,
+   6,
    2.6,
    2.66
   ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "k1",
-  "tris": 492
+  "tris": 408,
+  "ymin": 0
  },
  "container_stack": {
-  "name": "컨테이너 2단 + 계단",
   "cat": "엄폐물",
+  "main": "k1",
+  "name": "컨테이너 2단 + 계단",
+  "off": [
+   1.75,
+   -0.69
+  ],
   "size": [
    9.56,
    6.3,
    4.03
   ],
-  "off": [
-   1.75,
-   -0.69
-  ],
-  "ymin": -0.073,
-  "main": "k1",
-  "tris": 1620,
   "slopes": [
    [
     6.76,
     1.95,
-    0.0,
+    0,
     3.1416,
     7.28,
     5.2,
     1.4
    ]
-  ]
+  ],
+  "tris": 1620,
+  "ymin": -0.073
  },
- "shop_open": {
-  "name": "들어가는 상가",
-  "cat": "건물",
-  "size": [
-   9.1,
-   7.4,
-   9.81
-  ],
+ "container_through": {
+  "cat": "엄폐물",
+  "main": "k1",
+  "name": "컨테이너 (앞뒤 열림)",
   "off": [
-   0.0,
-   -0.86
+   0,
+   -0
   ],
-  "ymin": 0.0,
-  "main": "brick",
-  "tris": 624
+  "size": [
+   6,
+   2.6,
+   2.66
+  ],
+  "tris": 492,
+  "ymin": 0
  },
- "warehouse": {
-  "name": "빈 창고",
-  "cat": "건물",
-  "size": [
-   16.2,
-   7.16,
-   11.2
-  ],
+ "conveyor": {
+  "cat": "산업",
+  "main": "cyel",
+  "name": "컨베이어",
   "off": [
-   0.0,
-   -0.0
+   -0.37,
+   -0.13
   ],
-  "ymin": -0.0,
-  "main": "pl2",
-  "tris": 612
+  "size": [
+   11.05,
+   3.52,
+   1.85
+  ],
+  "tris": 912,
+  "ymin": 0
  },
- "watchtower": {
-  "name": "감시탑",
-  "cat": "건물",
-  "size": [
-   9.55,
-   6.88,
-   4.2
-  ],
-  "off": [
-   -2.68,
-   -0.0
-  ],
-  "ymin": -0.073,
-  "main": "wood",
-  "tris": 600,
-  "slopes": [
+ "crane": {
+  "blocks": [
    [
-    -7.68,
-    0.85,
-    0.0,
-    0.0,
-    5.6,
-    4.0,
-    1.4
+    0,
+    8.45,
+    -0,
+    1.6,
+    15.1,
+    1.6
    ]
-  ]
- },
- "wall_door": {
-  "name": "문 뚫린 벽",
-  "cat": "벽·담",
-  "size": [
-   4.1,
-   3.12,
-   0.4
   ],
+  "cat": "산업",
+  "main": "cyel",
+  "name": "타워 크레인 (약 21m)",
   "off": [
-   0.0,
-   -0.0
+   3.75,
+   0.06
   ],
-  "ymin": 0.0,
-  "main": "conc2",
-  "tris": 72
+  "size": [
+   20.55,
+   21.02,
+   3.52
+  ],
+  "tris": 5396,
+  "ymin": 0
  },
- "wall_window": {
-  "name": "창문 뚫린 벽",
-  "cat": "벽·담",
+ "crate": {
+  "cat": "엄폐물",
+  "main": "crate",
+  "name": "나무 상자",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   1.24,
+   1.2,
+   1.24
+  ],
+  "tris": 36,
+  "ymin": 0
+ },
+ "deck_04": {
+  "cat": "바닥·도로",
+  "main": "conc2",
+  "name": "단상 0.4m (4×4)",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   4,
+   0.42,
+   4
+  ],
+  "tris": 72,
+  "ymin": 0
+ },
+ "deck_10": {
+  "cat": "바닥·도로",
+  "main": "conc2",
+  "name": "단상 1.0m (4×4)",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   4,
+   1.02,
+   4
+  ],
+  "tris": 72,
+  "ymin": 0
+ },
+ "deck_16": {
+  "cat": "바닥·도로",
+  "main": "conc2",
+  "name": "단상 1.6m (4×4)",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   4,
+   1.62,
+   4
+  ],
+  "tris": 72,
+  "ymin": 0
+ },
+ "deck_32": {
+  "cat": "바닥·도로",
+  "main": "conc2",
+  "name": "단상 3.2m (4×4)",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   4,
+   3.22,
+   4
+  ],
+  "tris": 72,
+  "ymin": 0
+ },
+ "desk_office": {
+  "cat": "실내",
+  "main": "laminate",
+  "name": "사무용 책상",
+  "off": [
+   0,
+   0
+  ],
+  "size": [
+   1.6,
+   0.75,
+   0.81
+  ],
+  "tris": 120,
+  "ymin": 0
+ },
+ "desk_school": {
+  "cat": "실내",
+  "main": "desktop",
+  "name": "학교 책상",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   0.65,
+   0.73,
+   0.48
+  ],
+  "tris": 72,
+  "ymin": 0
+ },
+ "dirt_ramp": {
+  "cat": "지형",
+  "main": "t_dirt",
+  "name": "흙 비탈",
+  "off": [
+   0.6,
+   0.02
+  ],
+  "size": [
+   11.2,
+   2.08,
+   4.91
+  ],
+  "terrain": true,
+  "tris": 1052,
+  "ymin": -0.055
+ },
+ "dock": {
+  "cat": "항구",
+  "main": "plank_w",
+  "name": "부두 판",
+  "off": [
+   0.06,
+   0.18
+  ],
+  "size": [
+   9.13,
+   2.8,
+   4.36
+  ],
+  "tris": 1944,
+  "ymin": -1.2
+ },
+ "door_auto": {
+  "cat": "문",
+  "door": {
+   "kind": "auto",
+   "leaf_off": [
+    0,
+    -0
+   ],
+   "leaf_size": [
+    1.2,
+    2.36,
+    0.05
+   ],
+   "leaf_ymin": 0.02,
+   "leaves": [
+    [
+     -0.6,
+     0,
+     0.18,
+     0
+    ],
+    [
+     0.6,
+     0,
+     0.18,
+     0
+    ]
+   ],
+   "speed": 1.6,
+   "travel": 1.15
+  },
+  "main": "",
+  "name": "유리 자동문",
+  "off": [
+   0,
+   0.06
+  ],
+  "size": [
+   5.1,
+   3.3,
+   0.51
+  ],
+  "tris": 108,
+  "ymin": 0
+ },
+ "door_double": {
+  "cat": "문",
+  "door": {
+   "kind": "swing",
+   "leaf_off": [
+    0.75,
+    -0
+   ],
+   "leaf_size": [
+    1.48,
+    2.95,
+    0.1
+   ],
+   "leaf_ymin": 0,
+   "leaves": [
+    [
+     -1.5,
+     0,
+     0.17,
+     0
+    ],
+    [
+     1.5,
+     0,
+     0.17,
+     180
+    ]
+   ],
+   "speed": 1.2
+  },
+  "main": "",
+  "name": "양문 (창고·차고)",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   6.1,
+   4.1,
+   0.38
+  ],
+  "tris": 84,
+  "ymin": 0
+ },
+ "door_gate": {
+  "cat": "문",
+  "door": {
+   "kind": "slide",
+   "leaf_off": [
+    1.5,
+    -0
+   ],
+   "leaf_size": [
+    3,
+    2.43,
+    0.06
+   ],
+   "leaf_ymin": 0.01,
+   "leaves": [
+    [
+     -1.5,
+     0,
+     0.15,
+     0
+    ]
+   ],
+   "pass_shots": true,
+   "speed": 0.8,
+   "travel": 3.2
+  },
+  "main": "",
+  "name": "철창문 (미닫이)",
+  "off": [
+   2.2,
+   -0
+  ],
+  "size": [
+   8,
+   2.6,
+   0.3
+  ],
+  "tris": 36,
+  "ymin": 0
+ },
+ "door_shutter": {
+  "cat": "문",
+  "door": {
+   "h": 3,
+   "kind": "roll",
+   "leaf_off": [
+    0,
+    -0
+   ],
+   "leaf_size": [
+    2.96,
+    2.99,
+    0.08
+   ],
+   "leaf_ymin": -3,
+   "leaves": [
+    [
+     0,
+     3,
+     0.2,
+     0
+    ]
+   ],
+   "speed": 0.6
+  },
+  "main": "",
+  "name": "셔터",
+  "off": [
+   0,
+   0.21
+  ],
+  "size": [
+   5.1,
+   4.1,
+   0.79
+  ],
+  "tris": 184,
+  "ymin": 0
+ },
+ "door_steel": {
+  "cat": "문",
+  "door": {
+   "kind": "swing",
+   "leaf_off": [
+    0.49,
+    0.03
+   ],
+   "leaf_size": [
+    0.97,
+    2.12,
+    0.13
+   ],
+   "leaf_ymin": 0,
+   "leaves": [
+    [
+     -0.5,
+     0,
+     0.17,
+     0
+    ]
+   ],
+   "speed": 1.4
+  },
+  "main": "",
+  "name": "철문",
+  "off": [
+   0,
+   -0
+  ],
   "size": [
    4.1,
    3.1,
+   0.38
+  ],
+  "tris": 96,
+  "ymin": 0
+ },
+ "door_wood": {
+  "cat": "문",
+  "door": {
+   "hp": 260,
+   "kind": "swing",
+   "leaf_off": [
+    0.49,
+    0.04
+   ],
+   "leaf_size": [
+    0.97,
+    2.12,
+    0.13
+   ],
+   "leaf_ymin": 0,
+   "leaves": [
+    [
+     -0.5,
+     0,
+     0.17,
+     0
+    ]
+   ],
+   "speed": 2.5
+  },
+  "main": "",
+  "name": "나무문",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   4.1,
+   3.1,
+   0.38
+  ],
+  "tris": 84,
+  "ymin": 0
+ },
+ "drum1": {
+  "cat": "엄폐물",
+  "main": "drum",
+  "name": "드럼통 (1개)",
+  "off": [
+   -0,
+   -0
+  ],
+  "size": [
+   0.62,
+   0.91,
+   0.62
+  ],
+  "tris": 584,
+  "ymin": 0
+ },
+ "drums": {
+  "cat": "엄폐물",
+  "main": "drum",
+  "name": "드럼통 3개",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   2.18,
+   1,
+   0.7
+  ],
+  "tris": 156,
+  "ymin": 0
+ },
+ "dumpster": {
+  "cat": "엄폐물",
+  "main": "dump",
+  "name": "대형 쓰레기통",
+  "off": [
+   0,
+   -0.06
+  ],
+  "size": [
+   2.04,
+   1.42,
+   1.38
+  ],
+  "tris": 244,
+  "ymin": 0
+ },
+ "floodlight": {
+  "cat": "소품",
+  "main": "steel",
+  "name": "조명탑",
+  "off": [
+   0,
+   0.01
+  ],
+  "size": [
+   1.2,
+   6.5,
    0.42
   ],
-  "off": [
-   -0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "brick",
-  "tris": 72
+  "tris": 44,
+  "ymin": 0
  },
- "stairs": {
-  "name": "계단",
-  "cat": "바닥·도로",
-  "size": [
-   7.15,
-   4.22,
-   2.28
+ "floodtower": {
+  "cat": "조명",
+  "lights": [
+   {
+    "a": 70,
+    "c": [
+     1,
+     0.97,
+     0.9
+    ],
+    "d": [
+     0.707,
+     -0.707,
+     -0
+    ],
+    "e": 9000,
+    "k": "spot",
+    "p": [
+     -0.2,
+     5.95,
+     -0
+    ]
+   }
   ],
+  "main": "cyel",
+  "name": "투광등 (조명탑)",
   "off": [
-   -0.05,
-   -0.0
+   1.73,
+   -0
   ],
-  "ymin": -0.0,
-  "main": "conc",
-  "tris": 708,
-  "slopes": [
-   [
-    -3.8,
-    0.0,
-    0.0,
-    0.0,
-    4.8,
-    3.2,
-    1.8
-   ]
-  ]
+  "size": [
+   5.86,
+   6.32,
+   2.52
+  ],
+  "tris": 1056,
+  "ymin": -0.005
+ },
+ "floor_asph": {
+  "cat": "바닥·도로",
+  "main": "asph",
+  "name": "아스팔트 바닥",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   8,
+   0.1,
+   8
+  ],
+  "tris": 12,
+  "ymin": -0.1
+ },
+ "floor_side": {
+  "cat": "바닥·도로",
+  "main": "side",
+  "name": "인도 블록",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   4.3,
+   0.16,
+   4.3
+  ],
+  "tris": 24,
+  "ymin": 0
  },
  "footbridge": {
-  "name": "육교",
   "cat": "바닥·도로",
+  "main": "conc",
+  "name": "육교",
+  "off": [
+   0,
+   -0
+  ],
   "size": [
    23.76,
    5.38,
    3.06
   ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": -0.051,
-  "main": "conc",
-  "tris": 1260,
   "slopes": [
    [
     -11.6,
-    0.0,
-    0.0,
-    0.0,
+    0,
+    0,
+    0,
     6.3,
     4.2,
     2.4
    ],
    [
     11.6,
-    0.0,
-    0.0,
+    0,
+    0,
     3.1416,
     6.3,
     4.2,
     2.4
    ]
-  ]
- },
- "sandbag_corner": {
-  "name": "모래주머니 ㄱ자",
-  "cat": "엄폐물",
-  "size": [
-   4.62,
-   1.02,
-   3.81
   ],
-  "off": [
-   -0.06,
-   -1.46
-  ],
-  "ymin": 0.006,
-  "main": "sand",
-  "tris": 1540
- },
- "sandbag_ring": {
-  "name": "모래주머니 원형 진지",
-  "cat": "엄폐물",
-  "size": [
-   5.24,
-   1.02,
-   5.31
-  ],
-  "off": [
-   -0.02,
-   -0.0
-  ],
-  "ymin": 0.006,
-  "main": "sand",
-  "tris": 2800
- },
- "barrier_arm": {
-  "name": "차단봉",
-  "cat": "엄폐물",
-  "size": [
-   5.36,
-   1.2,
-   0.9
-  ],
-  "off": [
-   -0.22,
-   -0.2
-  ],
-  "ymin": 0.0,
-  "main": "conc",
-  "tris": 168
- },
- "hedgehog": {
-  "name": "철제 X자 장애물",
-  "cat": "엄폐물",
-  "size": [
-   1.55,
-   1.15,
-   1.42
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.046,
-  "main": "rust",
-  "tris": 36
- },
- "pallets": {
-  "name": "팔레트 더미",
-  "cat": "엄폐물",
-  "size": [
-   2.52,
-   0.85,
-   1.99
-  ],
-  "off": [
-   0.63,
-   -0.54
-  ],
-  "ymin": -0.01,
-  "main": "pallet",
-  "tris": 576
- },
- "dumpster": {
-  "name": "대형 쓰레기통",
-  "cat": "엄폐물",
-  "size": [
-   2.04,
-   1.42,
-   1.38
-  ],
-  "off": [
-   0.0,
-   -0.06
-  ],
-  "ymin": 0.0,
-  "main": "dump",
-  "tris": 244
- },
- "bus_stop": {
-  "name": "버스 정류장",
-  "cat": "건물",
-  "size": [
-   4.95,
-   2.85,
-   1.8
-  ],
-  "off": [
-   -0.27,
-   -0.2
-  ],
-  "ymin": 0.0,
-  "main": "bsroof",
-  "tris": 108
+  "tris": 1260,
+  "ymin": -0.051
  },
  "fuel_canopy": {
-  "name": "주유소 지붕",
   "cat": "건물",
+  "main": "white",
+  "name": "주유소 지붕",
+  "off": [
+   0,
+   -0
+  ],
   "size": [
-   11.0,
+   11,
    5.25,
    7.1
   ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "white",
-  "tris": 236
- },
- "chain_fence": {
-  "name": "철망 펜스",
-  "cat": "벽·담",
-  "size": [
-   4.06,
-   2.81,
-   0.42
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "chain",
-  "tris": 1020,
-  "solid": 2
- },
- "wall_broken": {
-  "name": "무너진 벽",
-  "cat": "벽·담",
-  "size": [
-   4.29,
-   3.0,
-   1.55
-  ],
-  "off": [
-   0.14,
-   -0.19
-  ],
-  "ymin": 0.0,
-  "main": "brick",
-  "tris": 252
- },
- "ramp_wide": {
-  "name": "넓은 경사로",
-  "cat": "바닥·도로",
-  "size": [
-   7.0,
-   1.6,
-   6.0
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "conc",
-  "tris": 104
- },
- "road_marks": {
-  "name": "도로 (차선·횡단보도)",
-  "cat": "바닥·도로",
-  "size": [
-   10.0,
-   0.09,
-   8.0
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": -0.08,
-  "main": "asph",
-  "tris": 156,
-  "solid": 0
- },
- "manhole": {
-  "name": "맨홀",
-  "cat": "바닥·도로",
-  "size": [
-   0.9,
-   0.03,
-   0.9
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "mh",
-  "tris": 140,
-  "solid": 0
- },
- "vending": {
-  "name": "자판기",
-  "cat": "소품",
-  "size": [
-   1.0,
-   1.9,
-   0.83
-  ],
-  "off": [
-   0.0,
-   0.01
-  ],
-  "ymin": 0.0,
-  "main": "redw",
-  "tris": 260
- },
- "utility_pole": {
-  "name": "전봇대",
-  "cat": "소품",
-  "size": [
-   2.4,
-   9.0,
-   0.6
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "pole",
-  "tris": 184,
-  "wire": [
-   [
-    -1.0,
-    8.64,
-    0.0
-   ],
-   [
-    0.0,
-    8.64,
-    0.0
-   ],
-   [
-    1.0,
-    8.64,
-    0.0
-   ]
-  ]
- },
- "traffic_light": {
-  "name": "신호등",
-  "cat": "소품",
-  "size": [
-   2.49,
-   4.5,
-   0.33
-  ],
-  "off": [
-   1.16,
-   0.02
-  ],
-  "ymin": 0.0,
-  "main": "tl",
-  "tris": 184
- },
- "billboard": {
-  "name": "간판",
-  "cat": "소품",
-  "size": [
-   4.4,
-   5.4,
-   0.18
-  ],
-  "off": [
-   0.0,
-   0.01
-  ],
-  "ymin": 0.0,
-  "main": "billb",
-  "tris": 48
- },
- "mailbox": {
-  "name": "우체통",
-  "cat": "소품",
-  "size": [
-   0.5,
-   1.35,
-   0.47
-  ],
-  "off": [
-   0.0,
-   0.01
-  ],
-  "ymin": 0.0,
-  "main": "redw",
-  "tris": 84
- },
- "scaffold": {
-  "name": "공사장 비계",
-  "cat": "소품",
-  "size": [
-   4.2,
-   7.02,
-   1.32
-  ],
-  "off": [
-   0.0,
-   0.01
-  ],
-  "ymin": -0.0,
-  "main": "scaf",
-  "tris": 312
- },
- "scaffold_stairs": {
-  "name": "공사장 비계 + 계단",
-  "cat": "소품",
-  "size": [
-   13.7,
-   7.1,
-   4.09
-  ],
-  "off": [
-   -2.6,
-   -0.95
-  ],
-  "ymin": -0.073,
-  "main": "scaf",
-  "tris": 1356,
-  "slopes": [
-   [
-    -9.68,
-    2.25,
-    0.0,
-    0.0,
-    4.2,
-    3.0,
-    1.4
-   ],
-   [
-    -3.28,
-    2.25,
-    3.0,
-    0.0,
-    4.2,
-    3.0,
-    1.4
-   ]
-  ]
- },
- "tunnel_straight": {
-  "name": "개구 · 직선 6m",
-  "cat": "바닥·도로",
-  "size": [
-   6.0,
-   2.9,
-   3.0
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "tunnel",
-  "tris": 60
- },
- "tunnel_corner": {
-  "name": "개구 · ㄱ자",
-  "cat": "바닥·도로",
-  "size": [
-   3.0,
-   2.9,
-   3.0
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "tunnel",
-  "tris": 72
- },
- "tunnel_entrance": {
-  "name": "개구 · 입·출구",
-  "cat": "바닥·도로",
-  "size": [
-   3.37,
-   3.6,
-   3.6
-  ],
-  "off": [
-   0.19,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "tunnel",
-  "tris": 300
- },
- "tree_leafy": {
-  "name": "잎 있는 나무",
-  "cat": "자연",
-  "size": [
-   3.93,
-   5.58,
-   4.31
-  ],
-  "off": [
-   0.02,
-   0.11
-  ],
-  "ymin": 0.0,
-  "main": "leaf",
-  "tris": 748
- },
- "bush": {
-  "name": "덤불",
-  "cat": "자연",
-  "size": [
-   2.54,
-   1.31,
-   2.29
-  ],
-  "off": [
-   0.22,
-   -0.01
-  ],
-  "ymin": -0.166,
-  "main": "leaf",
-  "tris": 560,
-  "solid": 0
- },
- "rocks": {
-  "name": "바위",
-  "cat": "자연",
-  "size": [
-   3.39,
-   1.55,
-   2.18
-  ],
-  "off": [
-   0.27,
-   0.02
-  ],
-  "ymin": -0.275,
-  "main": "rock",
-  "tris": 240
- },
- "deck_04": {
-  "name": "단상 0.4m (4×4)",
-  "cat": "바닥·도로",
-  "size": [
-   4.0,
-   0.42,
-   4.0
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "conc2",
-  "tris": 72
- },
- "steps_04": {
-  "name": "계단 0.4m",
-  "cat": "바닥·도로",
-  "size": [
-   0.6,
-   0.41,
-   2.0
-  ],
-  "off": [
-   -0.3,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "conc",
-  "tris": 48,
-  "slopes": [
-   [
-    -0.9,
-    0.0,
-    0.0,
-    0.0,
-    0.6,
-    0.4,
-    2.0
-   ]
-  ]
- },
- "deck_10": {
-  "name": "단상 1.0m (4×4)",
-  "cat": "바닥·도로",
-  "size": [
-   4.0,
-   1.02,
-   4.0
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "conc2",
-  "tris": 72
- },
- "steps_10": {
-  "name": "계단 1.0m",
-  "cat": "바닥·도로",
-  "size": [
-   1.5,
-   1.5,
-   2.4
-  ],
-  "off": [
-   -0.75,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "conc",
-  "tris": 144,
-  "slopes": [
-   [
-    -1.8,
-    0.0,
-    0.0,
-    0.0,
-    1.5,
-    1.0,
-    2.0
-   ]
-  ]
- },
- "deck_16": {
-  "name": "단상 1.6m (4×4)",
-  "cat": "바닥·도로",
-  "size": [
-   4.0,
-   1.62,
-   4.0
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "conc2",
-  "tris": 72
- },
- "steps_16": {
-  "name": "계단 1.6m",
-  "cat": "바닥·도로",
-  "size": [
-   2.4,
-   2.1,
-   2.4
-  ],
-  "off": [
-   -1.2,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "conc",
-  "tris": 216,
-  "slopes": [
-   [
-    -2.7,
-    0.0,
-    0.0,
-    0.0,
-    2.4,
-    1.6,
-    2.0
-   ]
-  ]
- },
- "deck_32": {
-  "name": "단상 3.2m (4×4)",
-  "cat": "바닥·도로",
-  "size": [
-   4.0,
-   3.22,
-   4.0
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "conc2",
-  "tris": 72
- },
- "steps_32": {
-  "name": "계단 3.2m",
-  "cat": "바닥·도로",
-  "size": [
-   4.8,
-   3.7,
-   2.4
-  ],
-  "off": [
-   -2.4,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "conc",
-  "tris": 408,
-  "slopes": [
-   [
-    -5.1,
-    0.0,
-    0.0,
-    0.0,
-    4.8,
-    3.2,
-    2.0
-   ]
-  ]
- },
- "steps_16w": {
-  "name": "넓은 계단 1.6m (4m 폭)",
-  "cat": "바닥·도로",
-  "size": [
-   2.4,
-   2.1,
-   4.4
-  ],
-  "off": [
-   -1.2,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "conc",
-  "tris": 216,
-  "slopes": [
-   [
-    -2.7,
-    0.0,
-    0.0,
-    0.0,
-    2.4,
-    1.6,
-    4.0
-   ]
-  ]
- },
- "door_wood": {
-  "name": "나무문",
-  "cat": "문",
-  "size": [
-   4.1,
-   3.1,
-   0.38
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "",
-  "tris": 84,
-  "door": {
-   "kind": "swing",
-   "leaves": [
-    [
-     -0.5,
-     0.0,
-     0.17,
-     0.0
-    ]
-   ],
-   "hp": 260,
-   "speed": 2.5,
-   "leaf_size": [
-    0.97,
-    2.12,
-    0.13
-   ],
-   "leaf_off": [
-    0.49,
-    0.04
-   ],
-   "leaf_ymin": 0.0
-  }
- },
- "door_steel": {
-  "name": "철문",
-  "cat": "문",
-  "size": [
-   4.1,
-   3.1,
-   0.38
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "",
-  "tris": 96,
-  "door": {
-   "kind": "swing",
-   "leaves": [
-    [
-     -0.5,
-     0.0,
-     0.17,
-     0.0
-    ]
-   ],
-   "speed": 1.4,
-   "leaf_size": [
-    0.97,
-    2.12,
-    0.13
-   ],
-   "leaf_off": [
-    0.49,
-    0.03
-   ],
-   "leaf_ymin": 0.0
-  }
- },
- "door_double": {
-  "name": "양문 (창고·차고)",
-  "cat": "문",
-  "size": [
-   6.1,
-   4.1,
-   0.38
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "",
-  "tris": 84,
-  "door": {
-   "kind": "swing",
-   "leaves": [
-    [
-     -1.5,
-     0.0,
-     0.17,
-     0.0
-    ],
-    [
-     1.5,
-     0.0,
-     0.17,
-     180.0
-    ]
-   ],
-   "speed": 1.2,
-   "leaf_size": [
-    1.48,
-    2.95,
-    0.1
-   ],
-   "leaf_off": [
-    0.75,
-    -0.0
-   ],
-   "leaf_ymin": 0.0
-  }
- },
- "door_shutter": {
-  "name": "셔터",
-  "cat": "문",
-  "size": [
-   5.1,
-   4.1,
-   0.79
-  ],
-  "off": [
-   0.0,
-   0.21
-  ],
-  "ymin": 0.0,
-  "main": "",
-  "tris": 184,
-  "door": {
-   "kind": "roll",
-   "leaves": [
-    [
-     0.0,
-     3.0,
-     0.2,
-     0.0
-    ]
-   ],
-   "h": 3.0,
-   "speed": 0.6,
-   "leaf_size": [
-    2.96,
-    2.99,
-    0.08
-   ],
-   "leaf_off": [
-    0.0,
-    -0.0
-   ],
-   "leaf_ymin": -3.0
-  }
- },
- "door_gate": {
-  "name": "철창문 (미닫이)",
-  "cat": "문",
-  "size": [
-   8.0,
-   2.6,
-   0.3
-  ],
-  "off": [
-   2.2,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "",
-  "tris": 36,
-  "door": {
-   "kind": "slide",
-   "leaves": [
-    [
-     -1.5,
-     0.0,
-     0.15,
-     0.0
-    ]
-   ],
-   "travel": 3.2,
-   "speed": 0.8,
-   "pass_shots": true,
-   "leaf_size": [
-    3.0,
-    2.43,
-    0.06
-   ],
-   "leaf_off": [
-    1.5,
-    -0.0
-   ],
-   "leaf_ymin": 0.01
-  }
- },
- "door_auto": {
-  "name": "유리 자동문",
-  "cat": "문",
-  "size": [
-   5.1,
-   3.3,
-   0.51
-  ],
-  "off": [
-   0.0,
-   0.06
-  ],
-  "ymin": 0.0,
-  "main": "",
-  "tris": 108,
-  "door": {
-   "kind": "auto",
-   "leaves": [
-    [
-     -0.6,
-     0.0,
-     0.18,
-     0.0
-    ],
-    [
-     0.6,
-     0.0,
-     0.18,
-     0.0
-    ]
-   ],
-   "travel": 1.15,
-   "speed": 1.6,
-   "leaf_size": [
-    1.2,
-    2.36,
-    0.05
-   ],
-   "leaf_off": [
-    0.0,
-    -0.0
-   ],
-   "leaf_ymin": 0.02
-  }
- },
- "bunker": {
-  "name": "벙커",
-  "cat": "군사기지",
-  "size": [
-   12.33,
-   3.15,
-   10.73
-  ],
-  "off": [
-   0.59,
-   -2.25
-  ],
-  "ymin": 0.0,
-  "main": "conc",
-  "tris": 4460
- },
- "camo_net": {
-  "name": "위장망",
-  "cat": "군사기지",
-  "size": [
-   10.42,
-   3.26,
-   8.12
-  ],
-  "off": [
-   -0.0,
-   -0.0
-  ],
-  "ymin": -0.006,
-  "main": "camo",
-  "tris": 6712
- },
- "helipad": {
-  "name": "헬기장",
-  "cat": "군사기지",
-  "size": [
-   14.62,
-   4.02,
-   11.92
-  ],
-  "off": [
-   1.35,
-   -0.0
-  ],
-  "ymin": -0.0,
-  "main": "conc",
-  "tris": 1884
- },
- "radar": {
-  "name": "레이더",
-  "cat": "군사기지",
-  "size": [
-   6.0,
-   5.41,
-   2.79
-  ],
-  "off": [
-   0.7,
-   0.17
-  ],
-  "ymin": 0.001,
-  "main": "olive_t",
-  "tris": 2476
- },
- "ammo_depot": {
-  "name": "탄약고",
-  "cat": "군사기지",
-  "size": [
-   9.31,
-   3.0,
-   9.26
-  ],
-  "off": [
-   0.32,
-   -0.86
-  ],
-  "ymin": -0.0,
-  "main": "conc",
-  "tris": 5028
- },
- "crane": {
-  "name": "타워 크레인 (약 21m)",
-  "cat": "산업",
-  "size": [
-   20.55,
-   21.02,
-   3.52
-  ],
-  "off": [
-   3.75,
-   0.06
-  ],
-  "ymin": 0.0,
-  "main": "cyel",
-  "tris": 5396,
-  "blocks": [
-   [
-    0.0,
-    8.45,
-    -0.0,
-    1.6,
-    15.1,
-    1.6
-   ]
-  ]
- },
- "pipes": {
-  "name": "대형 파이프 랙",
-  "cat": "산업",
-  "size": [
-   13.4,
-   4.36,
-   3.6
-  ],
-  "off": [
-   0.65,
-   -0.0
-  ],
-  "ymin": -0.3,
-  "main": "indblue",
-  "tris": 5768
- },
- "tank": {
-  "name": "저장 탱크",
-  "cat": "산업",
-  "size": [
-   8.5,
-   7.47,
-   7.78
-  ],
-  "off": [
-   0.45,
-   0.09
-  ],
-  "ymin": -0.0,
-  "main": "tankw",
-  "tris": 3232
- },
- "conveyor": {
-  "name": "컨베이어",
-  "cat": "산업",
-  "size": [
-   11.05,
-   3.52,
-   1.85
-  ],
-  "off": [
-   -0.37,
-   -0.13
-  ],
-  "ymin": 0.0,
-  "main": "cyel",
-  "tris": 912
- },
- "dock": {
-  "name": "부두 판",
-  "cat": "항구",
-  "size": [
-   9.13,
-   2.8,
-   4.36
-  ],
-  "off": [
-   0.06,
-   0.18
-  ],
-  "ymin": -1.2,
-  "main": "plank_w",
-  "tris": 1944
- },
- "boat": {
-  "name": "보트 (뭍에 올린)",
-  "cat": "항구",
-  "size": [
-   7.19,
-   3.76,
-   2.51
-  ],
-  "off": [
-   -0.18,
-   -0.0
-  ],
-  "ymin": -0.005,
-  "main": "hull",
-  "tris": 964
- },
- "bollard": {
-  "name": "계류 기둥 (안벽)",
-  "cat": "항구",
-  "size": [
-   5.05,
-   1.62,
-   4.62
-  ],
-  "off": [
-   0.02,
-   0.71
-  ],
-  "ymin": -0.036,
-  "main": "conc",
-  "tris": 1396
- },
- "barn": {
-  "name": "헛간",
-  "cat": "시골",
-  "size": [
-   8.77,
-   7.4,
-   10.58
-  ],
-  "off": [
-   0.0,
-   0.04
-  ],
-  "ymin": -0.0,
-  "main": "barnred",
-  "tris": 1072,
-  "lights": [
-   {
-    "p": [
-     0.0,
-     5.2,
-     1.0
-    ],
-    "c": [
-     1.0,
-     0.85,
-     0.6
-    ],
-    "e": 600,
-    "k": "omni",
-    "d": [
-     0.0,
-     -1.0,
-     -0.0
-    ],
-    "a": 60
-   }
-  ],
-  "ladders": [
-   [
-    -1.2,
-    0.05,
-    0.0,
-    0.0,
-    3.5
-   ]
-  ]
- },
- "haybales": {
-  "name": "건초더미",
-  "cat": "시골",
-  "size": [
-   6.35,
-   1.5,
-   4.0
-  ],
-  "off": [
-   -0.13,
-   0.02
-  ],
-  "ymin": -0.032,
-  "main": "hay",
-  "tris": 3384
- },
- "wood_fence": {
-  "name": "나무 울타리",
-  "cat": "시골",
-  "size": [
-   4.15,
-   1.31,
-   0.29
-  ],
-  "off": [
-   -0.0,
-   -0.04
-  ],
-  "ymin": 0.0,
-  "main": "plank_w",
-  "tris": 222
- },
- "tractor": {
-  "name": "트랙터",
-  "cat": "시골",
-  "size": [
-   4.0,
-   3.0,
-   2.4
-  ],
-  "off": [
-   0.1,
-   -0.0
-  ],
-  "ymin": -0.035,
-  "main": "tractor",
-  "tris": 1776
- },
- "lamp_lit": {
-  "name": "켜진 가로등",
-  "cat": "조명",
-  "size": [
-   3.1,
-   6.66,
-   2.45
-  ],
-  "off": [
-   0.95,
-   0.62
-  ],
-  "ymin": -0.005,
-  "main": "dsteel",
-  "tris": 548,
-  "lights": [
-   {
-    "p": [
-     1.75,
-     6.1,
-     -0.0
-    ],
-    "c": [
-     1.0,
-     0.78,
-     0.48
-    ],
-    "e": 1400,
-    "k": "spot",
-    "d": [
-     0.0,
-     -1.0,
-     -0.0
-    ],
-    "a": 110
-   }
-  ]
- },
- "floodtower": {
-  "name": "투광등 (조명탑)",
-  "cat": "조명",
-  "size": [
-   5.86,
-   6.32,
-   2.52
-  ],
-  "off": [
-   1.73,
-   -0.0
-  ],
-  "ymin": -0.005,
-  "main": "cyel",
-  "tris": 1056,
-  "lights": [
-   {
-    "p": [
-     -0.2,
-     5.95,
-     -0.0
-    ],
-    "c": [
-     1,
-     0.97,
-     0.9
-    ],
-    "e": 9000,
-    "k": "spot",
-    "d": [
-     0.707,
-     -0.707,
-     -0.0
-    ],
-    "a": 70
-   }
-  ]
- },
- "barrel_fire": {
-  "name": "드럼통 불",
-  "cat": "조명",
-  "size": [
-   2.53,
-   1.63,
-   2.17
-  ],
-  "off": [
-   -0.15,
-   -0.16
-  ],
-  "ymin": -0.0,
-  "main": "rust",
-  "tris": 928,
-  "lights": [
-   {
-    "p": [
-     0.0,
-     1.4,
-     -0.0
-    ],
-    "c": [
-     1.0,
-     0.45,
-     0.15
-    ],
-    "e": 700,
-    "k": "omni",
-    "d": [
-     0.0,
-     -1.0,
-     -0.0
-    ],
-    "a": 60
-   }
-  ],
-  "fx": [
-   [
-    "fire",
-    0.0,
-    0.95,
-    -0.0,
-    0.2
-   ]
-  ]
- },
- "smoke": {
-  "name": "연기 기둥",
-  "cat": "조명",
-  "size": [
-   2.4,
-   0.43,
-   2.4
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": -0.0,
-  "main": "rubble",
-  "tris": 292,
-  "lights": [
-   {
-    "p": [
-     0.0,
-     0.8,
-     -0.0
-    ],
-    "c": [
-     1.0,
-     0.4,
-     0.12
-    ],
-    "e": 500,
-    "k": "omni",
-    "d": [
-     0.0,
-     -1.0,
-     -0.0
-    ],
-    "a": 60
-   }
-  ],
-  "fx": [
-   [
-    "smoke",
-    0.0,
-    0.4,
-    -0.0,
-    0.8
-   ]
-  ]
- },
- "neon": {
-  "name": "네온 간판",
-  "cat": "조명",
-  "size": [
-   6.0,
-   4.4,
-   0.81
-  ],
-  "off": [
-   0.0,
-   -0.2
-  ],
-  "ymin": 0.0,
-  "main": "brick",
-  "tris": 672,
-  "lights": [
-   {
-    "p": [
-     0.0,
-     2.9,
-     1.2
-    ],
-    "c": [
-     1.0,
-     0.35,
-     0.75
-    ],
-    "e": 500,
-    "k": "omni",
-    "d": [
-     0.0,
-     -1.0,
-     -0.0
-    ],
-    "a": 60
-   },
-   {
-    "p": [
-     0.6,
-     2.9,
-     1.0
-    ],
-    "c": [
-     0.3,
-     0.7,
-     1.0
-    ],
-    "e": 300,
-    "k": "omni",
-    "d": [
-     0.0,
-     -1.0,
-     -0.0
-    ],
-    "a": 60
-   }
-  ]
- },
- "mound": {
-  "name": "흙 둔덕 (완만한 경사)",
-  "cat": "지형",
-  "size": [
-   15.78,
-   2.72,
-   11.0
-  ],
-  "off": [
-   -0.4,
-   0.36
-  ],
-  "ymin": -0.169,
-  "main": "terr",
-  "tris": 3068,
-  "terrain": true
- },
- "water": {
-  "name": "물웅덩이·얕은 물",
-  "cat": "지형",
-  "size": [
-   14.57,
-   1.03,
-   10.4
-  ],
-  "off": [
-   -0.71,
-   -0.02
-  ],
-  "ymin": 0.019,
-  "main": "mud",
-  "tris": 4132,
-  "water": [
-   0.0,
-   0.0,
-   4.62,
-   3.36,
-   0.1
-  ]
- },
- "drum1": {
-  "name": "드럼통 (1개)",
-  "cat": "엄폐물",
-  "size": [
-   0.62,
-   0.91,
-   0.62
-  ],
-  "off": [
-   -0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "drum",
-  "tris": 584
- },
- "window_wall": {
-  "name": "창문 벽",
-  "cat": "벽·담",
-  "size": [
-   3.0,
-   3.0,
-   0.33
-  ],
-  "off": [
-   0.0,
-   0.06
-  ],
-  "ymin": 0.0,
-  "main": "wallp",
-  "tris": 120,
-  "glass": [
-   [
-    -0.4,
-    1.55,
-    0.0,
-    0.72,
-    1.2
-   ],
-   [
-    0.4,
-    1.55,
-    0.0,
-    0.72,
-    1.2
-   ]
-  ]
- },
- "shelf_tall": {
-  "name": "철제 선반",
-  "cat": "실내",
-  "size": [
-   2.04,
-   2.0,
-   0.64
-  ],
-  "off": [
-   0.0,
-   0.0
-  ],
-  "ymin": 0.0,
-  "main": "galv",
-  "tris": 480
- },
- "shelf_long": {
-  "name": "낮고 긴 철제 선반",
-  "cat": "실내",
-  "size": [
-   3.04,
-   1.2,
-   0.54
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "galv",
-  "tris": 420
- },
- "pallet_rack": {
-  "name": "창고 팔레트 랙",
-  "cat": "실내",
-  "size": [
-   2.88,
-   3.92,
-   1.18
-  ],
-  "off": [
-   0.0,
-   0.0
-  ],
-  "ymin": 0.0,
-  "main": "rackb",
-  "tris": 1368
- },
- "lockers": {
-  "name": "사물함 3칸",
-  "cat": "실내",
-  "size": [
-   1.35,
-   1.91,
-   0.54
-  ],
-  "off": [
-   0.0,
-   0.02
-  ],
-  "ymin": 0.0,
-  "main": "locker",
-  "tris": 468
- },
- "desk_office": {
-  "name": "사무용 책상",
-  "cat": "실내",
-  "size": [
-   1.6,
-   0.75,
-   0.81
-  ],
-  "off": [
-   0.0,
-   0.0
-  ],
-  "ymin": 0.0,
-  "main": "laminate",
-  "tris": 120
- },
- "desk_school": {
-  "name": "학교 책상",
-  "cat": "실내",
-  "size": [
-   0.65,
-   0.73,
-   0.48
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "desktop",
-  "tris": 72
- },
- "chair_office": {
-  "name": "사무용 의자",
-  "cat": "실내",
-  "size": [
-   0.63,
-   1.13,
-   0.66
-  ],
-  "off": [
-   0.03,
-   -0.0
-  ],
-  "ymin": -0.0,
-  "main": "fabric",
-  "tris": 244,
-  "solid": 0
- },
- "chair_fold": {
-  "name": "접이식 의자",
-  "cat": "실내",
-  "size": [
-   0.43,
-   0.93,
-   0.45
-  ],
-  "off": [
-   0.0,
-   -0.01
-  ],
-  "ymin": -0.008,
-  "main": "chairred",
-  "tris": 72,
-  "solid": 0
- },
- "sand_dune": {
-  "name": "모래 언덕",
-  "cat": "지형",
-  "size": [
-   16.32,
-   2.49,
-   11.6
-  ],
-  "off": [
-   0.67,
-   0.16
-  ],
-  "ymin": 0.0,
-  "main": "t_sand",
-  "tris": 2820,
-  "terrain": true
- },
- "sandstone": {
-  "name": "사암 바위산",
-  "cat": "지형",
-  "size": [
-   10.08,
-   4.03,
-   6.77
-  ],
-  "off": [
-   -0.51,
-   -0.02
-  ],
-  "ymin": -0.133,
-  "main": "t_rockr",
-  "tris": 368
- },
- "cactus": {
-  "name": "선인장",
-  "cat": "자연",
-  "size": [
-   2.71,
-   2.95,
-   2.09
-  ],
-  "off": [
-   0.01,
-   -0.03
-  ],
-  "ymin": -0.066,
-  "main": "t_cact",
-  "tris": 908
+  "tris": 236,
+  "ymin": 0
  },
  "grass_hill": {
-  "name": "풀 언덕",
   "cat": "지형",
+  "main": "t_grass",
+  "name": "풀 언덕",
+  "off": [
+   -0.6,
+   -0.61
+  ],
   "size": [
    19.88,
    3.28,
    13.05
   ],
-  "off": [
-   -0.6,
-   -0.61
-  ],
-  "ymin": -0.259,
-  "main": "t_grass",
+  "terrain": true,
   "tris": 5500,
-  "terrain": true
+  "ymin": -0.259
  },
- "boulders": {
-  "name": "바위 무더기",
-  "cat": "자연",
-  "size": [
-   5.28,
-   2.18,
-   3.76
-  ],
+ "hanok_gate1": {
+  "cat": "산사",
+  "main": "",
+  "name": "일주문",
   "off": [
-   0.21,
-   0.21
+   0,
+   -0
   ],
-  "ymin": -0.23,
-  "main": "t_rock",
-  "tris": 320
+  "size": [
+   8.02,
+   9.37,
+   8.02
+  ],
+  "tris": 6354,
+  "ymin": 0
  },
- "log": {
-  "name": "쓰러진 통나무",
-  "cat": "자연",
-  "size": [
-   6.06,
-   0.94,
-   1.96
-  ],
+ "hanok_gate3": {
+  "cat": "산사",
+  "main": "",
+  "name": "한옥 대문 (3칸)",
   "off": [
-   -0.0,
-   -0.11
+   0,
+   -0
   ],
-  "ymin": 0.0,
-  "main": "t_bark",
-  "tris": 236
+  "size": [
+   14.26,
+   9.37,
+   8.09
+  ],
+  "tris": 8162,
+  "ymin": 0
  },
- "stone_wall": {
-  "name": "돌담",
-  "cat": "벽·담",
-  "size": [
-   6.67,
-   1.14,
-   0.71
-  ],
+ "hanok_hall": {
+  "cat": "산사",
+  "main": "",
+  "name": "한옥 법당 (5칸)",
   "off": [
-   0.32,
-   -0.0
+   0,
+   -0
   ],
-  "ymin": -0.006,
-  "main": "t_rock",
-  "tris": 3120
+  "size": [
+   20.64,
+   10.13,
+   14.35
+  ],
+  "tris": 12482,
+  "ymin": -0.002
  },
- "snow_drift": {
-  "name": "눈 언덕",
-  "cat": "지형",
-  "size": [
-   16.48,
-   2.02,
-   10.72
-  ],
+ "hanok_house": {
+  "cat": "산사",
+  "main": "",
+  "name": "한옥 요사채 (3칸)",
   "off": [
-   1.05,
-   -0.25
+   0,
+   -0
   ],
-  "ymin": -0.123,
-  "main": "t_snow",
-  "tris": 3060,
-  "terrain": true
+  "size": [
+   14.3,
+   10.13,
+   11.2
+  ],
+  "tris": 9682,
+  "ymin": -0.002
  },
- "pine_snow": {
-  "name": "눈 쌓인 소나무",
-  "cat": "자연",
-  "size": [
-   3.0,
-   5.32,
-   3.0
-  ],
+ "hanok_pavilion": {
+  "cat": "산사",
+  "main": "",
+  "name": "누각 (2층 마루)",
   "off": [
-   0.0,
-   -0.0
+   0,
+   -0
   ],
-  "ymin": -0.07,
-  "main": "t_need",
-  "tris": 468
+  "size": [
+   17.45,
+   14.93,
+   11.21
+  ],
+  "tris": 12054,
+  "ymin": 0
  },
- "snow_rocks": {
-  "name": "눈 덮인 바위",
-  "cat": "자연",
-  "size": [
-   4.21,
-   1.94,
-   3.53
-  ],
+ "hanok_room": {
+  "cat": "산사",
+  "main": "",
+  "name": "한옥 승방 (3칸)",
   "off": [
-   0.17,
-   0.6
+   0,
+   -0
   ],
-  "ymin": -0.052,
-  "main": "t_rock",
-  "tris": 556
+  "size": [
+   14.26,
+   10.13,
+   8.09
+  ],
+  "tris": 9042,
+  "ymin": -0.002
  },
- "cliff": {
-  "name": "절벽",
-  "cat": "지형",
-  "size": [
-   8.2,
-   5.2,
-   4.9
-  ],
+ "haybales": {
+  "cat": "시골",
+  "main": "hay",
+  "name": "건초더미",
   "off": [
-   0.0,
-   -0.85
-  ],
-  "ymin": -0.088,
-  "main": "t_rock",
-  "tris": 904
- },
- "dirt_ramp": {
-  "name": "흙 비탈",
-  "cat": "지형",
-  "size": [
-   11.2,
-   2.08,
-   4.91
-  ],
-  "off": [
-   0.6,
+   -0.13,
    0.02
   ],
-  "ymin": -0.055,
-  "main": "t_dirt",
-  "tris": 1052,
-  "terrain": true
- },
- "sand_wall": {
-  "name": "모래 벽",
-  "cat": "벽·담",
   "size": [
-   4.11,
-   2.74,
-   0.5
+   6.35,
+   1.5,
+   4
   ],
-  "off": [
-   -0.01,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "t_adobe",
-  "tris": 516
+  "tris": 3384,
+  "ymin": -0.032
  },
- "sand_wall_low": {
-  "name": "낮은 모래 벽",
-  "cat": "벽·담",
+ "hedgehog": {
+  "cat": "엄폐물",
+  "main": "rust",
+  "name": "철제 X자 장애물",
+  "off": [
+   0,
+   -0
+  ],
   "size": [
-   4.01,
-   1.24,
-   0.45
+   1.55,
+   1.15,
+   1.42
   ],
-  "off": [
-   -0.01,
-   0.0
-  ],
-  "ymin": 0.0,
-  "main": "t_adobe",
-  "tris": 516
+  "tris": 36,
+  "ymin": 0.046
  },
- "jp_steps": {
-  "name": "공중 계단",
+ "helipad": {
+  "cat": "군사기지",
+  "main": "conc",
+  "name": "헬기장",
+  "off": [
+   1.35,
+   -0
+  ],
+  "size": [
+   14.62,
+   4.02,
+   11.92
+  ],
+  "tris": 1884,
+  "ymin": -0
+ },
+ "hydrant": {
+  "cat": "소품",
+  "main": "hyd",
+  "name": "소화전",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   0.34,
+   0.8,
+   0.36
+  ],
+  "tris": 36,
+  "ymin": 0
+ },
+ "jp_beam_12": {
   "cat": "점프맵",
-  "size": [
-   10.1,
-   3.85,
-   2.0
-  ],
-  "off": [
-   4.5,
-   -0.0
-  ],
-  "ymin": 0.275,
-  "main": "j_white",
-  "tris": 84
- },
- "jp_sq_30": {
-  "name": "사각 발판 3m",
-  "cat": "점프맵",
-  "size": [
-   3.0,
-   0.4,
-   3.0
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": -0.1,
   "main": "",
-  "tris": 24
- },
- "jp_sq_20": {
-  "name": "사각 발판 2m",
-  "cat": "점프맵",
-  "size": [
-   2.0,
-   0.4,
-   2.0
-  ],
+  "name": "외나무 다리 12m",
   "off": [
-   0.0,
-   -0.0
+   0,
+   -0
   ],
-  "ymin": -0.1,
-  "main": "",
-  "tris": 24
- },
- "jp_sq_14": {
-  "name": "사각 발판 1.4m",
-  "cat": "점프맵",
   "size": [
-   1.4,
-   0.4,
-   1.4
+   12,
+   0.25,
+   0.35
   ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": -0.1,
-  "main": "",
-  "tris": 24
+  "tris": 12,
+  "ymin": 0
  },
- "jp_sq_10": {
-  "name": "사각 발판 1m",
+ "jp_beam_4": {
   "cat": "점프맵",
-  "size": [
-   1.0,
-   0.4,
-   1.0
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": -0.1,
   "main": "",
-  "tris": 24
+  "name": "외나무 다리 4m",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   4,
+   0.25,
+   0.35
+  ],
+  "tris": 12,
+  "ymin": 0
  },
- "jp_rd_26": {
-  "name": "원형 발판 지름 2.6m",
+ "jp_beam_8": {
   "cat": "점프맵",
-  "size": [
-   2.6,
-   0.44,
-   2.6
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": -0.14,
   "main": "",
-  "tris": 216
+  "name": "외나무 다리 8m",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   8,
+   0.25,
+   0.35
+  ],
+  "tris": 12,
+  "ymin": 0
  },
- "jp_rd_20": {
-  "name": "원형 발판 지름 2m",
+ "jp_pil_10": {
   "cat": "점프맵",
-  "size": [
-   2.0,
-   0.44,
-   2.0
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": -0.14,
   "main": "",
-  "tris": 216
+  "name": "기둥 발판 1m",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   0.98,
+   1.1,
+   1
+  ],
+  "tris": 136,
+  "ymin": 0
  },
- "jp_rd_16": {
-  "name": "원형 발판 지름 1.6m",
+ "jp_pil_20": {
   "cat": "점프맵",
-  "size": [
-   1.6,
-   0.44,
-   1.6
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": -0.14,
   "main": "",
-  "tris": 216
+  "name": "기둥 발판 2m",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   0.98,
+   2.1,
+   1
+  ],
+  "tris": 136,
+  "ymin": 0
+ },
+ "jp_pil_30": {
+  "cat": "점프맵",
+  "main": "",
+  "name": "기둥 발판 3m",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   0.98,
+   3.1,
+   1
+  ],
+  "tris": 136,
+  "ymin": 0
+ },
+ "jp_pil_40": {
+  "cat": "점프맵",
+  "main": "",
+  "name": "기둥 발판 4m",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   0.98,
+   4.1,
+   1
+  ],
+  "tris": 136,
+  "ymin": 0
+ },
+ "jp_pil_55": {
+  "cat": "점프맵",
+  "main": "",
+  "name": "기둥 발판 5.5m",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   0.98,
+   5.6,
+   1
+  ],
+  "tris": 136,
+  "ymin": 0
  },
  "jp_rd_12": {
-  "name": "원형 발판 지름 1.2m",
   "cat": "점프맵",
+  "main": "",
+  "name": "원형 발판 지름 1.2m",
+  "off": [
+   0,
+   -0
+  ],
   "size": [
    1.2,
    0.44,
    1.2
   ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": -0.14,
-  "main": "",
-  "tris": 216
+  "tris": 216,
+  "ymin": -0.14
  },
- "jp_pil_10": {
-  "name": "기둥 발판 1m",
+ "jp_rd_16": {
   "cat": "점프맵",
-  "size": [
-   0.98,
-   1.1,
-   1.0
-  ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
   "main": "",
-  "tris": 136
- },
- "jp_pil_20": {
-  "name": "기둥 발판 2m",
-  "cat": "점프맵",
-  "size": [
-   0.98,
-   2.1,
-   1.0
-  ],
+  "name": "원형 발판 지름 1.6m",
   "off": [
-   0.0,
-   -0.0
+   0,
+   -0
   ],
-  "ymin": 0.0,
-  "main": "",
-  "tris": 136
- },
- "jp_pil_30": {
-  "name": "기둥 발판 3m",
-  "cat": "점프맵",
   "size": [
-   0.98,
+   1.6,
+   0.44,
+   1.6
+  ],
+  "tris": 216,
+  "ymin": -0.14
+ },
+ "jp_rd_20": {
+  "cat": "점프맵",
+  "main": "",
+  "name": "원형 발판 지름 2m",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   2,
+   0.44,
+   2
+  ],
+  "tris": 216,
+  "ymin": -0.14
+ },
+ "jp_rd_26": {
+  "cat": "점프맵",
+  "main": "",
+  "name": "원형 발판 지름 2.6m",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   2.6,
+   0.44,
+   2.6
+  ],
+  "tris": 216,
+  "ymin": -0.14
+ },
+ "jp_sq_10": {
+  "cat": "점프맵",
+  "main": "",
+  "name": "사각 발판 1m",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   1,
+   0.4,
+   1
+  ],
+  "tris": 24,
+  "ymin": -0.1
+ },
+ "jp_sq_14": {
+  "cat": "점프맵",
+  "main": "",
+  "name": "사각 발판 1.4m",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   1.4,
+   0.4,
+   1.4
+  ],
+  "tris": 24,
+  "ymin": -0.1
+ },
+ "jp_sq_20": {
+  "cat": "점프맵",
+  "main": "",
+  "name": "사각 발판 2m",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   2,
+   0.4,
+   2
+  ],
+  "tris": 24,
+  "ymin": -0.1
+ },
+ "jp_sq_30": {
+  "cat": "점프맵",
+  "main": "",
+  "name": "사각 발판 3m",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   3,
+   0.4,
+   3
+  ],
+  "tris": 24,
+  "ymin": -0.1
+ },
+ "jp_steps": {
+  "cat": "점프맵",
+  "main": "j_white",
+  "name": "공중 계단",
+  "off": [
+   4.5,
+   -0
+  ],
+  "size": [
+   10.1,
+   3.85,
+   2
+  ],
+  "tris": 84,
+  "ymin": 0.275
+ },
+ "kiosk": {
+  "cat": "소품",
+  "main": "aw0",
+  "name": "노점",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   2.4,
+   2.26,
+   1.6
+  ],
+  "tris": 96,
+  "ymin": 0.1
+ },
+ "lab_table": {
+  "cat": "학교",
+  "main": "x_labtop",
+  "name": "실험대",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
    3.1,
-   1.0
+   1.38,
+   1.2
   ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "",
-  "tris": 136
+  "tris": 128,
+  "ymin": 0
  },
- "jp_pil_40": {
-  "name": "기둥 발판 4m",
-  "cat": "점프맵",
+ "lamp_lit": {
+  "cat": "조명",
+  "lights": [
+   {
+    "a": 110,
+    "c": [
+     1,
+     0.78,
+     0.48
+    ],
+    "d": [
+     0,
+     -1,
+     -0
+    ],
+    "e": 1400,
+    "k": "spot",
+    "p": [
+     1.75,
+     6.1,
+     -0
+    ]
+   }
+  ],
+  "main": "dsteel",
+  "name": "켜진 가로등",
+  "off": [
+   0.95,
+   0.62
+  ],
   "size": [
-   0.98,
+   3.1,
+   6.66,
+   2.45
+  ],
+  "tris": 548,
+  "ymin": -0.005
+ },
+ "lockers": {
+  "cat": "실내",
+  "main": "locker",
+  "name": "사물함 3칸",
+  "off": [
+   0,
+   0.02
+  ],
+  "size": [
+   1.35,
+   1.91,
+   0.54
+  ],
+  "tris": 468,
+  "ymin": 0
+ },
+ "log": {
+  "cat": "자연",
+  "main": "t_bark",
+  "name": "쓰러진 통나무",
+  "off": [
+   -0,
+   -0.11
+  ],
+  "size": [
+   6.06,
+   0.94,
+   1.96
+  ],
+  "tris": 236,
+  "ymin": 0
+ },
+ "mailbox": {
+  "cat": "소품",
+  "main": "redw",
+  "name": "우체통",
+  "off": [
+   0,
+   0.01
+  ],
+  "size": [
+   0.5,
+   1.35,
+   0.47
+  ],
+  "tris": 84,
+  "ymin": 0
+ },
+ "manhole": {
+  "cat": "바닥·도로",
+  "main": "mh",
+  "name": "맨홀",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   0.9,
+   0.03,
+   0.9
+  ],
+  "solid": 0,
+  "tris": 140,
+  "ymin": 0
+ },
+ "mound": {
+  "cat": "지형",
+  "main": "terr",
+  "name": "흙 둔덕 (완만한 경사)",
+  "off": [
+   -0.4,
+   0.36
+  ],
+  "size": [
+   15.78,
+   2.72,
+   11
+  ],
+  "terrain": true,
+  "tris": 3068,
+  "ymin": -0.169
+ },
+ "neon": {
+  "cat": "조명",
+  "lights": [
+   {
+    "a": 60,
+    "c": [
+     1,
+     0.35,
+     0.75
+    ],
+    "d": [
+     0,
+     -1,
+     -0
+    ],
+    "e": 500,
+    "k": "omni",
+    "p": [
+     0,
+     2.9,
+     1.2
+    ]
+   },
+   {
+    "a": 60,
+    "c": [
+     0.3,
+     0.7,
+     1
+    ],
+    "d": [
+     0,
+     -1,
+     -0
+    ],
+    "e": 300,
+    "k": "omni",
+    "p": [
+     0.6,
+     2.9,
+     1
+    ]
+   }
+  ],
+  "main": "brick",
+  "name": "네온 간판",
+  "off": [
+   0,
+   -0.2
+  ],
+  "size": [
+   6,
+   4.4,
+   0.81
+  ],
+  "tris": 672,
+  "ymin": 0
+ },
+ "pallet_rack": {
+  "cat": "실내",
+  "main": "rackb",
+  "name": "창고 팔레트 랙",
+  "off": [
+   0,
+   0
+  ],
+  "size": [
+   2.88,
+   3.92,
+   1.18
+  ],
+  "tris": 1368,
+  "ymin": 0
+ },
+ "pallets": {
+  "cat": "엄폐물",
+  "main": "pallet",
+  "name": "팔레트 더미",
+  "off": [
+   0.63,
+   -0.54
+  ],
+  "size": [
+   2.52,
+   0.85,
+   1.99
+  ],
+  "tris": 576,
+  "ymin": -0.01
+ },
+ "paper_target": {
+  "cat": "훈련",
+  "main": "x_target",
+  "name": "종이 표적",
+  "off": [
+   -0,
+   -0
+  ],
+  "size": [
+   0.96,
+   1.9,
+   0.06
+  ],
+  "tris": 312,
+  "ymin": 0
+ },
+ "pine": {
+  "cat": "자연",
+  "main": "x_pine",
+  "name": "소나무",
+  "off": [
+   -0.42,
+   0.63
+  ],
+  "size": [
+   3.94,
+   7.35,
+   3.4
+  ],
+  "tris": 88,
+  "ymin": 0
+ },
+ "pine_snow": {
+  "cat": "자연",
+  "main": "t_need",
+  "name": "눈 쌓인 소나무",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   3,
+   5.32,
+   3
+  ],
+  "tris": 468,
+  "ymin": -0.07
+ },
+ "pipes": {
+  "cat": "산업",
+  "main": "indblue",
+  "name": "대형 파이프 랙",
+  "off": [
+   0.65,
+   -0
+  ],
+  "size": [
+   13.4,
+   4.36,
+   3.6
+  ],
+  "tris": 5768,
+  "ymin": -0.3
+ },
+ "platform": {
+  "cat": "바닥·도로",
+  "main": "conc",
+  "name": "2층 발판",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   4,
+   1.65,
+   4
+  ],
+  "tris": 60,
+  "ymin": 0
+ },
+ "pullup_bars": {
+  "cat": "학교",
+  "main": "x_steel",
+  "name": "철봉",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   2.9,
+   2.2,
+   0.1
+  ],
+  "tris": 300,
+  "ymin": 0
+ },
+ "radar": {
+  "cat": "군사기지",
+  "main": "olive_t",
+  "name": "레이더",
+  "off": [
+   0.7,
+   0.17
+  ],
+  "size": [
+   6,
+   5.41,
+   2.79
+  ],
+  "tris": 2476,
+  "ymin": 0.001
+ },
+ "ramp_wide": {
+  "cat": "바닥·도로",
+  "main": "conc",
+  "name": "넓은 경사로",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   7,
+   1.6,
+   6
+  ],
+  "tris": 104,
+  "ymin": 0
+ },
+ "road_marks": {
+  "cat": "바닥·도로",
+  "main": "asph",
+  "name": "도로 (차선·횡단보도)",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   10,
+   0.09,
+   8
+  ],
+  "solid": 0,
+  "tris": 156,
+  "ymin": -0.08
+ },
+ "rocks": {
+  "cat": "자연",
+  "main": "rock",
+  "name": "바위",
+  "off": [
+   0.27,
+   0.02
+  ],
+  "size": [
+   3.39,
+   1.55,
+   2.18
+  ],
+  "tris": 240,
+  "ymin": -0.275
+ },
+ "rubble": {
+  "cat": "자연",
+  "main": "conc",
+  "name": "잔해 더미",
+  "off": [
+   0.07,
+   0.01
+  ],
+  "size": [
+   3.23,
+   1.62,
+   2.75
+  ],
+  "tris": 216,
+  "ymin": -0.209
+ },
+ "sand_dune": {
+  "cat": "지형",
+  "main": "t_sand",
+  "name": "모래 언덕",
+  "off": [
+   0.67,
+   0.16
+  ],
+  "size": [
+   16.32,
+   2.49,
+   11.6
+  ],
+  "terrain": true,
+  "tris": 2820,
+  "ymin": 0
+ },
+ "sand_wall": {
+  "cat": "벽·담",
+  "main": "t_adobe",
+  "name": "모래 벽",
+  "off": [
+   -0.01,
+   -0
+  ],
+  "size": [
+   4.11,
+   2.74,
+   0.5
+  ],
+  "tris": 516,
+  "ymin": 0
+ },
+ "sand_wall_low": {
+  "cat": "벽·담",
+  "main": "t_adobe",
+  "name": "낮은 모래 벽",
+  "off": [
+   -0.01,
+   0
+  ],
+  "size": [
+   4.01,
+   1.24,
+   0.45
+  ],
+  "tris": 516,
+  "ymin": 0
+ },
+ "sandbag_corner": {
+  "cat": "엄폐물",
+  "main": "sand",
+  "name": "모래주머니 ㄱ자",
+  "off": [
+   -0.06,
+   -1.46
+  ],
+  "size": [
+   4.62,
+   1.02,
+   3.81
+  ],
+  "tris": 1540,
+  "ymin": 0.006
+ },
+ "sandbag_ring": {
+  "cat": "엄폐물",
+  "main": "sand",
+  "name": "모래주머니 원형 진지",
+  "off": [
+   -0.02,
+   -0
+  ],
+  "size": [
+   5.24,
+   1.02,
+   5.31
+  ],
+  "tris": 2800,
+  "ymin": 0.006
+ },
+ "sandbags": {
+  "cat": "엄폐물",
+  "main": "sand",
+  "name": "모래주머니 (일자)",
+  "off": [
+   -0.14,
+   0
+  ],
+  "size": [
+   4.47,
+   1.02,
+   0.89
+  ],
+  "tris": 900,
+  "ymin": 0.006
+ },
+ "sandstone": {
+  "cat": "지형",
+  "main": "t_rockr",
+  "name": "사암 바위산",
+  "off": [
+   -0.51,
+   -0.02
+  ],
+  "size": [
+   10.08,
+   4.03,
+   6.77
+  ],
+  "tris": 368,
+  "ymin": -0.133
+ },
+ "scaffold": {
+  "cat": "소품",
+  "main": "scaf",
+  "name": "공사장 비계",
+  "off": [
+   0,
+   0.01
+  ],
+  "size": [
+   4.2,
+   7.02,
+   1.32
+  ],
+  "tris": 312,
+  "ymin": -0
+ },
+ "scaffold_stairs": {
+  "cat": "소품",
+  "main": "scaf",
+  "name": "공사장 비계 + 계단",
+  "off": [
+   -2.6,
+   -0.95
+  ],
+  "size": [
+   13.7,
+   7.1,
+   4.09
+  ],
+  "slopes": [
+   [
+    -9.68,
+    2.25,
+    0,
+    0,
+    4.2,
+    3,
+    1.4
+   ],
+   [
+    -3.28,
+    2.25,
+    3,
+    0,
+    4.2,
+    3,
+    1.4
+   ]
+  ],
+  "tris": 1356,
+  "ymin": -0.073
+ },
+ "school_bus": {
+  "cat": "학교",
+  "main": "x_bus",
+  "name": "학교 버스",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   8.51,
+   2.95,
+   2.56
+  ],
+  "tris": 332,
+  "ymin": 0
+ },
+ "shelf_long": {
+  "cat": "실내",
+  "main": "galv",
+  "name": "낮고 긴 철제 선반",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   3.04,
+   1.2,
+   0.54
+  ],
+  "tris": 420,
+  "ymin": 0
+ },
+ "shelf_tall": {
+  "cat": "실내",
+  "main": "galv",
+  "name": "철제 선반",
+  "off": [
+   0,
+   0
+  ],
+  "size": [
+   2.04,
+   2,
+   0.64
+  ],
+  "tris": 480,
+  "ymin": 0
+ },
+ "shoe_rack": {
+  "cat": "학교",
+  "main": "x_wood",
+  "name": "신발장",
+  "off": [
+   0,
+   0.01
+  ],
+  "size": [
+   2.4,
+   1.8,
+   0.41
+  ],
+  "tris": 300,
+  "ymin": 0
+ },
+ "shop_open": {
+  "cat": "건물",
+  "main": "brick",
+  "name": "들어가는 상가",
+  "off": [
+   0,
+   -0.86
+  ],
+  "size": [
+   9.1,
+   7.4,
+   9.81
+  ],
+  "tris": 624,
+  "ymin": 0
+ },
+ "smoke": {
+  "cat": "조명",
+  "fx": [
+   [
+    "smoke",
+    0,
+    0.4,
+    -0,
+    0.8
+   ]
+  ],
+  "lights": [
+   {
+    "a": 60,
+    "c": [
+     1,
+     0.4,
+     0.12
+    ],
+    "d": [
+     0,
+     -1,
+     -0
+    ],
+    "e": 500,
+    "k": "omni",
+    "p": [
+     0,
+     0.8,
+     -0
+    ]
+   }
+  ],
+  "main": "rubble",
+  "name": "연기 기둥",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   2.4,
+   0.43,
+   2.4
+  ],
+  "tris": 292,
+  "ymin": -0
+ },
+ "snow_drift": {
+  "cat": "지형",
+  "main": "t_snow",
+  "name": "눈 언덕",
+  "off": [
+   1.05,
+   -0.25
+  ],
+  "size": [
+   16.48,
+   2.02,
+   10.72
+  ],
+  "terrain": true,
+  "tris": 3060,
+  "ymin": -0.123
+ },
+ "snow_rocks": {
+  "cat": "자연",
+  "main": "t_rock",
+  "name": "눈 덮인 바위",
+  "off": [
+   0.17,
+   0.6
+  ],
+  "size": [
+   4.21,
+   1.94,
+   3.53
+  ],
+  "tris": 556,
+  "ymin": -0.052
+ },
+ "staff_desk": {
+  "cat": "학교",
+  "main": "x_wood",
+  "name": "교무실 책상",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   1.6,
+   0.76,
+   0.8
+  ],
+  "tris": 36,
+  "ymin": 0
+ },
+ "stairs": {
+  "cat": "바닥·도로",
+  "main": "conc",
+  "name": "계단",
+  "off": [
+   -0.05,
+   -0
+  ],
+  "size": [
+   7.15,
+   4.22,
+   2.28
+  ],
+  "slopes": [
+   [
+    -3.8,
+    0,
+    0,
+    0,
+    4.8,
+    3.2,
+    1.8
+   ]
+  ],
+  "tris": 708,
+  "ymin": -0
+ },
+ "steel_plate": {
+  "cat": "훈련",
+  "main": "x_plate",
+  "name": "철판 표적",
+  "off": [
+   0,
+   -0.1
+  ],
+  "size": [
+   0.6,
+   1.5,
+   0.4
+  ],
+  "tris": 100,
+  "ymin": 0
+ },
+ "steps_04": {
+  "cat": "바닥·도로",
+  "main": "conc",
+  "name": "계단 0.4m",
+  "off": [
+   -0.3,
+   -0
+  ],
+  "size": [
+   0.6,
+   0.41,
+   2
+  ],
+  "slopes": [
+   [
+    -0.9,
+    0,
+    0,
+    0,
+    0.6,
+    0.4,
+    2
+   ]
+  ],
+  "tris": 48,
+  "ymin": 0
+ },
+ "steps_10": {
+  "cat": "바닥·도로",
+  "main": "conc",
+  "name": "계단 1.0m",
+  "off": [
+   -0.75,
+   -0
+  ],
+  "size": [
+   1.5,
+   1.5,
+   2.4
+  ],
+  "slopes": [
+   [
+    -1.8,
+    0,
+    0,
+    0,
+    1.5,
+    1,
+    2
+   ]
+  ],
+  "tris": 144,
+  "ymin": 0
+ },
+ "steps_16": {
+  "cat": "바닥·도로",
+  "main": "conc",
+  "name": "계단 1.6m",
+  "off": [
+   -1.2,
+   -0
+  ],
+  "size": [
+   2.4,
+   2.1,
+   2.4
+  ],
+  "slopes": [
+   [
+    -2.7,
+    0,
+    0,
+    0,
+    2.4,
+    1.6,
+    2
+   ]
+  ],
+  "tris": 216,
+  "ymin": 0
+ },
+ "steps_16w": {
+  "cat": "바닥·도로",
+  "main": "conc",
+  "name": "넓은 계단 1.6m (4m 폭)",
+  "off": [
+   -1.2,
+   -0
+  ],
+  "size": [
+   2.4,
+   2.1,
+   4.4
+  ],
+  "slopes": [
+   [
+    -2.7,
+    0,
+    0,
+    0,
+    2.4,
+    1.6,
+    4
+   ]
+  ],
+  "tris": 216,
+  "ymin": 0
+ },
+ "steps_32": {
+  "cat": "바닥·도로",
+  "main": "conc",
+  "name": "계단 3.2m",
+  "off": [
+   -2.4,
+   -0
+  ],
+  "size": [
+   4.8,
+   3.7,
+   2.4
+  ],
+  "slopes": [
+   [
+    -5.1,
+    0,
+    0,
+    0,
+    4.8,
+    3.2,
+    2
+   ]
+  ],
+  "tris": 408,
+  "ymin": 0
+ },
+ "stone_lantern": {
+  "cat": "산사",
+  "main": "x_stone",
+  "name": "석등",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   1.1,
+   1.95,
+   1.1
+  ],
+  "tris": 36,
+  "ymin": 0
+ },
+ "stone_pagoda": {
+  "cat": "산사",
+  "main": "x_stone",
+  "name": "삼층 석탑",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   3.6,
+   7.52,
+   3.6
+  ],
+  "tris": 288,
+  "ymin": 0
+ },
+ "stone_wall": {
+  "cat": "벽·담",
+  "main": "t_rock",
+  "name": "돌담",
+  "off": [
+   0.32,
+   -0
+  ],
+  "size": [
+   6.67,
+   1.14,
+   0.71
+  ],
+  "tris": 3120,
+  "ymin": -0.006
+ },
+ "streetlamp": {
+  "cat": "소품",
+  "main": "steel",
+  "name": "가로등",
+  "off": [
+   0.75,
+   -0
+  ],
+  "size": [
+   1.7,
+   6.4,
+   0.25
+  ],
+  "tris": 40,
+  "ymin": 0
+ },
+ "tank": {
+  "cat": "산업",
+  "main": "tankw",
+  "name": "저장 탱크",
+  "off": [
+   0.45,
+   0.09
+  ],
+  "size": [
+   8.5,
+   7.47,
+   7.78
+  ],
+  "tris": 3232,
+  "ymin": -0
+ },
+ "tent": {
+  "cat": "소품",
+  "main": "olive",
+  "name": "군용 천막",
+  "off": [
+   -0.01,
+   -0
+  ],
+  "size": [
+   5.03,
+   2.42,
+   4.03
+  ],
+  "tris": 36,
+  "ymin": -0.011
+ },
+ "tractor": {
+  "cat": "시골",
+  "main": "tractor",
+  "name": "트랙터",
+  "off": [
+   0.1,
+   -0
+  ],
+  "size": [
+   4,
+   3,
+   2.4
+  ],
+  "tris": 1776,
+  "ymin": -0.035
+ },
+ "traffic_light": {
+  "cat": "소품",
+  "main": "tl",
+  "name": "신호등",
+  "off": [
+   1.16,
+   0.02
+  ],
+  "size": [
+   2.49,
+   4.5,
+   0.33
+  ],
+  "tris": 184,
+  "ymin": 0
+ },
+ "tree_dead": {
+  "cat": "자연",
+  "main": "bark",
+  "name": "마른 나무",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   1.82,
+   4.8,
+   1.61
+  ],
+  "tris": 104,
+  "ymin": 0
+ },
+ "tree_leafy": {
+  "cat": "자연",
+  "main": "leaf",
+  "name": "잎 있는 나무",
+  "off": [
+   0.02,
+   0.11
+  ],
+  "size": [
+   3.93,
+   5.58,
+   4.31
+  ],
+  "tris": 748,
+  "ymin": 0
+ },
+ "truck": {
+  "cat": "차량",
+  "main": "hmv",
+  "name": "군용 트럭",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   5.97,
+   2.7,
+   3.95
+  ],
+  "tris": 400,
+  "ymin": 0
+ },
+ "tunnel_corner": {
+  "cat": "바닥·도로",
+  "main": "tunnel",
+  "name": "개구 · ㄱ자",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   3,
+   2.9,
+   3
+  ],
+  "tris": 72,
+  "ymin": 0
+ },
+ "tunnel_entrance": {
+  "cat": "바닥·도로",
+  "main": "tunnel",
+  "name": "개구 · 입·출구",
+  "off": [
+   0.19,
+   -0
+  ],
+  "size": [
+   3.37,
+   3.6,
+   3.6
+  ],
+  "tris": 300,
+  "ymin": 0
+ },
+ "tunnel_straight": {
+  "cat": "바닥·도로",
+  "main": "tunnel",
+  "name": "개구 · 직선 6m",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   6,
+   2.9,
+   3
+  ],
+  "tris": 60,
+  "ymin": 0
+ },
+ "tyres": {
+  "cat": "소품",
+  "main": "tyre",
+  "name": "타이어 더미",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   0.78,
+   0.84,
+   0.8
+  ],
+  "tris": 156,
+  "ymin": 0.01
+ },
+ "utility_pole": {
+  "cat": "소품",
+  "main": "pole",
+  "name": "전봇대",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   2.4,
+   9,
+   0.6
+  ],
+  "tris": 184,
+  "wire": [
+   [
+    -1,
+    8.64,
+    0
+   ],
+   [
+    0,
+    8.64,
+    0
+   ],
+   [
+    1,
+    8.64,
+    0
+   ]
+  ],
+  "ymin": 0
+ },
+ "vending": {
+  "cat": "소품",
+  "main": "redw",
+  "name": "자판기",
+  "off": [
+   0,
+   0.01
+  ],
+  "size": [
+   1,
+   1.9,
+   0.83
+  ],
+  "tris": 260,
+  "ymin": 0
+ },
+ "wall_brick": {
+  "cat": "벽·담",
+  "main": "brick",
+  "name": "벽돌 담",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
    4.1,
-   1.0
+   2.6,
+   0.38
   ],
-  "off": [
-   0.0,
-   -0.0
-  ],
-  "ymin": 0.0,
-  "main": "",
-  "tris": 136
+  "tris": 24,
+  "ymin": 0
  },
- "jp_pil_55": {
-  "name": "기둥 발판 5.5m",
-  "cat": "점프맵",
-  "size": [
-   0.98,
-   5.6,
-   1.0
-  ],
+ "wall_broken": {
+  "cat": "벽·담",
+  "main": "brick",
+  "name": "무너진 벽",
   "off": [
-   0.0,
-   -0.0
+   0.14,
+   -0.19
   ],
-  "ymin": 0.0,
-  "main": "",
-  "tris": 136
+  "size": [
+   4.29,
+   3,
+   1.55
+  ],
+  "tris": 252,
+  "ymin": 0
  },
- "jp_beam_4": {
-  "name": "외나무 다리 4m",
-  "cat": "점프맵",
-  "size": [
-   4.0,
-   0.25,
-   0.35
-  ],
+ "wall_conc": {
+  "cat": "벽·담",
+  "main": "conc2",
+  "name": "콘크리트 벽",
   "off": [
-   0.0,
-   -0.0
+   0,
+   -0
   ],
-  "ymin": 0.0,
-  "main": "",
-  "tris": 12
+  "size": [
+   4.1,
+   3.11,
+   0.4
+  ],
+  "tris": 24,
+  "ymin": 0
  },
- "jp_beam_8": {
-  "name": "외나무 다리 8m",
-  "cat": "점프맵",
-  "size": [
-   8.0,
-   0.25,
-   0.35
-  ],
+ "wall_door": {
+  "cat": "벽·담",
+  "main": "conc2",
+  "name": "문 뚫린 벽",
   "off": [
-   0.0,
-   -0.0
+   0,
+   -0
   ],
-  "ymin": 0.0,
-  "main": "",
-  "tris": 12
+  "size": [
+   4.1,
+   3.12,
+   0.4
+  ],
+  "tris": 72,
+  "ymin": 0
  },
- "jp_beam_12": {
-  "name": "외나무 다리 12m",
-  "cat": "점프맵",
-  "size": [
-   12.0,
-   0.25,
-   0.35
-  ],
+ "wall_fence": {
+  "cat": "벽·담",
+  "main": "conc",
+  "name": "철망 방호벽",
   "off": [
-   0.0,
-   -0.0
+   -0.02,
+   -0
   ],
-  "ymin": 0.0,
-  "main": "",
-  "tris": 12
+  "size": [
+   4.03,
+   3.45,
+   0.72
+  ],
+  "tris": 176,
+  "ymin": 0
+ },
+ "wall_jersey": {
+  "cat": "벽·담",
+  "main": "conc",
+  "name": "방호벽",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   1.95,
+   1.1,
+   0.72
+  ],
+  "tris": 56,
+  "ymin": 0
+ },
+ "wall_low": {
+  "cat": "벽·담",
+  "main": "conc",
+  "name": "낮은 담",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   4,
+   1,
+   0.3
+  ],
+  "tris": 12,
+  "ymin": 0
+ },
+ "wall_window": {
+  "cat": "벽·담",
+  "main": "brick",
+  "name": "창문 뚫린 벽",
+  "off": [
+   -0,
+   -0
+  ],
+  "size": [
+   4.1,
+   3.1,
+   0.42
+  ],
+  "tris": 72,
+  "ymin": 0
+ },
+ "warehouse": {
+  "cat": "건물",
+  "main": "pl2",
+  "name": "빈 창고",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   16.2,
+   7.16,
+   11.2
+  ],
+  "tris": 612,
+  "ymin": -0
+ },
+ "watchtower": {
+  "cat": "건물",
+  "main": "wood",
+  "name": "감시탑",
+  "off": [
+   -2.68,
+   -0
+  ],
+  "size": [
+   9.55,
+   6.88,
+   4.2
+  ],
+  "slopes": [
+   [
+    -7.68,
+    0.85,
+    0,
+    0,
+    5.6,
+    4,
+    1.4
+   ]
+  ],
+  "tris": 600,
+  "ymin": -0.073
+ },
+ "water": {
+  "cat": "지형",
+  "main": "mud",
+  "name": "물웅덩이·얕은 물",
+  "off": [
+   -0.71,
+   -0.02
+  ],
+  "size": [
+   14.57,
+   1.03,
+   10.4
+  ],
+  "tris": 4132,
+  "water": [
+   0,
+   0,
+   4.62,
+   3.36,
+   0.1
+  ],
+  "ymin": 0.019
+ },
+ "weapon_rack": {
+  "cat": "훈련",
+  "main": "x_wood",
+  "name": "무기 거치대",
+  "off": [
+   0,
+   -0
+  ],
+  "size": [
+   2.4,
+   1.8,
+   0.6
+  ],
+  "tris": 120,
+  "ymin": -0
+ },
+ "weeds": {
+  "cat": "자연",
+  "main": "dirt",
+  "name": "풀숲",
+  "off": [
+   0.07,
+   -0
+  ],
+  "size": [
+   2.54,
+   0.78,
+   2.4
+  ],
+  "tris": 76,
+  "ymin": -0.207
+ },
+ "window_wall": {
+  "cat": "벽·담",
+  "glass": [
+   [
+    -0.4,
+    1.55,
+    0,
+    0.72,
+    1.2
+   ],
+   [
+    0.4,
+    1.55,
+    0,
+    0.72,
+    1.2
+   ]
+  ],
+  "main": "wallp",
+  "name": "창문 벽",
+  "off": [
+   0,
+   0.06
+  ],
+  "size": [
+   3,
+   3,
+   0.33
+  ],
+  "tris": 120,
+  "ymin": 0
+ },
+ "wood_fence": {
+  "cat": "시골",
+  "main": "plank_w",
+  "name": "나무 울타리",
+  "off": [
+   -0,
+   -0.04
+  ],
+  "size": [
+   4.15,
+   1.31,
+   0.29
+  ],
+  "tris": 222,
+  "ymin": 0
  }
 }

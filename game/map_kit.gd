@@ -3,7 +3,7 @@ class_name MapKit
 ## map's own builders) + markers for spawns / bomb sites. A placed object is [id, x, y, z, yaw°, scale, "#colour" or "", solid].
 
 const DIR := "res://assets/mapkit/"
-const CATS := ["전체", "건물", "벽·담", "문", "차량", "엄폐물", "소품", "실내", "자연", "바닥·도로", "지형", "점프맵", "군사기지", "산업", "항구", "시골", "조명", "내 모델", "게임"]
+const CATS := ["전체", "건물", "벽·담", "문", "차량", "엄폐물", "소품", "실내", "자연", "바닥·도로", "지형", "점프맵", "학교", "산사", "도시", "훈련", "군사기지", "산업", "항구", "시골", "조명", "내 모델", "게임"]
 ## markers (category 게임): not models - flat discs / letters in the editor, data in the game
 const MARKERS := {
 	"sp_red": {"name": "레드 스폰", "cat": "게임", "col": Color(0.95, 0.35, 0.3), "size": [1.2, 0.1, 1.2]},
@@ -96,6 +96,24 @@ static func make(o: Array, editor := false) -> Node3D:
 				bs.size = Vector3(float(s[0]), float(s[1]), float(s[2])); cs.shape = bs
 				cs.position = Vector3(float(off[0]), float(inf.get("ymin", 0.0)) + float(s[1]) * 0.5, float(off[1]))
 				sb.add_child(cs); root.add_child(sb)
+			if mode == 2:
+				for sb in root.find_children("*", "StaticBody3D", true, false): (sb as StaticBody3D).collision_layer = 2
+		return root
+	var minf := info(id)
+	if minf.has("path"):                            # a model the built-in maps use from elsewhere (assets/city ...)
+		if not ResourceLoader.exists(String(minf["path"])): return root
+		var cm: Node3D = (load(String(minf["path"])) as PackedScene).instantiate(); root.add_child(cm)
+		cm.scale = Vector3.ONE * float(minf.get("pscale", 1.0))
+		if solid:                                    # (the editor needs them too: its route check bakes a navmesh)
+			match String(minf.get("colmode", "box")):
+				"mesh":
+					for mi in cm.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).create_trimesh_collision()
+				"box":
+					var s: Array = minf["size"]; var off: Array = minf.get("off", [0, 0])
+					var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bs := BoxShape3D.new()
+					bs.size = Vector3(float(s[0]), float(s[1]), float(s[2])); cs.shape = bs
+					cs.position = Vector3(float(off[0]), float(minf.get("ymin", 0.0)) + float(s[1]) * 0.5, float(off[1]))
+					sb.add_child(cs); root.add_child(sb)
 			if mode == 2:
 				for sb in root.find_children("*", "StaticBody3D", true, false): (sb as StaticBody3D).collision_layer = 2
 		return root

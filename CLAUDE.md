@@ -41,6 +41,13 @@ that were made and reported more than once. Follow them on every task.
 - Skins = material colour sets (Profile ITEMS cat "skin", "mats": material -> colour; Soldier.skin applied in
   _team_tint). One equipped skin per character (equip key "skin_<class>"); a skin needs its character owned.
 
+## Maps: every object goes into 제작 · 맵 too
+- Any object a new built-in map is made of (a Blender builder piece or a prop placed in code) is also added to the
+  editor catalogue in the same task: Blender pieces -> `tools/blender/build_mapkit_extra.py` (P dict) or
+  `build_mapkit_terrain.py`; ready-made models elsewhere in assets -> a "path" entry (`_dev/citykit.gd`, with "pscale" if
+  the map scales it); then thumbnails (`ONLY=<ids> _dev/mapkit_thumbs.gd`) and a category in `MapKit.CATS`.
+- Check it in the editor (category lists it, card has a picture) and in a match (solid where it should be).
+
 ## Process
 - Bump `tools/bump.sh <code> <name>` on every push (project.godot + Android preset together).
 - Show a mockup before large features. Send screenshots of the real game, not only Blender renders.
