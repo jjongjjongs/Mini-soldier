@@ -23,7 +23,7 @@ static var waters: Array = []     # [world -> local transform, half x, half z, s
 
 ## new match: forget the last one's water / ladders / light count
 static func reset(night: bool) -> void:
-	lights_on = night; _lights = 0; waters.clear(); Ladder.all.clear(); GlassPane.all.clear()
+	lights_on = night; _lights = 0; waters.clear(); Ladder.all.clear(); GlassPane.all.clear(); JumpPiece.reset()
 
 static func ladder_len(o: Array) -> float: return float(o[LADDER_LEN]) if o.size() > LADDER_LEN else 3.0
 
@@ -42,6 +42,7 @@ static func meta() -> Dictionary:
 	if _meta.is_empty():
 		_meta = JSON.parse_string(FileAccess.get_file_as_string(DIR + "mapkit.json"))
 		for k in MARKERS: _meta[k] = MARKERS[k]
+		for k in JumpPiece.CODE: _meta[k] = JumpPiece.CODE[k]
 	return _meta
 
 static func info(id: String) -> Dictionary:
@@ -72,6 +73,9 @@ static func make(o: Array, editor := false) -> Node3D:
 	var solid := mode != 0
 	if id == "ramp":
 		root.add_child(_ramp(col if col.a > 0 else Color(0.55, 0.54, 0.5), solid))
+		return root
+	if JumpPiece.is_code(id):
+		root.add_child(JumpPiece.new().setup(o, editor))
 		return root
 	if id == "ladder":
 		root.scale = Vector3.ONE
@@ -173,7 +177,7 @@ static func _extras(root: Node3D, id: String, solid: bool, editor: bool) -> void
 ## can it lean over? (not stairs / doors / decks / ramps / markers: their walking slopes and hinges assume upright)
 static func can_tilt(id: String) -> bool:
 	var inf := info(id)
-	return not (is_marker(id) or id == "ramp" or id == "ladder" or inf.has("terrain") or inf.has("water") or inf.has("slopes") or inf.has("door") or id.begins_with("deck_") or id.begins_with("floor"))
+	return not (is_marker(id) or JumpPiece.is_code(id) or id == "ramp" or id == "ladder" or inf.has("terrain") or inf.has("water") or inf.has("slopes") or inf.has("door") or id.begins_with("deck_") or id.begins_with("floor"))
 
 ## the transform of a placed object (yaw, then tilt), and the lowest point of its box (to sit it on the ground)
 static func basis_of(o: Array) -> Basis:

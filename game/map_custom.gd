@@ -28,16 +28,17 @@ static func def_of(id: String) -> Dictionary:
 static func modes(d: Dictionary) -> Dictionary:
 	var c := counts(d)
 	return {"tdm": c["sp_red"] > 0 and c["sp_blue"] > 0, "dm": c["sp_ffa"] + c["sp_red"] + c["sp_blue"] >= 2,
-		"bomb": c["sp_red"] > 0 and c["sp_blue"] > 0 and c["site_a"] > 0 and c["site_b"] > 0}
+		"bomb": c["sp_red"] > 0 and c["sp_blue"] > 0 and c["site_a"] > 0 and c["site_b"] > 0,
+		"jump": c["jp_start"] > 0 and c["jp_goal"] > 0}
 
 ## "데스매치", "팀전", "폭파" - the modes a map's markers allow (cards / badges)
 static func mode_names(d: Dictionary) -> Array:
 	var md := modes(d); var out := []
-	for k in [["dm", "데스매치"], ["tdm", "팀전"], ["bomb", "폭파"]]: if md[k[0]]: out.append(k[1])
+	for k in [["dm", "데스매치"], ["tdm", "팀전"], ["bomb", "폭파"], ["jump", "점프맵"]]: if md[k[0]]: out.append(k[1])
 	return out
 
 static func counts(d: Dictionary) -> Dictionary:
-	var c := {"sp_red": 0, "sp_blue": 0, "sp_ffa": 0, "site_a": 0, "site_b": 0}
+	var c := {"sp_red": 0, "sp_blue": 0, "sp_ffa": 0, "site_a": 0, "site_b": 0, "jp_start": 0, "jp_check": 0, "jp_goal": 0}
 	for o in d.get("objs", []):
 		if c.has(String(o[0])): c[String(o[0])] += 1
 	return c
@@ -53,6 +54,7 @@ func build_custom(id: String) -> Dictionary:
 	nav.add_child(MapGround.build(d))                # the floor in its size / shape / material, kerb + walls at its edge
 	var pts := {"sp_red": [], "sp_blue": [], "sp_ffa": [], "site_a": [], "site_b": []}
 	Door.all.clear(); Door.hold = not MapBuilder.backdrop    # doors: no leaf colliders until the navmesh is baked
+	JumpPiece.hold = not MapBuilder.backdrop                 # (moving / crumbling pads: the same)
 	var sites := {}                                  # site -> [centre, side length, yaw°] (the marker's size % / turn in the editor)
 	for o in d.get("objs", []):
 		var k := String(o[0])
@@ -71,7 +73,7 @@ func build_custom(id: String) -> Dictionary:
 		_site_mark_rot("A", sites["site_a"]); _site_mark_rot("B", sites["site_b"])
 	_bake_colliders()
 	if not MapBuilder.backdrop: MapIntel.analyze(nav.get_world_3d(), Rect2(-_hw, -_hh, _hw * 2.0, _hh * 2.0))
-	Door.release_all()
+	Door.release_all(); JumpPiece.release_all()
 	if not Door.all.is_empty(): nav.add_child(DoorUse.new())     # the action button opens / shuts the nearest door
 	Radar.overview = overview(d)
 	var up := func(a: Array) -> Array[Vector3]:

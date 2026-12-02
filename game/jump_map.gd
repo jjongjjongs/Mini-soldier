@@ -30,12 +30,23 @@ var _toast_t := 0.0
 var _time := 0.0
 var _touch: TouchInput
 
+var _custom := ""                  # a course made in 제작 · 맵 (시작 · 체크포인트 · 골 pads), or "" = 구름 계단
+var _reached := {}                 # custom: checkpoints already reached (index -> true)
+var _ground_fall := false          # custom: the course is up in the air -> touching the ground counts as a fall
+var _start_r := 4.0
+
 func _ready() -> void:
-	Controls.sel_map = "jump1"
-	_env()
-	_course()
+	var d := MapCustom.def_of(Controls.sel_map)
+	if not d.is_empty() and MapCustom.modes(d).get("jump", false):
+		_custom = Controls.sel_map
+		MapBuilder.build(_custom, self)
+		_from_pieces()
+	else:
+		Controls.sel_map = "jump1"
+		_env()
+		_course()
 	player = PlayerBody.new()
-	player.position = Vector3(0, 1.0, 2.0)
+	player.position = (_cps[0][0] as Vector3) + Vector3(0, 1.0, 0) if _custom != "" else Vector3(0, 1.0, 2.0)
 	add_child(player)
 	cam = Camera3D.new(); cam.fov = 65.0; cam.current = true
 	add_child(cam)
@@ -146,6 +157,23 @@ func _course() -> void:
 	top.mesh = tc; top.material_override = _mat(COL["gold"], 0.3); top.position = _goal + Vector3(0, 0.06, 0); add_child(top)
 	_sign(_goal + Vector3(0, 4.2, 0), "FINISH", Color("ffe08a"), 70)
 
+## a 제작 · 맵 course: start / checkpoints / goal from its pads (the moving, bouncing and crumbling pads run themselves)
+func _from_pieces() -> void:
+	var start: JumpPiece = null; var checks := []; var goal: JumpPiece = null
+	for p in JumpPiece.all:
+		if not is_instance_valid(p): continue
+		match p.id:
+			"jp_start": if start == null: start = p
+			"jp_check": checks.append(p)
+			"jp_goal": if goal == null: goal = p
+	var top := func(p: JumpPiece) -> Vector3: return p.global_position + Vector3(0, 0.3 * p.global_transform.basis.get_scale().y, 0)
+	var half := func(p: JumpPiece) -> Vector2: return Vector2.ONE * 1.5 * p.global_transform.basis.get_scale().x
+	_cps.append([top.call(start), half.call(start), "출발"])
+	_start_r = (half.call(start) as Vector2).x + 0.5
+	for i in checks.size(): _cps.append([top.call(checks[i]), half.call(checks[i]), "체크포인트 %d" % (i + 1)])
+	_goal = top.call(goal)
+	_ground_fall = (_cps[0][0] as Vector3).y >= 1.0
+
 func _mover(a: Vector3, b: Vector3, period: float, phase: float) -> void:
 	var body := AnimatableBody3D.new(); body.sync_to_physics = true
 	_block(a, Vector3(3.0, 0.8, 3.0), COL["move"], body)
@@ -187,10 +215,20 @@ func _physics_process(dt: float) -> void:
 				((c[0] as Node).get_child(1) as CollisionShape3D).set_deferred("disabled", false)
 	if _done: return
 	# timer: starts the moment you leave the start pad
-	if _t < 0.0 and (absf(p.x) > 4.0 or absf(p.z) > 4.0): _t = 0.0
+	var s0: Vector3 = _cps[0][0]
+	if _t < 0.0 and (absf(p.x - s0.x) > _start_r or absf(p.z - s0.z) > _start_r): _t = 0.0
 	if _t >= 0.0: _t += dt
+	# custom course: any checkpoint not reached yet (in whatever order it was built)
+	if _custom != "":
+		for i in range(1, _cps.size()):
+			if _reached.has(i): continue
+			var cp: Array = _cps[i]; var ct: Vector3 = cp[0]
+			if absf(p.x - ct.x) <= cp[1].x and absf(p.z - ct.z) <= cp[1].y and p.y > ct.y - 0.3 and p.y < ct.y + 2.0:
+				_reached[i] = true; _cp = i; _show_toast("✓ " + String(cp[2])); Sfx.play("reload")
+		if _ground_fall and on_floor and p.y < 0.4 and _t >= 0.0:      # (course in the air: the ground is "fallen")
+			_falls += 1; _respawn()
 	# checkpoints (checked by position every frame, so a fast run can't skip one)
-	for i in range(_cp + 1, _cps.size()):
+	for i in (range(_cp + 1, _cps.size()) if _custom == "" else []):
 		var cp: Array = _cps[i]
 		var ct: Vector3 = cp[0]
 		if absf(p.x - ct.x) <= cp[1].x and absf(p.z - ct.z) <= cp[1].y and p.y > ct.y - 0.3 and p.y < ct.y + 2.0:
@@ -202,25 +240,31 @@ func _physics_process(dt: float) -> void:
 		_falls += 1
 		_respawn()
 	# finish
-	if Vector2(p.x - _goal.x, p.z - _goal.z).length() < 2.2 and p.y > _goal.y - 0.3:
+	if Vector2(p.x - _goal.x, p.z - _goal.z).length() < (2.2 if _custom == "" else 1.6) and p.y > _goal.y - 0.3 and p.y < _goal.y + 2.5:
 		_finish()
 
 func _respawn() -> void:
 	var cp: Array = _cps[_cp]
 	player.velocity = Vector3.ZERO
 	player.global_position = (cp[0] as Vector3) + Vector3(0, 1.0, 0)
-	if _cp == 0: _t = -1.0
+	if _cp == 0: _t = -1.0; _reached.clear()
 
 func _process(_dt: float) -> void:
 	if player: CamRig.follow(cam, player)
 	var stage := clampi(_cp + 1, 1, 5)
-	var best := float(Profile._d.get("best_jump1", 0.0))
-	if _hud:
+	var best := float(Profile._d.get(_best_key(), 0.0))
+	if _hud and _custom != "":
+		_hud.text = "%s  ·  체크포인트 %d / %d  ·  낙하 %d" % [_fmt(maxf(_t, 0.0)), _reached.size(), _cps.size() - 1, _falls]
+		_sub.text = "최고 기록 %s  ·  떨어지면 마지막 체크포인트에서 다시 시작" % (_fmt(best) if best > 0.0 else "-")
+	elif _hud:
 		_hud.text = "%s  ·  %d / 5 %s  ·  낙하 %d" % [_fmt(maxf(_t, 0.0)), stage, STAGES[stage - 1], _falls]
 		_sub.text = "최고 기록 %s  ·  떨어지면 마지막 체크포인트에서 다시 시작" % (_fmt(best) if best > 0.0 else "-")
 	if _toast_t > 0.0:
 		_toast_t -= _dt
 		_toast.modulate.a = clampf(_toast_t, 0.0, 1.0)
+
+func _best_key() -> String:
+	return "best_jump1" if _custom == "" else "best_jump_" + _custom
 
 func _fmt(s: float) -> String:
 	return "%d:%04.1f" % [int(s) / 60, fmod(s, 60.0)]
@@ -230,13 +274,14 @@ func _show_toast(t: String) -> void:
 
 func _finish() -> void:
 	_done = true
-	var best := float(Profile._d.get("best_jump1", 0.0))
+	var best := float(Profile._d.get(_best_key(), 0.0))
 	var first := best <= 0.0
 	var new_best := first or _t < best
-	if new_best: Profile._d["best_jump1"] = _t; Profile.save()
+	if new_best: Profile._d[_best_key()] = _t; Profile.save()
 	# coins: 30 for a finish, +50 the first time, +20 for beating your best
 	var reward := 30 + (50 if first else 0) + (20 if new_best and not first else 0)
-	Missions.record("미니게임 · 점프맵", "구름 계단", "완주 %s · 낙하 %d" % [_fmt(_t), _falls], true, "", reward)
+	if _custom != "": reward = 0          # (a course anyone can build with the goal next to the start: records, no coins)
+	Missions.record("미니게임 · 점프맵", "구름 계단" if _custom == "" else String(Workshop.get_item(_custom).get("name", "내 코스")), "완주 %s · 낙하 %d" % [_fmt(_t), _falls], true, "", reward)
 	Sfx.play("reload")
 	var layer := CanvasLayer.new(); layer.layer = 40; add_child(layer)
 	var bg := ColorRect.new(); bg.color = Color(0.02, 0.03, 0.05, 0.72); bg.set_anchors_preset(Control.PRESET_FULL_RECT); layer.add_child(bg)
@@ -244,7 +289,8 @@ func _finish() -> void:
 	v.position = Vector2(-260, -170); v.size = Vector2(520, 340); v.add_theme_constant_override("separation", 14); layer.add_child(v)
 	for row in [["완주!", 56, Color("ffd36b")], ["기록 %s%s" % [_fmt(_t), "  · 최고 기록!" if new_best else ""], 32, Color.WHITE],
 			["낙하 %d회 · 최고 %s" % [_falls, _fmt(minf(_t, best) if best > 0.0 else _t)], 24, Color(1, 1, 1, 0.7)],
-			["획득 코인 ◆%d%s" % [reward, "  (첫 완주 +50)" if first else ("  (기록 경신 +20)" if new_best else "")], 28, Color("ffd36b")]]:
+			(["직접 만든 코스 · 기록만 남아요 (코인 없음)", 22, Color(1, 1, 1, 0.6)] if _custom != "" else
+			["획득 코인 ◆%d%s" % [reward, "  (첫 완주 +50)" if first else ("  (기록 경신 +20)" if new_best else "")], 28, Color("ffd36b")])]:
 		var l := Label.new(); l.text = row[0]; l.add_theme_font_size_override("font_size", row[1]); l.add_theme_color_override("font_color", row[2])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 	var hb := HBoxContainer.new(); hb.alignment = BoxContainer.ALIGNMENT_CENTER; hb.add_theme_constant_override("separation", 16); v.add_child(hb)

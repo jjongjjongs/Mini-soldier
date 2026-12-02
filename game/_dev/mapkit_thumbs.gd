@@ -3,6 +3,7 @@ extends SceneTree
 func _initialize() -> void: _run()
 func _run() -> void:
 	await process_frame
+	for sp in ["res://jump_piece.gd", "res://map_kit.gd"]: (load(sp) as GDScript).reload()   # (harness: compiled before the autoloads)
 	var vp := SubViewport.new(); vp.size = Vector2i(160, 120); vp.transparent_bg = true; vp.own_world_3d = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; root.add_child(vp)
 	var cam := Camera3D.new(); cam.fov = 30; vp.add_child(cam)

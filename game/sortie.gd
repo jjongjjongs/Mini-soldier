@@ -223,14 +223,14 @@ func _maps() -> Array:
 
 static func maps_for(k: String) -> Array:
 	if k == "training": return TRAIN_MAPS
-	if k == "minigame": return MINI_MAPS
+	if k == "minigame": return MINI_MAPS + custom_maps("minigame")
 	if k == "survival": return ZOMBIE_MAPS
 	return (BOMB_MAPS if k == "bomb" else MAPS) + custom_maps(k)
 
 ## maps made in 제작 · 맵 that have the markers this mode needs
 static func custom_maps(k: String) -> Array:
 	var out := []
-	var key := "bomb" if k == "bomb" else ("tdm" if k in ["tdm", "team"] else "dm")
+	var key := "bomb" if k == "bomb" else ("tdm" if k in ["tdm", "team"] else ("jump" if k == "minigame" else "dm"))
 	for it in Workshop.items("map"):
 		var d: Dictionary = it["data"]
 		if not MapCustom.modes(d).get(key, false): continue
@@ -372,7 +372,7 @@ func _refresh() -> void:
 	var mname := ""
 	for m in _maps():
 		if m["id"] == Controls.sel_map: mname = m["name"]
-	var who := "혼자 · 5 스테이지 · 기록 도전" if kind == "minigame" else "혼자 · 사격장 · 더미 · 기록 측정" if kind == "training" else ("무한 웨이브" if Controls.wave_mode == 0 else "%d 웨이브" % Controls.wave_mode) if surv else ("%d vs %d" % [Controls.team_size, Controls.team_size] if kind == "team" else ("%d vs %d · 7승" % [Controls.team_size, Controls.team_size] if kind == "bomb" else "개인전 %d명" % Controls.dm_count))
+	var who := ("혼자 · %s · 기록 도전" % ("직접 만든 코스" if MapCustom.def_of(Controls.sel_map).size() > 0 else "5 스테이지")) if kind == "minigame" else "혼자 · 사격장 · 더미 · 기록 측정" if kind == "training" else ("무한 웨이브" if Controls.wave_mode == 0 else "%d 웨이브" % Controls.wave_mode) if surv else ("%d vs %d" % [Controls.team_size, Controls.team_size] if kind == "team" else ("%d vs %d · 7승" % [Controls.team_size, Controls.team_size] if kind == "bomb" else "개인전 %d명" % Controls.dm_count))
 	_summary.text = ("%s · %s" % [mname, who]) if kind in ["training", "minigame"] else ("%s · %s · %s" % [mname, Difficulty.cur()["name"], who])
 
 const GOLD := Color("ffd166")

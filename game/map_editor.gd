@@ -505,6 +505,7 @@ func add_obj(id: String) -> void:
 	if _grid: p.x = round(p.x); p.z = round(p.z)
 	var o := [id, snappedf(p.x, 0.5), 0.0, snappedf(p.z, 0.5), 0.0, 1.0, "", MapKit.default_mode(id)]
 	if id == "ladder": o += [0.0, 0.0, 0.0, 0.0, 3.0]               # (length 3 m)
+	if id == "jp_move": o += [0, 4.0, 0.0, 0.0, 4.0]                 # (좌우, 4 s there and back, 4 m)
 	if MapKit.is_marker(id): o[2] = _top_at(float(o[1]), float(o[3]))   # on the roof / deck / hill below
 	_d["objs"].append(o)
 	var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
@@ -523,6 +524,7 @@ func _put_obj(id: String, at: Vector3) -> void:
 	var x := snappedf(at.x, 0.5); var z := snappedf(at.z, 0.5)
 	if _grid: x = round(at.x); z = round(at.z)
 	var o := [id, x, snappedf(maxf(at.y, 0.0), 0.05), z, 0.0, 1.0, "", MapKit.default_mode(id)]
+	if id == "jp_move": o += [0, 4.0, 0.0, 0.0, 4.0]
 	_d["objs"].append(o)
 	var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
 	_sel = _d["objs"].size() - 1
@@ -724,6 +726,19 @@ func _panel_right() -> void:
 			_small(hl, "+.1", func() -> void: setl.call(L + 0.1), 36); _small(hl, "+.5", func() -> void: setl.call(L + 0.5), 36)
 			var ln := WorkshopScreen.label("오를 곳 높이에 맞춰 주세요. 위쪽 손잡이가 꺾인 쪽을\n벽·단상에 붙이면 위로 넘어갈 수 있어요", 13, MUTED)
 			ln.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ln.custom_minimum_size = Vector2(240, 0); _right.add_child(ln)
+		if String(o[0]) == "jp_move":                   # 움직이는 발판: which way, how far, how fast
+			var ha := _row("방향")
+			for t in [[0, "좌우"], [2, "앞뒤"], [1, "위아래"]]:
+				var b := WorkshopScreen.button(t[1], JumpPiece.move_axis(o) == t[0], 13); b.custom_minimum_size = Vector2(60, 32)
+				var v: int = t[0]
+				b.pressed.connect(func() -> void: Sfx.play("ui"); _setv(JumpPiece.AXIS, v, true)); ha.add_child(b)
+			for rw in [["거리", JumpPiece.DIST, JumpPiece.move_dist(o), 1.0, 12.0, 0.5, "%.1fm"], ["왕복", JumpPiece.PERIOD, JumpPiece.move_period(o), 1.5, 12.0, 0.5, "%.1f초"]]:
+				var hr := _row(String(rw[0]))
+				var k: int = rw[1]; var cur: float = rw[2]; var lo: float = rw[3]; var hi: float = rw[4]; var stp: float = rw[5]
+				_small(hr, "－", func() -> void: _setv(k, clampf(cur - stp, lo, hi), true), 36)
+				var lv := WorkshopScreen.label(String(rw[6]) % cur, 15, FG); lv.custom_minimum_size = Vector2(70, 0); lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hr.add_child(lv)
+				_small(hr, "＋", func() -> void: _setv(k, clampf(cur + stp, lo, hi), true), 36)
+			_right.add_child(WorkshopScreen.label("빨간 선과 흐린 발판 = 가는 곳", 13, MUTED))
 		var hs := _row("설치 구역" if is_site else "크기")
 		if String(o[0]) == "ladder" or String(o[0]).begins_with("sp_"): hs.visible = false     # (a spawn has no size)
 		var hi := 2.5 if is_site else 2.0
@@ -910,7 +925,11 @@ func _mode_lines() -> Array:
 	var bomb := team.duplicate()
 	if c["site_a"] == 0: bomb.append("A 사이트 없음")
 	if c["site_b"] == 0: bomb.append("B 사이트 없음")
+	var jump := []
+	if c["jp_start"] == 0: jump.append("시작 없음")
+	if c["jp_goal"] == 0: jump.append("골 없음")
 	return [["데스매치", sp >= 2, "스폰 %d곳" % sp if sp >= 2 else "스폰 2곳 이상 필요 (지금 %d)" % sp],
+		["점프맵", jump.is_empty(), ("체크포인트 %d개" % c["jp_check"]) if jump.is_empty() else " · ".join(jump)],
 		["팀 데스매치", team.is_empty(), "레드 %d · 블루 %d" % [c["sp_red"], c["sp_blue"]] if team.is_empty() else " · ".join(team)],
 		["폭파미션", bomb.is_empty(), "A·B 사이트 있음" if bomb.is_empty() else " · ".join(bomb)]]
 
