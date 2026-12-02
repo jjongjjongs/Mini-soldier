@@ -69,6 +69,7 @@ var _drawer_tab: Button
 var _drawer_open := true
 var _search: LineEdit
 var _right_panel: Control
+var _rt_btn: Button
 var _right_open := true
 var _card_ids: Array = []          # what each card in _cards is ("" = 불러오기)
 var _cat_ids: Array = []
@@ -97,6 +98,8 @@ func _build_world() -> void:
 	svc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); svc.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(svc)
 	svc.gui_input.connect(_input_view)
+	_gz = Control.new(); _gz.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _gz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_gz); _gz.draw.connect(_gz_draw)
 	_vp = SubViewport.new(); _vp.own_world_3d = true; _vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	svc.add_child(_vp)
 	_world = Node3D.new(); _vp.add_child(_world)
@@ -188,9 +191,10 @@ func _update_sel() -> void:
 		var ob := _obb(_sel)
 		_selbox.global_transform = Transform3D((ob[1] as Basis).scaled(ob[2] * 2.0 + Vector3.ONE * 0.1), ob[0])
 		var o: Array = _d["objs"][_sel]
-		_sel_lbl.text = "%s · %d°" % [MapKit.info(String(o[0])).get("name", "?"), int(float(o[4]))]
+		_sel_lbl.text = "%s · %d°%s" % [MapKit.info(String(o[0])).get("name", "?"), int(float(o[4])), "  · 고정됨" if _locked(_sel) else ""]
 		_sel_lbl.global_position = (ob[0] as Vector3) + Vector3(0, (ob[2] as Vector3).y + 0.8, 0)
 	if is_inside_tree() and _right: _panel_right()
+	if _menu: _menu_cols.visible = false; _menu_place()
 
 # ---------------------------------------------------------------- camera
 func _place_cam() -> void:
@@ -424,9 +428,25 @@ func _press(p: Vector2, down: bool) -> void:
 		else:
 			_paint_flush(); _moved = true
 		return
+	if not down and _gz_mode != "":                  # a handle was being dragged: done (no tap-select on release)
+		var was := _gz_mode
+		_gz_mode = ""; _gz_tip = ""; _press_obj = -1; _menu_place(); _gz.queue_redraw()
+		if was != "free" or _moved: return
 	if down:
 		_press_pos = p; _moved = false
-		_press_obj = _pick(p) if _sel >= 0 else -1
+		var gh := _gz_hit(p)
+		if gh != "":
+			_gz_mode = gh; _gz_p0 = p; _push_undo()
+			_gz_o0 = (_d["objs"][_sel] as Array).duplicate()
+			if gh == "ring":
+				var g0 = _ground_hit(p, float(_gz_o0[2]))
+				_gz_a0 = atan2((g0 as Vector3).z - float(_gz_o0[3]), (g0 as Vector3).x - float(_gz_o0[1])) if g0 != null else 0.0
+			if gh == "free":                             # (the old drag-to-move, from the centre dot)
+				_press_obj = _sel; _drag_start_obj = Vector3(float(_gz_o0[1]), float(_gz_o0[2]), float(_gz_o0[3]))
+				var hf = _ground_hit(p, _drag_start_obj.y); _drag_hit0 = hf if hf != null else _drag_start_obj
+			_menu.visible = false
+			return
+		_press_obj = _pick(p) if _sel >= 0 and not _locked(_sel) else -1
 		if _press_obj != _sel: _press_obj = -1             # only the selected object follows a drag
 		if _press_obj >= 0:
 			var o: Array = _d["objs"][_press_obj]
@@ -459,6 +479,8 @@ func _drag(p: Vector2, rel: Vector2) -> void:
 		_paint_at(p); return
 	if p.distance_to(_press_pos) > 8.0: _moved = true
 	if not _moved: return
+	if _gz_mode != "" and _gz_mode != "free":
+		_gz_drag(p); return
 	if _press_obj >= 0:
 		var o: Array = _d["objs"][_press_obj]
 		if _tool == "rotate":
@@ -486,6 +508,187 @@ func _drag(p: Vector2, rel: Vector2) -> void:
 	else:
 		_yaw -= rel.x * 0.006; _pitch -= rel.y * 0.005
 		_place_cam()
+
+# ---------------------------------------------------------------- handles on the selected object (+ its little menu)
+## 빨강 / 파랑 = along x / z only, 초록 = height, 노란 고리 = turn, 흰 사각 = size, 흰 점 = free (on the ground)
+var _gz: Control
+var _gz_mode := ""
+var _gz_p0 := Vector2.ZERO
+var _gz_o0: Array = []
+var _gz_a0 := 0.0
+var _gz_tip := ""
+var _menu: PanelContainer
+var _menu_cols: HBoxContainer
+const GZ_R := 34.0                  # finger radius of a handle end (design px)
+
+func _placing() -> bool:                         # a card is armed: taps put pieces down, no handles in the way
+	return String(_arm) != ""
+
+func _locked(i: int) -> bool:
+	var o: Array = _d["objs"][i]
+	return o.size() > 13 and bool(o[13])
+
+func _G(w: Vector3) -> Vector2:
+	return _cam.unproject_position(w) * size / Vector2(_vp.size)
+
+## the handles of the selection, in world space: {centre, x, z, y, scale, ring[], r}
+func _gz_geo() -> Dictionary:
+	var ob := _obb(_sel); var c: Vector3 = ob[0]; var h: Vector3 = ob[2]
+	var o: Array = _d["objs"][_sel]
+	var L := clampf(maxf(h.x, h.z) + 1.6, 2.2, 14.0)
+	var r := maxf(h.x, h.z) + 0.9
+	var base := Vector3(float(o[1]), float(o[2]) + 0.05, float(o[3]))
+	var ring := []
+	for k in 40: var a := TAU * k / 40.0; ring.append(base + Vector3(cos(a) * r, 0, sin(a) * r))
+	return {"c": c, "x": c + Vector3(L, 0, 0), "z": c + Vector3(0, 0, L), "y": c + Vector3(0, h.y + 1.6, 0),
+		"s": base + Vector3(r * 0.7071, h.y * 2.0, -r * 0.7071), "ring": ring, "L": L, "top": c + Vector3(0, h.y + 0.4, 0)}
+
+func _gz_kinds() -> Array:
+	var id := String(_d["objs"][_sel][0])
+	if MapKit.is_marker(id): return ["free"]
+	if id == "ladder" or JumpPiece.is_code(id): return ["free", "x", "z", "y", "ring"]
+	return ["free", "x", "z", "y", "ring", "s"]
+
+func _gz_hit(p: Vector2) -> String:
+	if _sel < 0 or _locked(_sel) or _cam == null or _placing(): return ""
+	var g := _gz_geo(); var kinds := _gz_kinds()
+	for k in ["s", "y", "x", "z", "free"]:
+		if kinds.has(k) and p.distance_to(_G(g[k] if k != "free" else g["c"])) < GZ_R * (1.3 if k != "free" else 1.0): return k
+	if kinds.has("ring"):
+		var pts: Array = (g["ring"] as Array).map(func(w): return _G(w))
+		for i in pts.size():
+			var a: Vector2 = pts[i]; var b: Vector2 = pts[(i + 1) % pts.size()]
+			if Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) < 26.0: return "ring"
+	return ""
+
+func _gz_drag(p: Vector2) -> void:
+	var o: Array = _d["objs"][_sel]
+	var g := _gz_geo(); var c2 := _G(g["c"])
+	match _gz_mode:
+		"x", "z", "y":
+			var axis := {"x": Vector3.RIGHT, "z": Vector3.BACK, "y": Vector3.UP}[_gz_mode] as Vector3
+			var a2 := _G(g[_gz_mode]) - c2
+			if a2.length() < 4.0: return
+			var d := (p - _gz_p0).dot(a2.normalized()) * float(g["L"] if _gz_mode != "y" else (g["y"] as Vector3).distance_to(g["c"])) / a2.length()
+			var stp := (0.5 if _grid else 0.05) if _gz_mode == "y" else (1.0 if _grid else 0.1)
+			d = snappedf(d, stp)
+			var k := {"x": 1, "y": 2, "z": 3}[_gz_mode] as int
+			var v := float(_gz_o0[k]) + d
+			if _gz_mode == "y": v = maxf(v, -30.0)
+			else:
+				var D := MapGround.dims(_d); var lim: float = (D.x if _gz_mode == "x" else D.y) * 0.5
+				v = clampf(v, -lim, lim)
+			o[k] = snappedf(v, 0.01)
+			_gz_tip = ("높이 %.2fm" if _gz_mode == "y" else ("X %+.1fm" if _gz_mode == "x" else "Z %+.1fm")) % (v if _gz_mode == "y" else d)
+		"ring":
+			var gp = _ground_hit(p, float(_gz_o0[2]))
+			if gp == null: return
+			var a1 := atan2((gp as Vector3).z - float(_gz_o0[3]), (gp as Vector3).x - float(_gz_o0[1]))
+			var deg := float(_gz_o0[4]) - rad_to_deg(wrapf(a1 - _gz_a0, -PI, PI))
+			deg = round(deg / 15.0) * 15.0 if _snap else round(deg)
+			o[4] = fposmod(deg, 360.0)
+			_gz_tip = "회전 %d°" % int(o[4])
+		"s":
+			var r0 := maxf(_gz_p0.distance_to(c2), 10.0)
+			var k := clampf(float(_gz_o0[5]) * p.distance_to(c2) / r0, 0.5, 2.0)
+			o[5] = snappedf(k, 0.05 if _grid else 0.01)
+			_gz_tip = "크기 %d%%" % roundi(float(o[5]) * 100.0)
+	_refresh_obj(_sel)
+	_gz.queue_redraw()
+
+func _gz_draw() -> void:
+	if _sel < 0 or _cam == null or _sel >= _d["objs"].size(): return
+	var g := _gz_geo(); var kinds := _gz_kinds(); var lock := _locked(_sel)
+	if lock or _placing(): return
+	var c := _G(g["c"])
+	var on := func(k: String) -> float: return 1.0 if _gz_mode == "" or _gz_mode == k else 0.3
+	if kinds.has("ring"):
+		var pts := PackedVector2Array()
+		for w in g["ring"]: pts.append(_G(w))
+		pts.append(pts[0])
+		_gz.draw_polyline(pts, Color(1, 0.8, 0.15, 0.85 * on.call("ring")), 9.0 if _gz_mode == "ring" else 6.0, true)
+		for k in [0, 10, 20, 30]: _gz.draw_circle(pts[k], 13.0, Color(1, 0.8, 0.15, on.call("ring")))
+	for k in ["x", "z", "y"]:
+		if not kinds.has(k): continue
+		var col := {"x": Color(0.92, 0.27, 0.23), "z": Color(0.27, 0.51, 1.0), "y": Color(0.27, 0.82, 0.35)}[k] as Color
+		col.a = on.call(k)
+		var e := _G(g[k]); var dv := (e - c).normalized()
+		_gz.draw_line(c, e, col, 10.0, true)
+		var nrm := Vector2(-dv.y, dv.x)
+		_gz.draw_colored_polygon(PackedVector2Array([e + dv * 30.0, e - dv * 8.0 + nrm * 20.0, e - dv * 8.0 - nrm * 20.0]), col)
+	if kinds.has("s"):
+		var sp := _G(g["s"])
+		_gz.draw_rect(Rect2(sp - Vector2(16, 16), Vector2(32, 32)), Color(1, 1, 1, on.call("s")))
+		_gz.draw_rect(Rect2(sp - Vector2(16, 16), Vector2(32, 32)), Color(0.15, 0.15, 0.15, on.call("s")), false, 3.0)
+		var ink := Color(0.15, 0.15, 0.15, on.call("s"))          # ⤢ : a corner-to-corner arrow
+		_gz.draw_line(sp + Vector2(-9, 9), sp + Vector2(9, -9), ink, 3.0)
+		for e2 in [[Vector2(9, -9), Vector2(-1, 0), Vector2(0, 1)], [Vector2(-9, 9), Vector2(1, 0), Vector2(0, -1)]]:
+			_gz.draw_colored_polygon(PackedVector2Array([sp + e2[0], sp + e2[0] + e2[1] * 8.0, sp + e2[0] + e2[2] * 8.0]), ink)
+	_gz.draw_circle(c, 20.0, Color(1, 1, 1, 0.95 * on.call("free"))); _gz.draw_arc(c, 20.0, 0, TAU, 24, Color(0.15, 0.15, 0.15), 3.0)
+	if _gz_tip != "":
+		var f := ThemeDB.fallback_font; var fs := 26
+		var tw := f.get_string_size(_gz_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var at := get_local_mouse_position() + Vector2(30, -60)
+		_gz.draw_rect(Rect2(at, Vector2(tw + 28, 44)), Color(1, 1, 1, 0.92))
+		_gz.draw_string(f, at + Vector2(14, 32), _gz_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.1, 0.1, 0.1))
+
+## the little menu over the selected object
+func _menu_build() -> void:
+	_menu = PanelContainer.new(); _menu.add_theme_stylebox_override("panel", WorkshopScreen.sb(Color(0.06, 0.07, 0.09, 0.94), ACCENT, 2, 14))
+	_menu.visible = false; add_child(_menu)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); _menu.add_child(v)
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 6); v.add_child(row)
+	_menu_cols = HBoxContainer.new(); _menu_cols.add_theme_constant_override("separation", 6); _menu_cols.visible = false; v.add_child(_menu_cols)
+	for t in [["dup", "복제"], ["del", "삭제"], ["r90", "90°"], ["sm", "작게"], ["bg", "크게"], ["floor", "바닥에"], ["col", "색"], ["lock", "고정"], ["more", "자세히"]]:
+		var b := WorkshopScreen.button(t[1], false, 16); b.custom_minimum_size = Vector2(64, 44); b.set_meta("k", t[0]); row.add_child(b)
+		var key: String = t[0]
+		b.pressed.connect(func() -> void: Sfx.play("ui"); _menu_do(key))
+	for h2 in COLS:
+		var cb := Button.new(); cb.focus_mode = Control.FOCUS_NONE; cb.custom_minimum_size = Vector2(44, 36)
+		var cc := Color.from_string(h2, Color(0.2, 0.2, 0.2)) if h2 != "" else Color(0.2, 0.22, 0.25)
+		for st in ["normal", "hover", "pressed"]: cb.add_theme_stylebox_override(st, WorkshopScreen.sb(cc, Color(0, 0, 0, 0.4), 1, 6))
+		if h2 == "": cb.text = "원래"; cb.add_theme_font_size_override("font_size", 12)
+		var hv: String = h2
+		cb.pressed.connect(func() -> void: Sfx.play("ui"); _setv(6, hv, true)); _menu_cols.add_child(cb)
+
+func _menu_do(key: String) -> void:
+	if _sel < 0: return
+	var o: Array = _d["objs"][_sel]
+	match key:
+		"dup": _dup()
+		"del": _del()
+		"r90": _setv(4, fposmod(float(o[4]) + 90.0, 360.0))
+		"sm": _setv(5, maxf(0.5, snappedf(float(o[5]) - 0.1, 0.05)))
+		"bg": _setv(5, minf(2.0, snappedf(float(o[5]) + 0.1, 0.05)))
+		"floor": _setv(2, snappedf(-MapKit.lowest(o), 0.01) if MapKit.can_tilt(String(o[0])) else 0.0)
+		"col": _menu_cols.visible = not _menu_cols.visible
+		"lock": _setv(13, not _locked(_sel)); _update_sel()
+		"more": _right_open = true; _layout()
+	_menu_place()
+
+## show / hide / move the menu: over the selection, kept on screen; a locked piece offers only 풀기 · 자세히
+func _menu_place() -> void:
+	if _menu == null: return
+	var show: bool = _sel >= 0 and _gz_mode == "" and not _placing() and _cam != null and _sel < (_d["objs"] as Array).size()
+	_menu.visible = show
+	if not show: _menu_cols.visible = false; _gz.queue_redraw(); return
+	var o: Array = _d["objs"][_sel]
+	var lock := _locked(_sel); var marker := MapKit.is_marker(String(o[0]))
+	for b in (_menu.get_child(0).get_child(0) as HBoxContainer).get_children():
+		var k: String = b.get_meta("k")
+		b.visible = (k in ["lock", "more"]) if lock else not (marker and k in ["r90", "sm", "bg", "floor", "col", "lock"])
+		if k == "lock": (b as Button).text = "고정 풀기" if lock else "고정"
+	if lock: _menu_cols.visible = false
+	_menu.reset_size()
+	var top := _G(_gz_geo()["top"])
+	var ms := _menu.get_combined_minimum_size()
+	var pos := top - Vector2(ms.x * 0.5, ms.y + 70.0)
+	pos.x = clampf(pos.x, 8.0, size.x - ms.x - 8.0); pos.y = clampf(pos.y, 70.0, size.y - ms.y - 8.0)
+	_menu.position = pos
+	_gz.queue_redraw()
+
+func _process(_dt: float) -> void:
+	if _sel >= 0 and _menu: _menu_place()                 # (the camera moves: keep it over the piece)
 
 func _pan(rel: Vector2) -> void:
 	var k := _dist * 0.0022
@@ -559,7 +762,9 @@ func _setv(k: int, v, remake := false) -> void:
 	if _sel < 0: return
 	_push_undo()
 	var o: Array = _d["objs"][_sel]
-	while o.size() <= k: o.append(o[8] if o.size() == 9 else 0.0)   # (door opening / tilt: added on first use)
+	while o.size() <= k:                             # (door opening / tilt / lock: added on first use, with each slot's own default)
+		var n := o.size()
+		o.append(o[8] if n == 9 else (MapKit.ladder_len(o) if String(o[0]) == "ladder" else JumpPiece.move_dist(o)) if n == 12 else 0.0)
 	o[k] = v
 	_refresh_obj(_sel, remake)
 
@@ -574,7 +779,7 @@ func _build_ui(nm: String) -> void:
 	_name.add_theme_font_size_override("font_size", 20); _name.add_theme_stylebox_override("normal", WorkshopScreen.sb(Color(0, 0, 0, 0.3), LINE, 1, 8))
 	add_child(_name)
 	var x := 356.0
-	for t in [["move", "이동"], ["rotate", "회전"], ["dup", "복제"], ["del", "삭제"], ["undo", "되돌리기"], ["redo", "다시"], ["grid", "격자 1m"]]:
+	for t in [["undo", "되돌리기"], ["redo", "다시"], ["grid", "격자 1m"]]:      # (옮기기 · 돌리기 · 크기: the handles on the object)
 		var b := WorkshopScreen.button(t[1], false, 16); b.position = Vector2(x, 10); b.size = Vector2({"grid": 92, "undo": 92}.get(t[0], 70), 44)
 		x += b.size.x + 6
 		add_child(b); _tool_btns[t[0]] = b
@@ -619,10 +824,10 @@ func _build_ui(nm: String) -> void:
 		var key: String = v[0]
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _play(0) if key == "walk" else _view(key))
 		_view_box.add_child(b)
-	_hint = WorkshopScreen.label("한 손가락: 화면 회전 · 두 손가락: 이동 / 확대·축소\nS펜·손가락: 탭 = 선택 · 선택한 것을 끌면 옮기기 (회전 도구: 좌우로 끌기)", 13, FG)
+	_hint = WorkshopScreen.label("한 손가락: 화면 회전 · 두 손가락: 이동 / 확대·축소\n탭 = 선택 · 화살표·고리·흰 사각을 끌어 옮기기·돌리기·크기", 13, FG)
 	_hint.position = Vector2(282, 74); add_child(_hint)
 	_hint_text()
-	var rt := WorkshopScreen.button("설정 ▶", false, 15); rt.size = Vector2(96, 44); add_child(rt)
+	var rt := WorkshopScreen.button("설정 ▶", false, 15); rt.size = Vector2(96, 44); add_child(rt); _rt_btn = rt
 	WorkshopScreen.fit(rt, Vector2(1172, 10), Vector2(96, 44), "right")
 	rt.pressed.connect(func() -> void: Sfx.play("ui"); _right_open = not _right_open; rt.text = "설정 ▶" if _right_open else "설정 ◀"; _layout())
 
@@ -638,12 +843,14 @@ func _build_ui(nm: String) -> void:
 	var sv := WorkshopScreen.button("저장", true, 20); sv.position = Vector2(12, 574); sv.size = Vector2(244, 50); right.add_child(sv)
 	sv.pressed.connect(func() -> void: Sfx.play("ui"); _save(); WorkshopScreen.toast(self, "저장했어요"))
 	_panel_right()
+	_menu_build()
 	_layout()
 
 ## where the drawer / its tab / the settings panel sit (open or folded)
 const DRAWER_H := 200.0
 func _layout() -> void:
 	if _right_panel: _right_panel.visible = _right_open
+	if _rt_btn: _rt_btn.text = "설정 ▶" if _right_open else "설정 ◀"
 	var rgap := 292.0 if _right_open else 12.0
 	_drawer.visible = _drawer_open
 	WorkshopScreen.fit(_drawer, Vector2(0, 720 - DRAWER_H), Vector2(1280 - rgap, DRAWER_H), "stretch")
@@ -975,7 +1182,7 @@ func _hint_text() -> void:
 		_hint.text = ("'%s' 놓을 곳을 맵에서 탭하세요 · 탭할 때마다 하나씩 (다른 발판 위에도)\n같은 카드를 한 번 더 누르면 그만 놓기 · 높이는 선택해서 올리기" if _taps(_arm) else "'%s' 놓을 곳을 맵에서 탭하세요 (지붕·2층·언덕 위도 돼요)\n같은 카드를 한 번 더 누르면 그만 놓기 · 놓은 것은 끌어서 옮기기") % MapKit.info(_arm).get("name", "")
 		_hint.add_theme_color_override("font_color", ACCENT)
 	else:
-		_hint.text = ("왼쪽에서 스폰·폭탄 구역을 고르고 맵을 탭해서 놓아요\n" if markers_only else "") + "한 손가락: 화면 회전 · 두 손가락: 이동 / 확대·축소\nS펜·손가락: 탭 = 선택 · 선택한 것을 끌면 옮기기"
+		_hint.text = ("왼쪽에서 스폰·폭탄 구역을 고르고 맵을 탭해서 놓아요\n" if markers_only else "") + "한 손가락: 화면 회전 · 두 손가락: 이동 / 확대·축소\n탭 = 선택 · 화살표·고리·흰 사각을 끌어 옮기기·돌리기·크기"
 		_hint.add_theme_color_override("font_color", FG)
 
 ## each mode: ok, or what is missing
