@@ -53,6 +53,7 @@ func _ready() -> void:
 	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING
 	set_collision_mask_value(2, true)   # invisible zone walls (layer 2) stop bodies, not shots
 	add_to_group("zombie")
+	StepUp.setup(self)                  # the same walking rules as the players: slopes at full speed, steps, edges
 	hp = max_hp * hp_scale * Difficulty.v("z_hp")
 	# body: the soldier rig with the zombie mesh, arms reaching forward (the pistol-ready pose, gun hidden)
 	_body = Soldier.new(); _body.body = body_id; _body.cheap = true
@@ -180,6 +181,7 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	var want := Vector3(velocity.x, 0, velocity.z) * delta
+	if not _climbing: StepUp.step(self, delta)          # up a step / over a lip / round the end of something
 	move_and_slide()
 	# landed on another zombie's head: slide off instead of stacking up (a tower of zombies climbs walls / floats by windows)
 	for i in get_slide_collision_count():

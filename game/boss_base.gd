@@ -81,6 +81,7 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor(): velocity.y -= GRAVITY * delta
 	var pre := Vector2(velocity.x, velocity.z).length()
 	var want := Vector3(velocity.x, 0, velocity.z) * delta
+	StepUp.step(self, delta)
 	move_and_slide()
 	if is_on_wall() and is_on_floor() and want.length() > 0.001 and _steps_up():     # step up kerbs / low ledges
 		var up := Vector3(0, 0.32, 0)

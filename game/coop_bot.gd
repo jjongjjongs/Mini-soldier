@@ -40,6 +40,7 @@ func _ready() -> void:
 	add_to_group("coop_ai")
 	collision_layer = 0; collision_mask = 1
 	set_collision_mask_value(2, true)
+	StepUp.setup(self)
 	_body = Soldier.new()
 	_body.body = ["rookie", "scout", "tech", "sniper", "heavy"][(ai_id - 1) % 5]
 	add_child(_body); _body.scale = Vector3.ONE * Soldier.WORLD
@@ -164,6 +165,7 @@ func _move(dt: float) -> void:
 	velocity.x = dir.x * SPEED; velocity.z = dir.z * SPEED
 	if dir != Vector3.ZERO and not _firing: look_at(global_position + dir, Vector3.UP)
 	_body.drive(clampf(dir.length(), 0.0, 1.0) * 0.6, true)
+	StepUp.step(self, dt)
 	move_and_slide()
 
 ## state for clients: same layout as a player's report
