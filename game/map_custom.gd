@@ -183,8 +183,8 @@ static func overview(d: Dictionary) -> ImageTexture:
 		var inf := MapKit.info(id)
 		if inf.is_empty(): continue
 		var sz: Array = inf["size"]
-		var k := float(o[5])
-		var hx := float(sz[0]) * k * 0.5; var hz := float(sz[2]) * k * 0.5
+		var k := float(o[5]); var SS := MapKit.stretch_of(o) if MapKit.can_stretch(id) else Vector3.ONE
+		var hx := float(sz[0]) * k * SS.x * 0.5; var hz := float(sz[2]) * k * SS.z * 0.5
 		var yaw := deg_to_rad(float(o[4]))
 		var c := Vector2(float(o[1]), float(o[3])) + Vector2(S, S) * 0.5
 		var col: Color = Color(0.25, 0.27, 0.3) if float(sz[1]) > 2.5 else Color(0.4, 0.37, 0.33)
@@ -216,7 +216,8 @@ static func card_rects(d: Dictionary) -> Array:
 		if inf.is_empty() or String(o[0]).begins_with("floor"): continue
 		var sz: Array = inf["size"]; var k := float(o[5])
 		var rot := int(round(float(o[4]) / 90.0)) % 2 != 0
-		var w := float(sz[2] if rot else sz[0]) * k; var h := float(sz[0] if rot else sz[2]) * k
+		var SS := MapKit.stretch_of(o) if MapKit.can_stretch(String(o[0])) else Vector3.ONE
+		var w := float(sz[2]) * SS.z * k if rot else float(sz[0]) * SS.x * k; var h := float(sz[0]) * SS.x * k if rot else float(sz[2]) * SS.z * k
 		var x := (float(o[1]) + S * 0.5 - w * 0.5) / S * 100.0; var y := (float(o[3]) + S * 0.5 - h * 0.5) / S * 100.0
 		var col := "#" + ((MapKit.MARKERS[String(o[0])]["col"] as Color).to_html(false) if MapKit.is_marker(String(o[0])) else ("40444a" if float(sz[1]) > 2.5 else "6a6258"))
 		out.append([x, y, w / S * 100.0, h / S * 100.0, col])

@@ -34,7 +34,10 @@ var _paint := "add"               # 직접 그리기: add / erase / off
 var _brush := 3                   # brush width in cells (2 m each)
 var _cells := PackedByteArray()   # the cells while painting
 var _paint_t := 0.0
-var _grid := true
+var _grid := true                  # (= _step > 0)
+var _step := 1.0                   # 격자: one step when moving (m); 0 = off. Height moves half of it
+const STEPS := [1.0, 0.5, 0.1, 0.05, 0.01, 0.0]
+var _grid_pop: PanelContainer
 var _cat := "전체"
 var _undo: Array = []
 var _redo: Array = []
@@ -167,15 +170,18 @@ func _refresh_obj(i: int, remake := false) -> void:
 		n.position = Vector3(float(o[1]), float(o[2]), float(o[3])); n.rotation_degrees = Vector3(float(o[10]) if o.size() > 10 else 0.0, float(o[4]), float(o[11]) if o.size() > 11 else 0.0); n.scale = Vector3.ONE * float(o[5])
 	_update_sel()
 
-func _obb(i: int) -> Array:              # [centre, basis (scaled), half size]
-	var o: Array = _d["objs"][i]
+func _obb(i: int) -> Array:              # [centre, basis (rotation), half size]
+	return _obb_of(_d["objs"][i])
+
+func _obb_of(o: Array) -> Array:
 	var inf := MapKit.info(String(o[0]))
 	var s: Array = inf.get("size", [1, 1, 1]); var off: Array = inf.get("off", [0, 0])
 	if String(o[0]) == "ladder": s = [0.7, MapKit.ladder_len(o) + 0.9, 0.6]
 	var k := float(o[5])
 	var b := MapKit.basis_of(o)
-	var h := Vector3(float(s[0]), maxf(float(s[1]), 0.3), float(s[2])) * 0.5 * k
-	var c := Vector3(float(o[1]), float(o[2]), float(o[3])) + b * (Vector3(float(off[0]), float(inf.get("ymin", 0.0)) * k + h.y, float(off[1]) * k))
+	var S := MapKit.stretch_of(o) if MapKit.can_stretch(String(o[0])) else Vector3.ONE
+	var h := Vector3(float(s[0]), maxf(float(s[1]), 0.3), float(s[2])) * 0.5 * k * S
+	var c := Vector3(float(o[1]), float(o[2]), float(o[3])) + b * (Vector3(float(off[0]) * k * S.x, float(inf.get("ymin", 0.0)) * k * S.y + h.y, float(off[1]) * k * S.z))
 	return [c, b, h]
 
 var _wires: Node3D
@@ -189,11 +195,12 @@ func _update_sel() -> void:
 	_sel_lbl.visible = _sel >= 0
 	if _sel >= 0:
 		var ob := _obb(_sel)
-		_selbox.global_transform = Transform3D((ob[1] as Basis).scaled(ob[2] * 2.0 + Vector3.ONE * 0.1), ob[0])
+		_selbox.global_transform = Transform3D((ob[1] as Basis) * Basis.from_scale(ob[2] * 2.0 + Vector3.ONE * 0.1), ob[0])   # (scaled along the piece's own axes)
 		var o: Array = _d["objs"][_sel]
 		_sel_lbl.text = "%s · %d°%s" % [MapKit.info(String(o[0])).get("name", "?"), int(float(o[4])), "  · 고정됨" if _locked(_sel) else ""]
 		_sel_lbl.global_position = (ob[0] as Vector3) + Vector3(0, (ob[2] as Vector3).y + 0.8, 0)
 	if is_inside_tree() and _right: _panel_right()
+	if _sel != _st_sel: _st_mode = false; _st_sel = _sel
 	if _menu: _menu_cols.visible = false; _menu_place()
 
 # ---------------------------------------------------------------- camera
@@ -430,7 +437,9 @@ func _press(p: Vector2, down: bool) -> void:
 		return
 	if not down and _gz_mode != "":                  # a handle was being dragged: done (no tap-select on release)
 		var was := _gz_mode
-		_gz_mode = ""; _gz_tip = ""; _press_obj = -1; _menu_place(); _gz.queue_redraw()
+		_gz_mode = ""; _gz_tip = ""; _press_obj = -1
+		if was.length() == 2 and _sel >= 0: _refresh_obj(_sel, true)      # (the colliders, at the new size)
+		_menu_place(); _gz.queue_redraw()
 		if was != "free" or _moved: return
 	if down:
 		_press_pos = p; _moved = false
@@ -438,6 +447,12 @@ func _press(p: Vector2, down: bool) -> void:
 		if gh != "":
 			_gz_mode = gh; _gz_p0 = p; _push_undo()
 			_gz_o0 = (_d["objs"][_sel] as Array).duplicate()
+			if gh.length() == 2:                             # 늘리기: make room for o[14..16], scale the model live inside "Stretch"
+				var o2: Array = _d["objs"][_sel]
+				while o2.size() < 17: o2.append(false if o2.size() == 13 else (1.0 if o2.size() >= 14 else (MapKit.ladder_len(o2) if o2.size() == 12 else 0.0)))
+				_gz_o0 = o2.duplicate()
+				var nd: Node3D = _nodes[_sel]
+				if nd.get_node_or_null("Stretch") == null: MapKit._stretch(nd, MapKit.stretch_of(o2))
 			if gh == "ring":
 				var g0 = _ground_hit(p, float(_gz_o0[2]))
 				_gz_a0 = atan2((g0 as Vector3).z - float(_gz_o0[3]), (g0 as Vector3).x - float(_gz_o0[1])) if g0 != null else 0.0
@@ -501,13 +516,45 @@ func _drag(p: Vector2, rel: Vector2) -> void:
 			var h = _ground_hit(p, _drag_start_obj.y)
 			if h != null:
 				var np: Vector3 = _drag_start_obj + ((h as Vector3) - _drag_hit0)
-				if _grid: np.x = round(np.x * 2.0) * 0.5; np.z = round(np.z * 2.0) * 0.5
+				if _grid: np.x = snappedf(np.x, _step); np.z = snappedf(np.z, _step)
 				var D := MapGround.dims(_d)
 				o[1] = clampf(np.x, -D.x * 0.5, D.x * 0.5); o[3] = clampf(np.z, -D.y * 0.5, D.y * 0.5)
 		_refresh_obj(_press_obj)
 	else:
 		_yaw -= rel.x * 0.006; _pitch -= rel.y * 0.005
 		_place_cam()
+
+# ---------------------------------------------------------------- 격자 단위 (grid step)
+func _xstep() -> float: return _step if _step > 0.0 else 0.01
+func _hstep() -> float: return maxf(_step * 0.5, 0.01) if _step > 0.0 else 0.01
+func _step_name(x: float) -> String:
+	if x <= 0.0: return "끔"
+	return ("%dm" % int(x)) if x >= 1.0 else ("%dcm" % roundi(x * 100.0))
+
+## the 격자 button opens a row of steps under it; picking one closes it
+func _grid_pick() -> void:
+	if is_instance_valid(_grid_pop): _grid_pop.queue_free(); _grid_pop = null; return
+	_grid_pop = PanelContainer.new()
+	var st := WorkshopScreen.sb(Color(0.06, 0.07, 0.09, 1.0), ACCENT, 2, 14)
+	st.content_margin_left = 12; st.content_margin_right = 12; st.content_margin_top = 10; st.content_margin_bottom = 10
+	_grid_pop.add_theme_stylebox_override("panel", st); add_child(_grid_pop)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); _grid_pop.add_child(v)
+	v.add_child(WorkshopScreen.label("옮길 때 한 칸 크기", 15, MUTED))
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6); v.add_child(h)
+	for x in STEPS:
+		var b := WorkshopScreen.button(_step_name(x), is_equal_approx(x, _step), 17); b.custom_minimum_size = Vector2(72, 50); h.add_child(b)
+		var xv: float = x
+		b.pressed.connect(func() -> void: Sfx.play("ui"); _set_step(xv))
+	v.add_child(WorkshopScreen.label("높이는 그 절반씩 (10cm → 5cm)", 13, MUTED))
+	var gb: Button = _tool_btns["grid"]
+	_grid_pop.position = Vector2(maxf(8.0, gb.position.x - 40.0), gb.position.y + gb.size.y + 10.0)
+
+func _set_step(x: float) -> void:
+	_step = x; _grid = x > 0.0
+	(_tool_btns["grid"] as Button).text = "격자 " + _step_name(x)
+	if is_instance_valid(_grid_pop): _grid_pop.queue_free(); _grid_pop = null
+	_make_ground(); _tools()
+	if _sel >= 0: _panel_right()
 
 # ---------------------------------------------------------------- handles on the selected object (+ its little menu)
 ## 빨강 / 파랑 = along x / z only, 초록 = height, 노란 고리 = turn, 흰 사각 = size, 흰 점 = free (on the ground)
@@ -543,14 +590,40 @@ func _gz_geo() -> Dictionary:
 	return {"c": c, "x": c + Vector3(L, 0, 0), "z": c + Vector3(0, 0, L), "y": c + Vector3(0, h.y + 1.6, 0),
 		"s": base + Vector3(r * 0.7071, h.y * 2.0, -r * 0.7071), "ring": ring, "L": L, "top": c + Vector3(0, h.y + 0.4, 0)}
 
+var _st_mode := false               # 늘리기: the handles are the squares on the faces
+var _st_sel := -1
+
+func _stretching() -> bool:
+	return _st_mode and _sel >= 0 and MapKit.can_stretch(String(_d["objs"][_sel][0]))
+
+## the face squares: [name, local axis, side]; thin sides get their squares pushed out so they can be told apart
+const FACES := [["+x", 0, 1.0], ["-x", 0, -1.0], ["+y", 1, 1.0], ["+z", 2, 1.0], ["-z", 2, -1.0]]
+func _face_pts() -> Dictionary:
+	var ob := _obb(_sel); var c: Vector3 = ob[0]; var b: Basis = ob[1]; var h: Vector3 = ob[2]
+	var out := {}
+	for f in FACES:
+		var ax: int = f[1]; var sd: float = f[2]
+		if f[0] == "-z" and h.z < 0.5: continue              # (a thin wall: one 두께 square is enough)
+		var v := Vector3.ZERO; v[ax] = sd * (maxf(h[ax], 0.5) if ax != 1 else h[ax])
+		if ax == 2: v.y = -h.y * 0.45                        # (두께: lower on the face, clear of the 높이 square)
+		out[f[0]] = c + b * v
+	return out
+
 func _gz_kinds() -> Array:
 	var id := String(_d["objs"][_sel][0])
+	if _stretching(): return _face_pts().keys()
 	if MapKit.is_marker(id): return ["free"]
 	if id == "ladder" or JumpPiece.is_code(id): return ["free", "x", "z", "y", "ring"]
 	return ["free", "x", "z", "y", "ring", "s"]
 
 func _gz_hit(p: Vector2) -> String:
 	if _sel < 0 or _locked(_sel) or _cam == null or _placing(): return ""
+	if _stretching():
+		var fp := _face_pts(); var best := ""; var bd := GZ_R * 1.3
+		for k in fp:
+			var dd := p.distance_to(_G(fp[k]))
+			if dd < bd: bd = dd; best = k
+		return best
 	var g := _gz_geo(); var kinds := _gz_kinds()
 	for k in ["s", "y", "x", "z", "free"]:
 		if kinds.has(k) and p.distance_to(_G(g[k] if k != "free" else g["c"])) < GZ_R * (1.3 if k != "free" else 1.0): return k
@@ -564,13 +637,15 @@ func _gz_hit(p: Vector2) -> String:
 func _gz_drag(p: Vector2) -> void:
 	var o: Array = _d["objs"][_sel]
 	var g := _gz_geo(); var c2 := _G(g["c"])
+	if _gz_mode.length() == 2:
+		_st_drag(p); return
 	match _gz_mode:
 		"x", "z", "y":
 			var axis := {"x": Vector3.RIGHT, "z": Vector3.BACK, "y": Vector3.UP}[_gz_mode] as Vector3
 			var a2 := _G(g[_gz_mode]) - c2
 			if a2.length() < 4.0: return
 			var d := (p - _gz_p0).dot(a2.normalized()) * float(g["L"] if _gz_mode != "y" else (g["y"] as Vector3).distance_to(g["c"])) / a2.length()
-			var stp := (0.5 if _grid else 0.05) if _gz_mode == "y" else (1.0 if _grid else 0.1)
+			var stp := _hstep() if _gz_mode == "y" else _xstep()
 			d = snappedf(d, stp)
 			var k := {"x": 1, "y": 2, "z": 3}[_gz_mode] as int
 			var v := float(_gz_o0[k]) + d
@@ -579,7 +654,7 @@ func _gz_drag(p: Vector2) -> void:
 				var D := MapGround.dims(_d); var lim: float = (D.x if _gz_mode == "x" else D.y) * 0.5
 				v = clampf(v, -lim, lim)
 			o[k] = snappedf(v, 0.01)
-			_gz_tip = ("높이 %.2fm" if _gz_mode == "y" else ("X %+.1fm" if _gz_mode == "x" else "Z %+.1fm")) % (v if _gz_mode == "y" else d)
+			_gz_tip = ("높이 %.2fm" if _gz_mode == "y" else ("X %+.2fm" if _gz_mode == "x" else "Z %+.2fm")) % (v if _gz_mode == "y" else d)
 		"ring":
 			var gp = _ground_hit(p, float(_gz_o0[2]))
 			if gp == null: return
@@ -591,15 +666,67 @@ func _gz_drag(p: Vector2) -> void:
 		"s":
 			var r0 := maxf(_gz_p0.distance_to(c2), 10.0)
 			var k := clampf(float(_gz_o0[5]) * p.distance_to(c2) / r0, 0.5, 2.0)
-			o[5] = snappedf(k, 0.05 if _grid else 0.01)
+			o[5] = snappedf(k, 0.05 if _step >= 0.5 else 0.01)
 			_gz_tip = "크기 %d%%" % roundi(float(o[5]) * 100.0)
 	_refresh_obj(_sel)
+	_gz.queue_redraw()
+
+func _st_drag(p: Vector2) -> void:
+	var o: Array = _d["objs"][_sel]
+	var ax: int = {"x": 0, "y": 1, "z": 2}[_gz_mode.substr(1)]; var sd := 1.0 if _gz_mode[0] == "+" else -1.0
+	var ob0 := _obb_of(_gz_o0); var b: Basis = ob0[1]; var c0: Vector3 = ob0[0]
+	var u := b[ax] * sd                       # outward
+	var a2 := _G(c0 + u) - _G(c0)
+	if a2.length() < 2.0: return
+	var d := (p - _gz_p0).dot(a2.normalized()) / a2.length()
+	var inf := MapKit.info(String(o[0])); var sz: Array = inf.get("size", [1, 1, 1]); var off: Array = inf.get("off", [0, 0])
+	var k := float(o[5]); var base := maxf(float(sz[ax]), 0.05) * k
+	var S0 := MapKit.stretch_of(_gz_o0)[ax]
+	var L0 := base * S0
+	var L1 := clampf(snappedf(L0 + d, _hstep() if ax == 1 else _xstep()), base * 0.25, base * 10.0)
+	var S1 := L1 / base
+	o[14 + ax] = snappedf(S1, 0.001)
+	var lo := [float(off[0]), float(inf.get("ymin", 0.0)), float(off[1])][ax] as float
+	var anchor := lo - sd * float(sz[ax]) * 0.5 if ax != 1 else lo   # the side that stays (y: the bottom)
+	var shift := b[ax] * anchor * k * (S0 - float(o[14 + ax]))
+	o[1] = snappedf(float(_gz_o0[1]) + shift.x, 0.001); o[2] = snappedf(float(_gz_o0[2]) + shift.y, 0.001); o[3] = snappedf(float(_gz_o0[3]) + shift.z, 0.001)
+	_refresh_obj(_sel)
+	var st: Node3D = (_nodes[_sel] as Node3D).get_node_or_null("Stretch")
+	if st: st.scale = MapKit.stretch_of(o)
+	_update_sel()
+	_gz_tip = "%s %.2fm → %.2fm" % [["가로", "높이", "두께"][ax], L0, L1]
 	_gz.queue_redraw()
 
 func _gz_draw() -> void:
 	if _sel < 0 or _cam == null or _sel >= _d["objs"].size(): return
 	var g := _gz_geo(); var kinds := _gz_kinds(); var lock := _locked(_sel)
 	if lock or _placing(): return
+	if _stretching():
+		if _gz_mode != "":                                # the size it had (dashed)
+			var ob0 := _obb_of(_gz_o0); var c0: Vector3 = ob0[0]; var b0: Basis = ob0[1]; var h0: Vector3 = ob0[2]
+			var cs := []
+			for sx in [-1, 1]: for sy in [-1, 1]: for sz in [-1, 1]: cs.append(_G(c0 + b0 * Vector3(sx * h0.x, sy * h0.y, sz * h0.z)))
+			for e in [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]:
+				_gz.draw_dashed_line(cs[e[0]], cs[e[1]], Color(1, 1, 1, 0.85), 2.0, 10.0)
+		var fp := _face_pts()
+		var cols := {"x": Color(0.92, 0.27, 0.23), "y": Color(0.27, 0.82, 0.35), "z": Color(0.27, 0.51, 1.0)}
+		var f := ThemeDB.fallback_font
+		for kf in fp:
+			var sp := _G(fp[kf]); var col: Color = cols[String(kf).substr(1)]
+			if _gz_mode != "" and _gz_mode != kf: col.a = 0.3
+			var r := 22.0 if _gz_mode == kf else 18.0
+			_gz.draw_rect(Rect2(sp - Vector2(r, r), Vector2(r, r) * 2.0), col); _gz.draw_rect(Rect2(sp - Vector2(r, r), Vector2(r, r) * 2.0), Color(1, 1, 1, col.a), false, 3.0)
+			if _gz_mode == "" and kf in ["+x", "+y", "+z"]:
+				var t: String = {"+x": "가로", "+y": "높이", "+z": "두께"}[kf]
+				var tw := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+				_gz.draw_rect(Rect2(sp + Vector2(-tw * 0.5 - 6, -56), Vector2(tw + 12, 28)), Color(0, 0, 0, 0.65))
+				_gz.draw_string(f, sp + Vector2(-tw * 0.5, -36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, col.lightened(0.4))
+		if _gz_tip != "":
+			var fs := 26; var tw2 := f.get_string_size(_gz_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var at := get_local_mouse_position() + Vector2(30, -60)
+			_gz.draw_rect(Rect2(at, Vector2(tw2 + 28, 44)), Color(1, 1, 1, 0.92))
+			_gz.draw_string(f, at + Vector2(14, 32), _gz_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.1, 0.1, 0.1))
+		return
 	var c := _G(g["c"])
 	var on := func(k: String) -> float: return 1.0 if _gz_mode == "" or _gz_mode == k else 0.3
 	if kinds.has("ring"):
@@ -639,7 +766,7 @@ func _menu_build() -> void:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); _menu.add_child(v)
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 6); v.add_child(row)
 	_menu_cols = HBoxContainer.new(); _menu_cols.add_theme_constant_override("separation", 6); _menu_cols.visible = false; v.add_child(_menu_cols)
-	for t in [["dup", "복제"], ["del", "삭제"], ["r90", "90°"], ["sm", "작게"], ["bg", "크게"], ["floor", "바닥에"], ["col", "색"], ["lock", "고정"], ["more", "자세히"]]:
+	for t in [["dup", "복제"], ["del", "삭제"], ["r90", "90°"], ["sm", "작게"], ["bg", "크게"], ["st", "늘리기"], ["floor", "바닥에"], ["col", "색"], ["lock", "고정"], ["more", "자세히"]]:
 		var b := WorkshopScreen.button(t[1], false, 16); b.custom_minimum_size = Vector2(64, 44); b.set_meta("k", t[0]); row.add_child(b)
 		var key: String = t[0]
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _menu_do(key))
@@ -663,6 +790,7 @@ func _menu_do(key: String) -> void:
 		"floor": _setv(2, snappedf(-MapKit.lowest(o), 0.01) if MapKit.can_tilt(String(o[0])) else 0.0)
 		"col": _menu_cols.visible = not _menu_cols.visible
 		"lock": _setv(13, not _locked(_sel)); _update_sel()
+		"st": _st_mode = not _st_mode; _gz.queue_redraw()
 		"more": _right_open = true; _layout()
 	_menu_place()
 
@@ -677,6 +805,9 @@ func _menu_place() -> void:
 	for b in (_menu.get_child(0).get_child(0) as HBoxContainer).get_children():
 		var k: String = b.get_meta("k")
 		b.visible = (k in ["lock", "more"]) if lock else not (marker and k in ["r90", "sm", "bg", "floor", "col", "lock"])
+		if k == "st":
+			b.visible = b.visible and MapKit.can_stretch(String(o[0]))
+			if b.get_meta("on", null) != _st_mode: _style_on(b as Button, _st_mode); b.set_meta("on", _st_mode)
 		if k == "lock": (b as Button).text = "고정 풀기" if lock else "고정"
 	if lock: _menu_cols.visible = false
 	_menu.reset_size()
@@ -764,7 +895,7 @@ func _setv(k: int, v, remake := false) -> void:
 	var o: Array = _d["objs"][_sel]
 	while o.size() <= k:                             # (door opening / tilt / lock: added on first use, with each slot's own default)
 		var n := o.size()
-		o.append(o[8] if n == 9 else (MapKit.ladder_len(o) if String(o[0]) == "ladder" else JumpPiece.move_dist(o)) if n == 12 else 0.0)
+		o.append(o[8] if n == 9 else (MapKit.ladder_len(o) if String(o[0]) == "ladder" else JumpPiece.move_dist(o)) if n == 12 else (false if n == 13 else (1.0 if n >= 14 else 0.0)))
 	o[k] = v
 	_refresh_obj(_sel, remake)
 
@@ -779,7 +910,7 @@ func _build_ui(nm: String) -> void:
 	_name.add_theme_font_size_override("font_size", 20); _name.add_theme_stylebox_override("normal", WorkshopScreen.sb(Color(0, 0, 0, 0.3), LINE, 1, 8))
 	add_child(_name)
 	var x := 356.0
-	for t in [["undo", "되돌리기"], ["redo", "다시"], ["grid", "격자 1m"]]:      # (옮기기 · 돌리기 · 크기: the handles on the object)
+	for t in [["undo", "되돌리기"], ["redo", "다시"], ["grid", "격자 " + _step_name(_step)]]:      # (옮기기 · 돌리기 · 크기: the handles on the object)
 		var b := WorkshopScreen.button(t[1], false, 16); b.position = Vector2(x, 10); b.size = Vector2({"grid": 92, "undo": 92}.get(t[0], 70), 44)
 		x += b.size.x + 6
 		add_child(b); _tool_btns[t[0]] = b
@@ -792,7 +923,7 @@ func _build_ui(nm: String) -> void:
 				"del": _del()
 				"undo": _undo_do(false)
 				"redo": _undo_do(true)
-				"grid": _grid = not _grid; _make_ground()
+				"grid": _grid_pick()
 			_tools())
 	_tools()
 
@@ -957,16 +1088,16 @@ func _panel_right() -> void:
 		var o: Array = _d["objs"][_sel]
 		var inf := MapKit.info(String(o[0]))
 		_right.add_child(WorkshopScreen.label("선택: " + String(inf.get("name", "?")), 18, FG))
-		var st := 1.0 if _grid else 0.5
 		for a in [["X", 1], ["높이", 2], ["Z", 3]]:
 			var h := _row(String(a[0]))
 			var k: int = a[1]
-			var step := 0.5 if k == 2 else st                # big step / fine step (10 cm)
-			var fine := 0.1
-			var nb := func(x: float) -> String: return {1.0: "1", 0.5: ".5", 0.1: ".1", 0.05: ".05"}.get(x, str(x))
+			var step := _hstep() if k == 2 else _xstep()      # one grid step / a tenth of it (격자 단위)
+			var fine := maxf(snappedf(step * 0.1, 0.01), 0.01)
+			if step <= 0.011: step = 0.1                      # (1 cm / 끔: the big buttons still move 10 cm)
+			var nb := func(x: float) -> String: return ("%d" % int(x)) if x >= 1.0 else String.num(x, 2).trim_prefix("0")
 			_small(h, "-" + nb.call(step), func() -> void: _setv(k, snappedf(maxf(-50.0, float(o[k]) - step), 0.01)), 30)
 			_small(h, "-" + nb.call(fine), func() -> void: _setv(k, snappedf(maxf(-50.0, float(o[k]) - fine), 0.01)), 36)
-			var v := WorkshopScreen.label("%.1f" % float(o[k]), 15, FG); v.custom_minimum_size = Vector2(40, 0); v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(v)
+			var v := WorkshopScreen.label("%.2f" % float(o[k]), 14, FG); v.custom_minimum_size = Vector2(40, 0); v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(v)
 			_small(h, "+" + nb.call(fine), func() -> void: _setv(k, snappedf(minf(50.0, float(o[k]) + fine), 0.01)), 36)
 			_small(h, "+" + nb.call(step), func() -> void: _setv(k, snappedf(minf(50.0, float(o[k]) + step), 0.01)), 30)
 		var tilts := [["회전", 4, 0.0, 360.0]]
@@ -1015,6 +1146,12 @@ func _panel_right() -> void:
 		_small(hs, "-", func() -> void: _setv(5, maxf(0.5, snappedf(float(o[5]) - (0.125 if is_site else 0.1), 0.005))))
 		var sv := WorkshopScreen.label(("%.0f×%.0fm" % [MapCustom.SITE * float(o[5]), MapCustom.SITE * float(o[5])]) if is_site else "%d%%" % int(round(float(o[5]) * 100.0)), 16, FG); sv.custom_minimum_size = Vector2(84, 0); sv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hs.add_child(sv)
 		_small(hs, "+", func() -> void: _setv(5, minf(hi, snappedf(float(o[5]) + (0.125 if is_site else 0.1), 0.005))))
+		if MapKit.can_stretch(String(o[0])) and MapKit.stretch_of(o) != Vector3.ONE:      # 늘리기: how much, and back to 1:1
+			var S := MapKit.stretch_of(o)
+			var hst := _row("늘림")
+			var sl := WorkshopScreen.label("가로 %d%%\n높이 %d%% · 두께 %d%%" % [roundi(S.x * 100), roundi(S.y * 100), roundi(S.z * 100)], 12, FG)
+			sl.custom_minimum_size = Vector2(128, 0); hst.add_child(sl)
+			_small(hst, "1:1로", func() -> void: _push_undo(); o[14] = 1.0; o[15] = 1.0; o[16] = 1.0; _refresh_obj(_sel, true), 56)
 		var dspec: Dictionary = MapKit.info(String(o[0])).get("door", {})
 		if not dspec.is_empty():                       # 문: how far open it starts (the game opens / shuts it from there)
 			var swing: bool = dspec.get("kind", "") == "swing"

@@ -61,8 +61,57 @@ static func ids(cat: String) -> Array:
 		if cat == "전체" and meta()[k]["cat"] != "게임" or meta()[k]["cat"] == cat: out.append(k)
 	return out
 
-## one placed object as a node: the model (+ colliders when solid) or a marker
+## 늘리기 (one-axis stretch): o[14..16] = how much longer along the piece's own x (가로) / y (높이) / z (두께), on top of o[5]
+const STRETCH := 14
+static func stretch_of(o: Array) -> Vector3:
+	return Vector3(float(o[14]) if o.size() > 14 else 1.0, float(o[15]) if o.size() > 15 else 1.0, float(o[16]) if o.size() > 16 else 1.0)
+
+## not the pieces with working parts (doors, panes, ladders, jump pads) or the spawn / site markers
+static func can_stretch(id: String) -> bool:
+	var inf := info(id)
+	return not (is_marker(id) or JumpPiece.is_code(id) or id == "ladder" or inf.has("door") or inf.has("glass") or inf.has("ladders"))
+
+## one placed object as a node: the model (+ colliders when solid) or a marker; a stretched piece is scaled inside a
+## "Stretch" node and its colliders are rebuilt unscaled (physics shapes do not take a squashed scale)
 static func make(o: Array, editor := false) -> Node3D:
+	var root := _make(o, editor)
+	var S := stretch_of(o)
+	if S != Vector3.ONE and can_stretch(String(o[0])): _stretch(root, S, editor)
+	return root
+
+static func _stretch(root: Node3D, S: Vector3, editor := false) -> void:
+	var st := Node3D.new(); st.name = "Stretch"
+	for c in root.get_children(): root.remove_child(c); st.add_child(c)
+	root.add_child(st); st.scale = S
+	var sc := Transform3D(Basis.from_scale(S), Vector3.ZERO)
+	for cs in st.find_children("*", "CollisionShape3D", true, false):
+		var body := cs.get_parent()
+		if not (body is StaticBody3D) or (cs as CollisionShape3D).shape == null: continue
+		var t := (cs as Node3D).transform; var pn := body
+		while pn != st: t = (pn as Node3D).transform * t; pn = pn.get_parent()
+		var nb := StaticBody3D.new(); nb.collision_layer = (body as StaticBody3D).collision_layer; nb.collision_mask = (body as StaticBody3D).collision_mask
+		var ncs := CollisionShape3D.new(); ncs.shape = bake_shape((cs as CollisionShape3D).shape, sc * t); nb.add_child(ncs); root.add_child(nb)
+		body.remove_child(cs); cs.free()
+
+## a collision shape with a transform (scale included) baked into its points
+static func bake_shape(sh: Shape3D, t: Transform3D) -> Shape3D:
+	if sh is ConcavePolygonShape3D:
+		var f := (sh as ConcavePolygonShape3D).get_faces()
+		for i in f.size(): f[i] = t * f[i]
+		var c := ConcavePolygonShape3D.new(); c.set_faces(f); c.backface_collision = (sh as ConcavePolygonShape3D).backface_collision; return c
+	var pts := PackedVector3Array()
+	if sh is BoxShape3D:
+		var h := (sh as BoxShape3D).size * 0.5
+		for x in [-1, 1]: for y in [-1, 1]: for z in [-1, 1]: pts.append(t * Vector3(x * h.x, y * h.y, z * h.z))
+	elif sh is ConvexPolygonShape3D:
+		for v in (sh as ConvexPolygonShape3D).points: pts.append(t * v)
+	else:
+		var m := sh.get_debug_mesh()
+		for si in m.get_surface_count():
+			for v in (m.surface_get_arrays(si)[Mesh.ARRAY_VERTEX] as PackedVector3Array): pts.append(t * v)
+	var cv := ConvexPolygonShape3D.new(); cv.points = pts; return cv
+
+static func _make(o: Array, editor := false) -> Node3D:
 	var id := String(o[0])
 	var root := Node3D.new(); root.name = "Obj"
 	root.position = Vector3(float(o[1]), float(o[2]), float(o[3]))
@@ -203,12 +252,12 @@ static func basis_of(o: Array) -> Basis:
 
 static func lowest(o: Array) -> float:
 	var inf := info(String(o[0])); var s: Array = inf.get("size", [1, 1, 1]); var off: Array = inf.get("off", [0, 0])
-	var y0 := float(inf.get("ymin", 0.0)); var k := float(o[5]); var b := basis_of(o)
+	var y0 := float(inf.get("ymin", 0.0)); var k := float(o[5]); var b := basis_of(o); var S := stretch_of(o) if can_stretch(String(o[0])) else Vector3.ONE
 	var lo := 1e9
 	for cx in [-0.5, 0.5]:
 		for cy in [0.0, 1.0]:
 			for cz in [-0.5, 0.5]:
-				var p := Vector3(float(off[0]) + cx * float(s[0]), y0 + cy * float(s[1]), float(off[1]) + cz * float(s[2])) * k
+				var p := Vector3(float(off[0]) + cx * float(s[0]), y0 + cy * float(s[1]), float(off[1]) + cz * float(s[2])) * k * S
 				lo = minf(lo, (b * p).y)
 	return lo
 
