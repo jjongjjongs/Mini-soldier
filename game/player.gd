@@ -203,7 +203,10 @@ func _throw_origin_vel() -> Array:
 		+ global_transform.basis.x * 0.25 + dir * 0.35
 	return [origin, dir * Grenade.SPEED]
 
+var _ally_t := 0.0
 func _physics_process(delta: float) -> void:
+	_ally_t -= delta
+	if _ally_t <= 0.0: _ally_t = 0.5; Allies.refresh(get_tree())       # same side: walk through each other
 	if not alive:
 		return
 	if invuln_t > 0.0:

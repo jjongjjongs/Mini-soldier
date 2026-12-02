@@ -16,6 +16,7 @@ static func follow(cam: Camera3D, player: PlayerBody) -> void:
 		cam.global_position = player.global_position + Vector3(0, player.eye_h + 0.24 * Soldier.WORLD, 0) + Controls.shake_offset()
 		cam.global_basis = b
 		cam.fov = lerpf(60.0, 60.0 / 2.5, player.scope_k)
+		Allies.clear_lens(cam, player)
 		return
 	cam.near = 0.05
 	var pivot := player.global_position + Vector3(0, player.eye_h, 0)
@@ -25,7 +26,7 @@ static func follow(cam: Camera3D, player: PlayerBody) -> void:
 	if k < 0.5:
 		var space := player.get_world_3d().direct_space_state
 		var q := PhysicsRayQueryParameters3D.create(pivot, want)
-		q.exclude = [player.get_rid()]
+		q.exclude = [player.get_rid()] + Allies.rids(player.get_tree())     # walls pull the camera in, characters do not
 		var h := space.intersect_ray(q)
 		if h:
 			var d: Vector3 = (want - pivot).normalized()
@@ -36,6 +37,7 @@ static func follow(cam: Camera3D, player: PlayerBody) -> void:
 	cam.look_at(pivot + fwd * 12.0, Vector3.UP)
 	cam.fov = lerpf(65.0, 65.0 / 2.5, k)
 	cam.global_position += Controls.shake_offset()
+	Allies.clear_lens(cam, player)                # someone right in front of the lens: hidden while there
 
 
 # the centre ray the camera would have for a scope blend k (0 = shoulder view, 1 = scope)
