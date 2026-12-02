@@ -47,12 +47,13 @@ func build_plan(file: String) -> Dictionary:
 	solid(-w, -_hh, -_hw, _hh, 30); solid(_hw, -_hh, w, _hh, 30)
 	_plan_props()
 	if String(plan.get("name", "")) == "zombie_reststop": _reststop_props()
+	if String(plan.get("name", "")) == "zombie_school": _school_lights()
 	Radar.overview = _overview()
 	var bomb := plan.has("siteA") and plan.has("siteB")
 	if bomb:
 		_site_mark("A", _wp(_centroid(plan["siteA"])) + Vector3(0, 0.06, 0), Vector2(0, 0))
 		_site_mark("B", _wp(_centroid(plan["siteB"])) + Vector3(0, 0.06, 0), Vector2(0, 0))
-	if String(plan.get("name", "")) != "zombie_reststop" and not MapBuilder.backdrop: _auto_routes()
+	if not String(plan.get("name", "")) in ["zombie_reststop", "zombie_school"] and not MapBuilder.backdrop: _auto_routes()
 	_bake_colliders()
 	if not MapBuilder.backdrop:
 		MapIntel.analyze(nav.get_world_3d(), Rect2(-_hw, -_hh, _hw * 2.0, _hh * 2.0))
@@ -129,6 +130,16 @@ func _floor_at(x: float, y: float) -> float:
 	return z
 
 const CARS := ["car-normalcar1", "car-normalcar2", "car-suv", "car-taxi", "car-sportscar"]
+
+## 폐교: the corridor / classroom tubes that still work - a few real lights, flickering (the dead ones stay dark)
+func _school_lights() -> void:
+	var spots := [[18, 17], [30, 17], [42, 17], [24, 10], [38, 10], [8, 36], [32, 24]]     # plan metres: corridor, classrooms, canteen, lab
+	var k := 0
+	for sp in spots:
+		var l := OmniLight3D.new(); l.light_color = Color(0.9, 0.95, 1.0); l.light_energy = 1.4; l.omni_range = 7.0
+		l.position = Vector3(float(sp[0]) - _hw, 2.9, float(sp[1]) - _hh); nav.add_child(l)
+		if k % 3 != 1: l.set_script(preload("res://flicker_light.gd"))
+		k += 1
 
 func _plan_props() -> void:
 	var theme := String(plan.get("theme", "old"))

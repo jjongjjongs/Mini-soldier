@@ -37,7 +37,7 @@ func _ready() -> void:
 		add_child(NetGame.new().setup(self, player, wm.zones))
 
 func _build_world() -> void:
-	if not Controls.sel_map in ["reststop", "ruins"]: Controls.sel_map = "reststop"     # survival has its own maps
+	if not Controls.sel_map in ["reststop", "ruins", "school"]: Controls.sel_map = "reststop"     # survival has its own maps
 	_map = MapBuilder.build(Controls.sel_map, self)
 
 func _add_box(parent: Node, size: Vector3, pos: Vector3, c: Color) -> void:

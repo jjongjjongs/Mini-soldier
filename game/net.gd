@@ -93,7 +93,7 @@ func host_room() -> bool:
 	mode = "host"
 	lobby = {1: _my_entry()}
 	lobby[1]["ready"] = true; lobby[1]["team"] = 0
-	settings = {"mode": "coop", "map": Controls.sel_map if Controls.sel_map in ["ruins", "reststop"] else "ruins", "diff": Controls.bot_diff, "waves": Controls.wave_mode, "bots": []}
+	settings = {"mode": "coop", "map": Controls.sel_map if Controls.sel_map in ["ruins", "reststop", "school"] else "ruins", "diff": Controls.bot_diff, "waves": Controls.wave_mode, "bots": []}
 	_beacon = PacketPeerUDP.new(); _beacon.set_broadcast_enabled(true)
 	_beacon.set_dest_address("255.255.255.255", BEACON_PORT)
 	lobby_changed.emit()
