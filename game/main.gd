@@ -22,6 +22,7 @@ func _ready() -> void:
 	wm.player = player
 	if _map.has("zombie"):
 		wm.spawn_points = _map["zombie"]
+	if not (_map.get("zspawns", []) as Array).is_empty(): wm.zspawns = _map["zspawns"]
 	if _map.has("zones"):                         # Blender maps carry their zones in world metres
 		var navs2 := find_children("*", "NavigationRegion3D", true, false)
 		var zg2 := ZoneGates.new(); add_child(zg2)
@@ -37,8 +38,13 @@ func _ready() -> void:
 		add_child(NetGame.new().setup(self, player, wm.zones))
 
 func _build_world() -> void:
-	if not Controls.sel_map in ["reststop", "ruins", "school"]: Controls.sel_map = "reststop"     # survival has its own maps
+	var custom: bool = MapCustom.modes(MapCustom.def_of(Controls.sel_map)).get("zombie", false)
+	if not custom and not Controls.sel_map in ["reststop", "ruins", "school"]: Controls.sel_map = "reststop"     # survival has its own maps (+ made maps with 좀비 출현)
+	MapPlan.climb_links = custom                  # made maps: zombies climb the crate stairs too
+	Zombie.use_jump_links = custom
 	_map = MapBuilder.build(Controls.sel_map, self)
+	MapPlan.climb_links = false
+	if custom: JumpLinks.ensure(self)
 
 func _add_box(parent: Node, size: Vector3, pos: Vector3, c: Color) -> void:
 	var sb := StaticBody3D.new()

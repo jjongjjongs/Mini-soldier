@@ -105,9 +105,10 @@ func _card(it: Dictionary) -> Control:
 		if names.is_empty():
 			var nl := WorkshopScreen.label("스폰 없음", 12, BAD); nl.position = Vector2(10, 140); b.add_child(nl)
 		for n in names:
-			var col: Color = {"데스매치": Color(0.98, 0.78, 0.25), "팀전": Color(0.3, 0.55, 1.0), "폭파": Color(1.0, 0.55, 0.15)}[n]
+			var col: Color = {"데스매치": Color(0.98, 0.78, 0.25), "팀전": Color(0.3, 0.55, 1.0), "폭파": Color(1.0, 0.55, 0.15), "점프맵": Color(0.3, 0.85, 0.45), "좀비 서바이벌": Color(0.55, 0.9, 0.3)}.get(n, Color(0.8, 0.8, 0.8))
 			var bp := Panel.new(); bp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			bp.add_theme_stylebox_override("panel", WorkshopScreen.sb(Color(0, 0, 0, 0), col, 1, 6))
+			if n == "좀비 서바이벌": n = "좀비"
 			var bl := WorkshopScreen.label(n, 11, col); bl.position = Vector2(6, 1); bp.add_child(bl)
 			bp.size = Vector2(12 + n.length() * 11, 20); bp.position = Vector2(x, 140); b.add_child(bp); x += bp.size.x + 4
 	else:

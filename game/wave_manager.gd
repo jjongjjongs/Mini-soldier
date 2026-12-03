@@ -15,6 +15,18 @@ const WAVES := [
 
 var arena: Node3D
 var player: Node3D
+var zspawns: Array = []            # 제작 · 맵: [centre, radius, what 0 normal / 1 + bosses / 2 bosses only, from wave] - else spawn_points
+## the spawn areas open this wave, for zombies (bosses = true: those that send bosses)
+func _areas(bosses: bool) -> Array:
+	var out := zspawns.filter(func(z): return int(z[3]) <= _wave + 1 and (int(z[2]) >= 1 if bosses else int(z[2]) != 2))
+	if out.is_empty() and bosses: out = zspawns.filter(func(z): return int(z[3]) <= _wave + 1)
+	if out.is_empty(): out = zspawns.filter(func(z): return int(z[2]) != 2)
+	if out.is_empty(): out = zspawns
+	return out
+func _open_points() -> Array[Vector3]:
+	var r: Array[Vector3] = []
+	for z in _areas(false): r.append(z[0])
+	return r if not r.is_empty() else spawn_points
 var spawn_points: Array[Vector3] = [
 	Vector3(17, 0.1, 0), Vector3(-17, 0.1, 0),
 	Vector3(0, 0.1, -19), Vector3(0, 0.1, 19),
@@ -114,9 +126,14 @@ func _spawn_one() -> void:
 	z.respawn_pts = spawn_points
 	# a free spot near a spawn point (zombies spawned inside each other get shoved through the floor)
 	var base: Vector3 = spawn_points[randi() % spawn_points.size()]
+	var rad := 1.6
+	if not zspawns.is_empty():
+		var ar: Array = _areas(false); var area: Array = ar[randi() % ar.size()]
+		base = area[0]; rad = maxf(0.5, float(area[1]) * 0.85)
+		z.respawn_pts = _open_points()
 	var pos := base
 	for tries in 10:
-		pos = base + Vector3(randf_range(-1.6, 1.6), 0.0, randf_range(-1.6, 1.6))
+		pos = base + Vector3(randf_range(-rad, rad), 0.0, randf_range(-rad, rad))
 		if not _same_side(base, pos): continue   # never pushed through a wall into the street behind it
 		var free := true
 		for o in arena.get_tree().get_nodes_in_group("zombie"):
@@ -151,8 +168,10 @@ func _spawn_boss() -> void:
 	b.hp_scale = (1.0 + 0.3 * float((_wave + 1) / 5 - 1)) * squad()[2]
 	b.player = player
 	b.respawn_pts = spawn_points
-	var far: Array = spawn_points.filter(func(p: Vector3) -> bool: return p.distance_to(player.global_position) > 12.0)
-	var base: Vector3 = (far if not far.is_empty() else spawn_points)[randi() % (far.size() if not far.is_empty() else spawn_points.size())]
+	var pool: Array = spawn_points
+	if not zspawns.is_empty(): pool = _areas(true).map(func(z): return z[0])
+	var far: Array = pool.filter(func(p: Vector3) -> bool: return p.distance_to(player.global_position) > 12.0)
+	var base: Vector3 = (far if not far.is_empty() else pool)[randi() % (far.size() if not far.is_empty() else pool.size())]
 	b.position = base + Vector3(0, 0.3, 0)
 	b.died.connect(_on_zombie_died)
 	arena.add_child(b)

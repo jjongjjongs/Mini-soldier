@@ -15,7 +15,7 @@ var _made_objs := []
 func _made_nodes() -> Array:
 	var out := []; var k := 0
 	for o in _made_objs:
-		if String(o[0]) in ["sp_red", "sp_blue", "sp_ffa", "site_a", "site_b"]: out.append(null)
+		if String(o[0]) in ["sp_red", "sp_blue", "sp_ffa", "site_a", "site_b", "sp_zombie", "sp_survivor"]: out.append(null)
 		else: out.append(_made[k]); k += 1
 	return out
 
@@ -29,16 +29,16 @@ static func modes(d: Dictionary) -> Dictionary:
 	var c := counts(d)
 	return {"tdm": c["sp_red"] > 0 and c["sp_blue"] > 0, "dm": c["sp_ffa"] + c["sp_red"] + c["sp_blue"] >= 2,
 		"bomb": c["sp_red"] > 0 and c["sp_blue"] > 0 and c["site_a"] > 0 and c["site_b"] > 0,
-		"jump": c["jp_start"] > 0 and c["jp_goal"] > 0}
+		"jump": c["jp_start"] > 0 and c["jp_goal"] > 0, "zombie": c["sp_zombie"] > 0 and c["sp_survivor"] > 0}
 
 ## "데스매치", "팀전", "폭파" - the modes a map's markers allow (cards / badges)
 static func mode_names(d: Dictionary) -> Array:
 	var md := modes(d); var out := []
-	for k in [["dm", "데스매치"], ["tdm", "팀전"], ["bomb", "폭파"], ["jump", "점프맵"]]: if md[k[0]]: out.append(k[1])
+	for k in [["dm", "데스매치"], ["tdm", "팀전"], ["bomb", "폭파"], ["jump", "점프맵"], ["zombie", "좀비 서바이벌"]]: if md[k[0]]: out.append(k[1])
 	return out
 
 static func counts(d: Dictionary) -> Dictionary:
-	var c := {"sp_red": 0, "sp_blue": 0, "sp_ffa": 0, "site_a": 0, "site_b": 0, "jp_start": 0, "jp_check": 0, "jp_goal": 0}
+	var c := {"sp_red": 0, "sp_blue": 0, "sp_ffa": 0, "site_a": 0, "site_b": 0, "jp_start": 0, "jp_check": 0, "jp_goal": 0, "sp_zombie": 0, "sp_survivor": 0}
 	for o in d.get("objs", []):
 		if c.has(String(o[0])): c[String(o[0])] += 1
 	return c
@@ -52,13 +52,16 @@ func build_custom(id: String) -> Dictionary:
 	MapKit.reset(String(d.get("theme", "city")) == "night")
 	ModelLib.map_meta = d.get("models", {})          # 내 모델 this phone lacks: grey boxes of their size   # lamps / fires / signs light up at night; water + ladders of this map
 	nav.add_child(MapGround.build(d))                # the floor in its size / shape / material, kerb + walls at its edge
-	var pts := {"sp_red": [], "sp_blue": [], "sp_ffa": [], "site_a": [], "site_b": []}
+	var pts := {"sp_red": [], "sp_blue": [], "sp_ffa": [], "site_a": [], "site_b": [], "sp_survivor": []}
+	var zsp := []                                    # 좀비 출현: [centre, radius, what (0 normal / 1 + bosses / 2 bosses only), from wave]
 	Door.all.clear(); Door.hold = not MapBuilder.backdrop    # doors: no leaf colliders until the navmesh is baked
 	JumpPiece.hold = not MapBuilder.backdrop                 # (moving / crumbling pads: the same)
 	var sites := {}                                  # site -> [centre, side length, yaw°] (the marker's size % / turn in the editor)
 	for o in d.get("objs", []):
 		var k := String(o[0])
 		if k.begins_with("site_") and not sites.has(k): sites[k] = [Vector3(float(o[1]), float(o[2]), float(o[3])), SITE * float(o[5]), float(o[4])]
+		if k == "sp_zombie":
+			zsp.append([Vector3(float(o[1]), float(o[2]) + 0.5, float(o[3])), 2.0 * float(o[5]), int(JumpPiece.pv(o, 8, 0)), int(JumpPiece.pv(o, 12, 1))]); continue
 		if pts.has(k): pts[k].append(Vector3(float(o[1]), float(o[2]), float(o[3]))); continue
 		var nd := MapKit.make(o); nav.add_child(nd); _made.append(nd)
 	_made_objs = d.get("objs", [])
@@ -86,7 +89,11 @@ func build_custom(id: String) -> Dictionary:
 	if ffa.is_empty(): ffa = [Vector3(0, 1, 0)] as Array[Vector3]
 	if red.is_empty(): red = ffa
 	if blue.is_empty(): blue = ffa
-	var out := {"att": red, "def": blue, "red": red, "blue": blue, "ffa": ffa, "zombie": ffa, "player": ffa[0],
+	var surv: Array[Vector3] = up.call(pts["sp_survivor"])
+	var zpos: Array[Vector3] = []
+	for z in zsp: zpos.append(z[0])
+	var out := {"att": red, "def": blue, "red": red, "blue": blue, "ffa": ffa, "zombie": zpos if not zpos.is_empty() else ffa, "zspawns": zsp,
+		"player": surv[0] if not surv.is_empty() else ffa[0], "survivors": surv,
 		"bounds": Rect2(-_hw, -_hh, _hw * 2.0, _hh * 2.0), "mid": Vector3(0, 0.5, 0)}
 	if bomb:
 		out["site_a_poly"] = site_poly(sites["site_a"]); out["site_b_poly"] = site_poly(sites["site_b"])

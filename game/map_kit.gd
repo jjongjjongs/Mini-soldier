@@ -9,6 +9,8 @@ const MARKERS := {
 	"sp_red": {"name": "레드 스폰", "cat": "게임", "col": Color(0.95, 0.35, 0.3), "size": [1.2, 0.1, 1.2]},
 	"sp_blue": {"name": "블루 스폰", "cat": "게임", "col": Color(0.3, 0.55, 1.0), "size": [1.2, 0.1, 1.2]},
 	"sp_ffa": {"name": "개인전 스폰", "cat": "게임", "col": Color(0.95, 0.8, 0.3), "size": [1.2, 0.1, 1.2]},
+	"sp_zombie": {"name": "좀비 출현", "cat": "게임", "col": Color(0.45, 0.9, 0.3), "size": [4.0, 0.1, 4.0]},
+	"sp_survivor": {"name": "생존자 시작", "cat": "게임", "col": Color(0.3, 0.85, 1.0), "size": [1.2, 0.1, 1.2]},
 	"site_a": {"name": "A 사이트", "cat": "게임", "col": Color(1.0, 0.55, 0.15), "size": [8.0, 0.1, 8.0]},
 	"site_b": {"name": "B 사이트", "cat": "게임", "col": Color(0.98, 0.78, 0.25), "size": [8.0, 0.1, 8.0]},
 	"ramp": {"name": "경사로", "cat": "바닥·도로", "col": Color(0.55, 0.54, 0.5), "size": [3.0, 1.6, 5.0]},
@@ -376,6 +378,10 @@ static func _marker(id: String) -> Node3D:
 	var c: Color = d["col"]
 	if id.begins_with("site_"):
 		var bm := BoxMesh.new(); bm.size = Vector3(8, 0.06, 8); mi.mesh = bm
+	elif id == "sp_zombie":                    # 좀비 출현: a 4 m circle (the 넓이 setting scales it); they come out anywhere in it
+		var cm2 := CylinderMesh.new(); cm2.top_radius = 2.0; cm2.bottom_radius = 2.0; cm2.height = 0.08; mi.mesh = cm2
+		var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 1.9; tm.outer_radius = 2.0; ring.mesh = tm
+		var rm := StandardMaterial3D.new(); rm.albedo_color = c; rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; ring.material_override = rm; ring.position.y = 0.1; n.add_child(ring)
 	else:
 		var cm := CylinderMesh.new(); cm.top_radius = 0.6; cm.bottom_radius = 0.6; cm.height = 0.08; mi.mesh = cm
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(c.r, c.g, c.b, 0.55); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

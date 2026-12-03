@@ -227,13 +227,13 @@ func _maps() -> Array:
 static func maps_for(k: String) -> Array:
 	if k == "training": return TRAIN_MAPS
 	if k == "minigame": return MINI_MAPS + custom_maps("minigame")
-	if k == "survival": return ZOMBIE_MAPS
+	if k == "survival": return ZOMBIE_MAPS + custom_maps("survival")
 	return (BOMB_MAPS if k == "bomb" else MAPS) + custom_maps(k)
 
 ## maps made in 제작 · 맵 that have the markers this mode needs
 static func custom_maps(k: String) -> Array:
 	var out := []
-	var key := "bomb" if k == "bomb" else ("tdm" if k in ["tdm", "team"] else ("jump" if k == "minigame" else "dm"))
+	var key := "bomb" if k == "bomb" else ("tdm" if k in ["tdm", "team"] else ("jump" if k == "minigame" else ("zombie" if k == "survival" else "dm")))
 	for it in Workshop.items("map"):
 		var d: Dictionary = it["data"]
 		if not MapCustom.modes(d).get(key, false): continue

@@ -32,6 +32,7 @@ const PARAMS := {
 	"jp_conv": {"def": [0, 2.0, 0.0, 0.0, 0.0], "choice": ["미는 방향", [[0, "화살표 쪽"], [1, "반대쪽"]]], "time": ["미는 세기", 0.5, 4.5, 0.25, "%.2fm/초"]},
 	"jp_pend": {"def": [0, 2.6, 0.0, 0.0, 55.0], "time": ["한 번 왕복", 1.2, 6.0, 0.2, "%.1f초"], "len": ["흔들림 각도", 20.0, 80.0, 5.0, "%d°"]},
 	"jp_goal": {"def": [0, 0.0, 0.0, 0.0, 0.0]},
+	"sp_zombie": {"def": [0, 0.0, 0.0, 0.0, 1.0]},          # (a marker: o[8] what comes out, o[12] from which wave; 넓이 = o[5])
 }
 static func extra(i: String) -> Array: return (PARAMS[i]["def"] as Array).duplicate() if PARAMS.has(i) else []
 static func pv(ob: Array, k: int, dflt: float) -> float: return float(ob[k]) if ob.size() > k else dflt

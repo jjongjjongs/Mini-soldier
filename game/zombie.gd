@@ -45,6 +45,7 @@ var respawn_pts: Array = []      # where a hopelessly stuck zombie is put back (
 var _stuck_t := 0.0
 var _stuck_hits := 0
 var _climbing := false
+static var use_jump_links := false   # 제작 · 맵 survival: also take the auto ledge links (up a ledge = haul up; down = walk off)
 var _climb_tw: Tween
 var _stuck_from := Vector3.ZERO
 
@@ -71,6 +72,7 @@ func _ready() -> void:
 	_agent.path_desired_distance = 0.5
 	_agent.target_desired_distance = ATTACK_DIST * 0.8
 	_agent.link_reached.connect(_on_link)
+	if use_jump_links: _agent.navigation_layers = 1 | JumpLinks.LAYER      # made maps: the ledges found for the bots, climbed
 	add_child(_agent)
 	if Net.is_host() and Net.game: Net.game.reg_zombie(self)
 

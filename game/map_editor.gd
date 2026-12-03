@@ -1155,6 +1155,19 @@ func _panel_right() -> void:
 			_small(hr, "-", func() -> void: _setv(k, clampf(snappedf(cur - stp, 0.01), lo, hi), true), 36)
 			var lv := WorkshopScreen.label((String(rw[4]) % cur) if not String(rw[4]).contains("%d") else (String(rw[4]) % int(cur)), 15, FG); lv.custom_minimum_size = Vector2(76, 0); lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hr.add_child(lv)
 			_small(hr, "+", func() -> void: _setv(k, clampf(snappedf(cur + stp, 0.01), lo, hi), true), 36)
+		if String(o[0]) == "sp_zombie":                # 좀비 출현: what comes out, how wide, from which wave
+			for rw in [["나오는 것", 8, [[0, "일반"], [1, "보스도"], [2, "보스만"]], int(JumpPiece.pv(o, 8, 0))],
+					["넓이", 5, [[0.5, "작게 2m"], [1.0, "보통 4m"], [2.0, "넓게 8m"]], float(o[5])],
+					["시작 웨이브", 12, [[1, "1부터"], [3, "3부터"], [5, "5부터"]], int(JumpPiece.pv(o, 12, 1))]]:
+				_right.add_child(WorkshopScreen.label(String(rw[0]), 14, MUTED))
+				var hz := HBoxContainer.new(); hz.add_theme_constant_override("separation", 4); _right.add_child(hz)
+				for t in rw[2]:
+					var on: bool = is_equal_approx(float(t[0]), float(rw[3]))
+					var b := WorkshopScreen.button(t[1], on, 13); b.custom_minimum_size = Vector2(78, 36)
+					var k: int = rw[1]; var v = t[0]
+					b.pressed.connect(func() -> void: Sfx.play("ui"); _setv(k, v, true)); hz.add_child(b)
+			var zn := WorkshopScreen.label("시작 웨이브를 다르게 두면 처음엔 한쪽에서, 나중엔 사방에서 몰려와요", 12, MUTED)
+			zn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; zn.custom_minimum_size = Vector2(240, 0); _right.add_child(zn)
 		if String(o[0]) == "jp_goal":                  # 골 보상: how hard the maker says it is, as far as the course backs it up
 			var dif := JumpPiece.difficulty(_d["objs"])
 			var want := int(JumpPiece.pv(o, 8, 0))
@@ -1365,7 +1378,13 @@ func _mode_lines() -> Array:
 	var jump := []
 	if c["jp_start"] == 0: jump.append("시작 없음")
 	if c["jp_goal"] == 0: jump.append("골 없음")
+	var zom := []
+	if c["sp_zombie"] == 0: zom.append("좀비 출현 없음")
+	if c["sp_survivor"] == 0: zom.append("생존자 시작 없음")
+	var boss := 0
+	for o in _d["objs"]: if String(o[0]) == "sp_zombie" and int(JumpPiece.pv(o, 8, 0)) >= 1: boss += 1
 	return [["데스매치", sp >= 2, "스폰 %d곳" % sp if sp >= 2 else "스폰 2곳 이상 필요 (지금 %d)" % sp],
+		["좀비 서바이벌", zom.is_empty(), ("좀비 출현 %d곳%s · 생존자 시작 %d곳" % [c["sp_zombie"], (" (보스 %d)" % boss) if boss > 0 else "", c["sp_survivor"]]) if zom.is_empty() else " · ".join(zom)],
 		["점프맵", jump.is_empty(), ("체크포인트 %d개" % c["jp_check"]) if jump.is_empty() else " · ".join(jump)],
 		["팀 데스매치", team.is_empty(), "레드 %d · 블루 %d" % [c["sp_red"], c["sp_blue"]] if team.is_empty() else " · ".join(team)],
 		["폭파미션", bomb.is_empty(), "A·B 사이트 있음" if bomb.is_empty() else " · ".join(bomb)]]
@@ -1435,14 +1454,38 @@ func check() -> Dictionary:
 			var path := NavigationServer3D.map_get_path(map, a, b, true)
 			if path.is_empty() or Vector2(path[path.size() - 1].x - b.x, path[path.size() - 1].z - b.z).length() > 1.5 or a.distance_to(pts[i][1]) > 1.5:
 				bad.append("%s ↔ %s" % [pts[i][0], pts[j][0]])
+	var zbad := zombie_paths(map)
+	if not zbad.is_empty():
+		if is_instance_valid(_check_lbl):
+			_check_lbl.text = "● 좀비가 못 오는 출현 %d곳: %s\n  좀비는 뛰지 못해요 · 계단·경사로·사다리로 이어 주세요 (1.2m 넘는 턱은 막혀요)" % [zbad.size(), ", ".join(zbad.slice(0, 3))]
+			_check_lbl.add_theme_color_override("font_color", BAD)
+		return {"ok": false, "bad": bad + zbad}
 	if is_instance_valid(_check_lbl):
 		if bad.is_empty():
-			_check_lbl.text = "● 모든 스폰·사이트가 서로 이어져요 (봇이 다닐 수 있어요)"
+			_check_lbl.text = "● 모든 스폰·사이트가 서로 이어져요 (봇이 다닐 수 있어요)" + ("\n● 좀비 출현 모두 생존자 시작까지 걸어올 수 있어요" if MapCustom.counts(_d)["sp_zombie"] > 0 else "")
 			_check_lbl.add_theme_color_override("font_color", OK)
 		else:
 			_check_lbl.text = "● 길이 막힘: " + ", ".join(bad.slice(0, 4)) + ("…" if bad.size() > 4 else "") + "\n  벽 사이를 1m 이상 띄우거나 경사로를 놓아 주세요"
 			_check_lbl.add_theme_color_override("font_color", BAD)
 	return {"ok": bad.is_empty(), "bad": bad}
+
+## 좀비 길 확인: every 좀비 출현 must reach a 생존자 시작 on foot (stairs, ramps, ladders count) - the ones that cannot
+func zombie_paths(map: RID) -> Array:
+	var zs := []; var ss := []
+	for i in (_d["objs"] as Array).size():
+		var o: Array = _d["objs"][i]
+		if String(o[0]) == "sp_zombie": zs.append([i, Vector3(float(o[1]), float(o[2]), float(o[3]))])
+		elif String(o[0]) == "sp_survivor": ss.append(Vector3(float(o[1]), float(o[2]), float(o[3])))
+	var out := []
+	if ss.is_empty(): return out
+	for z in zs:
+		var ok := false
+		var a := NavigationServer3D.map_get_closest_point(map, z[1])
+		for b in ss:
+			var path := NavigationServer3D.map_get_path(map, a, b, true)
+			if not path.is_empty() and Vector2(path[path.size() - 1].x - b.x, path[path.size() - 1].z - b.z).length() < 1.5 and absf(path[path.size() - 1].y - b.y) < 1.0 and a.distance_to(z[1]) < 1.5: ok = true; break
+		if not ok: out.append("좀비 출현 #%d (%.0f, %.0f)" % [zs.find(z) + 1, (z[1] as Vector3).x, (z[1] as Vector3).z])
+	return out
 
 func _save() -> String:
 	var mm := {}                                      # the 내 모델 it uses travel with it (size, name): grey boxes elsewhere
