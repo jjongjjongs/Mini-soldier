@@ -1495,16 +1495,22 @@ func _save() -> String:
 	ws_id = Workshop.save_item("map", _name.text, _d.duplicate(true), ws_id)
 	return ws_id
 
-## play test: deathmatch (or team match when it only has team spawns) on this map; the menu brings the editor back
+## play test; the menu brings the editor back. 걸어보기 (bots 0): any map, alone (at a spawn / 생존자 시작 / 점프맵 시작,
+## else open ground). 바로 플레이: the mode the map's markers make - deathmatch with bots, else its 좀비 서바이벌 / 점프맵
 func _play(bots: int) -> void:
 	var md := MapCustom.modes(_d)
-	if not md["dm"]:
-		WorkshopScreen.toast(self, "스폰을 2곳 이상 놓아 주세요 (게임 칸)"); return
+	var scene := "res://Deathmatch.tscn"
+	if bots != 0 and not md["dm"]:
+		if md.get("zombie", false): scene = "res://Main.tscn"
+		elif md["jump"]: scene = "res://JumpMap.tscn"
+		else:
+			WorkshopScreen.toast(self, "봇과 시험하려면 스폰 2곳 (레드·블루·개인전) 또는 좀비 출현+생존자 시작이 필요해요 · 혼자 둘러보기는 '걸어보기'"); return
 	_save()
 	test_id = ws_id; test_bots = bots
-	Controls.sel_map = ws_id
 	Controls.reset()
-	get_tree().change_scene_to_file("res://Deathmatch.tscn")
+	Controls.sel_map = ws_id
+	if scene == "res://Main.tscn": Controls.wave_mode = 5
+	get_tree().change_scene_to_file(scene)
 
 ## map settings that change the ground: size / shape / floor (objects that end up off the ground stay where they are)
 func _ground_set(key: String, v) -> void:
