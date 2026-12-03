@@ -97,6 +97,9 @@ var body := "rookie"               # one of BODIES (all on the same skeleton)
 var gun_k := 1.0                   # weapon size multiplier (the chunky mini holds bigger guns)
 static var test_body := ""
 var cheap := false
+var _lod_acc := 0.0                 # cheap bodies: animation time saved up between throttled updates
+var _lod_n := randi() % 4         # spread crowd updates over frames
+var _lod_iv := 2
 const FACE_MATS := ["R_Skin", "R_Blush", "R_EyeWhite", "R_Iris", "R_IrisDark", "R_Pupil", "R_Shine", "R_Lash", "R_Hair", "R_Bandage"]
 var counters := {}                 # gun id -> kills: 처치 카운터 shown on those guns (other players / previews)
 var fp_gun := false                # first-person arms: the gun pose comes from the view model (fp_gun_xf, soldier space)
@@ -141,13 +144,23 @@ func setup(team_color: Color, kit: Color = Color(0, 0, 0, 0)) -> void:
 	for n in _all(swat):
 		if n is Skeleton3D: _tgt = n
 		elif n is MeshInstance3D: _team_tint(n)
-	if lod:          # bots: the 21-part body casts no shadow; one capsule draws it instead (draw calls on phones)
+	if lod or cheap: # bots / zombie crowds: the many-part body is merged into one half-poly mesh and casts no shadow;
+		# one capsule draws the shadow instead (draw calls on phones: a zombie was 17 parts + 17 shadow draws)
 		for n in _all(swat):
 			if n is MeshInstance3D:
 				_bake_one(n)
 				(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_shadow_proxy = MeshInstance3D.new(); var cm := CapsuleMesh.new(); cm.radius = 0.28; cm.height = 1.5; cm.radial_segments = 8; cm.rings = 2
 		_shadow_proxy.mesh = cm; _shadow_proxy.position = Vector3(0, 0.78, 0)
+		if cheap and is_inside_tree():    # bosses are bigger / wider: fit the capsule to the body
+			var bb := AABB(); var first := true
+			for n in _all(swat):
+				if n is MeshInstance3D and (n as MeshInstance3D).visible:
+					var b2: AABB = global_transform.affine_inverse() * (n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb()
+					bb = b2 if first else bb.merge(b2); first = false
+			if not first and bb.size.y > 0.5:
+				cm.height = bb.size.y * 0.95; cm.radius = clampf(minf(bb.size.x, bb.size.z) * 0.4, 0.2, cm.height * 0.45)
+				_shadow_proxy.position = Vector3(bb.get_center().x, bb.position.y + bb.size.y * 0.5, bb.get_center().z)
 		_shadow_proxy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; add_child(_shadow_proxy)
 	# hidden animation driver
 	var anim := ANIM.instantiate()
@@ -273,8 +286,17 @@ func set_dead(d: bool) -> void:
 		if d: _base = "Death01"
 
 func _process(dt: float) -> void:
-	if cheap and (Engine.get_process_frames() + get_instance_id()) % 2 == 1:
-		_update_gun(); return          # crowds (zombies): retarget every other frame
+	if cheap:
+		# crowds (zombies): animate + retarget every 2nd frame up close, less often far away / off screen.
+		# The hidden driver's AnimationPlayer is advanced by hand with the saved-up time.
+		_lod_acc += dt; _lod_n += 1
+		if _lod_n < (2 if _oneshot > 0.0 else _lod_iv): return
+		_lod_n = 0; _lod_iv = _lod_interval()
+		dt = _lod_acc; _lod_acc = 0.0
+		if _ap:
+			if _ap.callback_mode_process != AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
+				_ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+			_ap.advance(dt)
 	_retarget()
 	if _windup:
 		_apply_windup()
@@ -295,6 +317,15 @@ func _process(dt: float) -> void:
 	if want != _base:
 		_base = want
 		_ap.play(want, 0.15)
+
+## frames between updates of a crowd body: 2 near, up to 6 far, 8 off screen
+func _lod_interval() -> int:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null: return 2
+	var p := global_position + Vector3(0, 0.9, 0)
+	if not cam.is_position_in_frustum(p) and p.distance_to(cam.global_position) > 2.5: return 8
+	var d := p.distance_to(cam.global_position)
+	return 2 if d < 12.0 else (3 if d < 22.0 else (4 if d < 35.0 else 6))
 
 func _retarget() -> void:
 	if _tgt == null or _src == null: return
@@ -594,6 +625,7 @@ func _bone_s(idx: int) -> Vector3:
 
 func _update_gun() -> void:
 	if _gun == null or _tgt == null or _wdef.is_empty(): return
+	if cheap and _wmodel and not _wmodel.visible and not _windup: return   # zombies: arm pose only, no gun shown
 	var dt := get_process_delta_time()
 	_aim_b = move_toward(_aim_b, 1.0 if _aiming else 0.0, dt * 6.0)
 	_kick = move_toward(_kick, 0.0, dt * (4.0 if _wdef.get("kind", "") == "knife" else (1.0 / float(_wdef["swing"]) if _wdef.has("swing") else 9.0)))

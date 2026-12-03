@@ -40,6 +40,7 @@ static func _corner(body: CharacterBody3D, delta: float) -> void:
 	var t := body.global_transform
 	var hit := KinematicCollision3D.new()
 	if not body.test_move(t, probe, hit): return
+	if hit.get_collider() is CharacterBody3D: return                     # another body (a crowd of zombies): no detours
 	var n := hit.get_normal()
 	if n.y > 0.7: return
 	var nh := Vector3(n.x, 0.0, n.z)
@@ -66,6 +67,7 @@ static func _lift(body: CharacterBody3D, delta: float) -> bool:
 	var t := body.global_transform
 	var hit := KinematicCollision3D.new()
 	if not body.test_move(t, probe, hit): return false                # nothing ahead
+	if hit.get_collider() is CharacterBody3D: return false                # someone else's back, not a step
 	if hit.get_normal().y > 0.7:                                       # a slope / the floor itself: the slide handles it -
 		var lip := Vector3(0.0, 0.08, 0.0)                              # unless it is a little lip catching the round foot
 		if not body.test_move(t, lip) and not body.test_move(t.translated(lip), probe):
