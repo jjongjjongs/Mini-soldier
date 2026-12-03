@@ -20,7 +20,7 @@ var ladder: Node3D                 # pivot at the hoist pulley; rungs hang down 
 var _ropes: Array[MeshInstance3D] = []
 var _rungs: MultiMeshInstance3D
 var _dust: CPUParticles3D
-var _snd: AudioStreamPlayer3D
+var _snd: AudioStreamPlayer
 var _beacons: Array[StandardMaterial3D] = []
 var _t := 0.0
 var _swing := Vector2.ZERO         # ladder tilt (x: about the heli's forward axis, y: about its side axis), radians
@@ -58,8 +58,8 @@ func _ready() -> void:
 		"ramp": FxCos.ramp([Color(0.8, 0.7, 0.55, 0.0), Color(0.8, 0.7, 0.55, 0.5), Color(0.75, 0.68, 0.58, 0.0)])})
 	_dust.direction = Vector3(1, 0, 0); _dust.spread = 180.0; _dust.flatness = 0.95
 	_dust.emitting = false; add_child(_dust); _dust.top_level = true
-	_snd = AudioStreamPlayer3D.new(); _snd.stream = rotor_sound(); _snd.unit_size = 22.0; _snd.max_distance = 260.0
-	_snd.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE; _snd.position = Vector3(0, 3, 0)
+	# not positional: a cut-scene sound, its loudness from the distance to the camera (works in any viewport)
+	_snd = AudioStreamPlayer.new(); _snd.stream = rotor_sound(); _snd.volume_db = -60.0
 	add_child(_snd)
 	if Controls.sfx_on: _snd.play()
 	_last_p = global_position
@@ -106,7 +106,11 @@ func _process(dt: float) -> void:
 	if _tail: _tail.rotate_object_local(Vector3.RIGHT, dt * rotor * 55.0)
 	if _blur: (_blur.material_override as StandardMaterial3D).albedo_color.a = clampf((rotor - 0.4) * 0.8, 0.0, 0.32)
 	for b in _beacons: b.emission_energy_multiplier = 6.0 if fmod(_t, 1.1) < 0.12 else 0.2
-	if _snd: _snd.pitch_scale = 0.6 + 0.4 * rotor
+	if _snd:
+		_snd.pitch_scale = 0.6 + 0.4 * rotor
+		var c := get_viewport().get_camera_3d()
+		var d := c.global_position.distance_to(global_position) if c else 30.0
+		_snd.volume_db = linear_to_db(clampf(28.0 / maxf(d, 1.0), 0.08, 1.0) * rotor)
 	# ladder: ropes / rungs to the unrolled length; it trails behind the acceleration like a pendulum
 	var L := clampf(ladder_len, 0.0, MAX_LEN)
 	for r in _ropes: r.visible = L > 0.05; r.scale.y = maxf(L, 0.01); r.position.y = -L * 0.5
@@ -128,24 +132,33 @@ func _process(dt: float) -> void:
 		if not hit.is_empty(): on = true; _dust.global_position = hit["position"] + Vector3(0, 0.2, 0)
 	_dust.emitting = on
 
-## the rotor: a low beat of the blades (11 slaps a second) over a turbine whine, one seamless second
+## the rotor, one seamless second: 10 blade slaps (a band of noise 200 Hz - 2 kHz with a short thump under it, the
+## band phone speakers play) over a turbine whine and a steady hiss; normalised loud
 static func rotor_sound() -> AudioStreamWAV:
 	if _rotor_wav: return _rotor_wav
 	var rate := 22050; var n := rate
-	var data := PackedByteArray(); data.resize(n * 2)
-	var lp := 0.0; var lp2 := 0.0
+	var buf := PackedFloat32Array(); buf.resize(n)
+	var lo := 0.0; var lo2 := 0.0; var hp_in := 0.0; var hp := 0.0
 	var seed_ := 12345
+	var peak := 0.0
 	for i in n:
 		var t := float(i) / rate
 		seed_ = (seed_ * 1103515245 + 12345) & 0x7fffffff
 		var noise := float(seed_) / 0x7fffffff * 2.0 - 1.0
-		lp += (noise - lp) * 0.06; lp2 += (lp - lp2) * 0.2
-		var ph := fmod(t * 11.0, 1.0)
-		var slap := exp(-ph * 9.0)
-		var s := lp2 * (0.35 + 2.2 * slap) + sin(TAU * 55.0 * t) * 0.25 * slap + sin(TAU * 1760.0 * t) * 0.025 + sin(TAU * 2640.0 * t) * 0.012
-		var v := int(clampf(s * 0.9, -1.0, 1.0) * 32767.0)
-		if v < 0: v += 65536
-		data[i * 2] = v & 0xFF; data[i * 2 + 1] = (v >> 8) & 0xFF
+		lo += (noise - lo) * 0.45                   # ~2 kHz low-pass
+		hp = 0.94 * (hp + lo - hp_in); hp_in = lo   # ~200 Hz high-pass
+		lo2 += (hp - lo2) * 0.6
+		var ph := fmod(t * 10.0, 1.0)
+		var slap := exp(-ph * 14.0)
+		var thump := sin(TAU * 110.0 * ph / 10.0) * exp(-ph * 22.0)
+		var whine := sin(TAU * 1320.0 * t) * 0.05 + sin(TAU * 2640.0 * t) * 0.025 + sin(TAU * 3960.0 * t) * 0.012
+		var v := lo2 * (0.18 + 1.6 * slap) + thump * 0.55 + whine
+		buf[i] = v; peak = maxf(peak, absf(v))
+	var data := PackedByteArray(); data.resize(n * 2)
+	for i in n:
+		var q := int(clampf(buf[i] / peak * 0.9, -1.0, 1.0) * 32767.0)
+		if q < 0: q += 65536
+		data[i * 2] = q & 0xFF; data[i * 2 + 1] = (q >> 8) & 0xFF
 	var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = rate; w.data = data
 	w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_begin = 0; w.loop_end = n
 	_rotor_wav = w; return w
