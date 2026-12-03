@@ -33,6 +33,10 @@ static func build(id: String, parent: Node3D) -> Dictionary:
 			var zc := MapZCity.new()
 			zc.root = parent
 			return zc.build_zcity()
+		"bridge":
+			var br := MapBridge.new()
+			br.root = parent
+			return br.build_bridge()
 		"temple":
 			var tm := MapTemple.new()
 			tm.root = parent

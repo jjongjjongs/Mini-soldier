@@ -2,6 +2,8 @@
 #   산사 (temple): hanok halls / pavilion / gates / bell pavilion (build_hanok.py), stone pagoda, stone lantern, pine, bamboo
 #   폐교 (school): blackboard, school bus, basketball hoop, pull-up bars, assembly stand, lab table, staff desk, canteen table, shoe rack
 #   훈련장 (range): paper target, steel plate, weapon rack
+#   다리 (무너진 다리): deck, broken deck end, pier cap, fallen span, steel stair, flood barrier, campfire, string lights,
+#                     rock wall, trailer, heli pad (bridge_parts.py - the same pieces build_bridge.py makes the map of)
 # Same export() as build_mapkit.py, merged into mapkit.json (the rest untouched).
 #   blender -b --python tools/blender/build_mapkit_extra.py [-- ids...]
 import bpy, json, math, os, random, sys
@@ -119,10 +121,30 @@ def rack():
     for x in (-1.15, 1.15): box(V((x, 0, 0.9)), (0.08, 0.6, 1.8), WOOD)
     for k in range(6): vis(box(V((-0.95 + k * 0.38, 0.05, 1.0)), (0.08, 0.08, 1.1), STEEL))
 P["weapon_rack"] = ("무기 거치대", "훈련", "x_wood", rack)
+# ================================================================ 다리
+sys.path.insert(0, HERE); import bridge_parts as BP
+BM = BP.palette(lambda n, rgb, rough=0.85, metal=0.0, emit=0.0: mat("b_" + n, rgb, rough, metal, emit, grime=0.25))
+HB = {"box": lambda c, s, m, rot=(0, 0, 0): box(V(c), s, m, rz=rot[2], rx=rot[0], ry=rot[1]),
+      "cyl": lambda c, r, d, m, rot=(0, 0, 0), v=12: cyl(V(c), r, d, m, rot=rot, v=v), "vis": vis, "M": BM}
+P["bridge_deck"] = ("다리 상판", "다리", "b_conc", lambda: BP.deck(HB, L=8))
+P["bridge_end"] = ("부서진 다리 끝", "다리", "b_conc", lambda: BP.deck(HB, L=8, broken=True))
+P["bridge_pier"] = ("교각 받침", "다리", "b_conc2", lambda: BP.pier_cap(HB))
+P["bridge_span"] = ("무너진 상판 (경사로)", "다리", "b_conc", lambda: BP.fallen_span(HB))
+P["bridge_stair"] = ("철제 비상계단", "다리", "b_steel", lambda: BP.steel_stair(HB, top_side=2.6))
+P["bridge_flood"] = ("홍수 방벽", "다리", "b_conc2", lambda: BP.flood_barrier(HB))
+P["bridge_campfire"] = ("모닥불", "다리", "b_wood", lambda: BP.campfire(HB))
+P["bridge_lights"] = ("줄 전구", "다리", "b_wood", lambda: BP.string_lights(HB))
+P["bridge_rock"] = ("암벽", "다리", "b_rock", lambda: BP.rock_face(HB))
+P["bridge_trailer"] = ("트레일러", "다리", "b_trailer", lambda: BP.trailer(HB))
+P["bridge_helipad"] = ("헬기장 표시", "다리", "b_padbase", lambda: BP.heli_pad(HB))
+FXX = {"bridge_campfire": {"fx": [["fire", 0, 0.3, 0, 0.35]], "lights": [{"k": "omni", "c": [1, 0.5, 0.2], "e": 700, "a": 60, "d": [0, -1, 0], "p": [0, 1.2, 0]}]},
+       "bridge_lights": {"lights": [{"k": "omni", "c": [1, 0.85, 0.6], "e": 400, "a": 60, "d": [0, -1, 0], "p": [0, 2.0, 0]}]}}
 for oid, (name, cat, main, fn) in P.items():
     if ONLY and oid not in ONLY: continue
     random.seed(4); fn()
     export(oid, name, cat, main)
+for k, v in FXX.items():
+    if k in META: META[k].update(v)
 old.update(META)
 json.dump(old, open(OUTD + "/mapkit.json", "w"), indent=1, ensure_ascii=False)
 print("WROTE", len(old), "added", len(META))

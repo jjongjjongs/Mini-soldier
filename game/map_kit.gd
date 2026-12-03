@@ -3,7 +3,7 @@ class_name MapKit
 ## map's own builders) + markers for spawns / bomb sites. A placed object is [id, x, y, z, yaw°, scale, "#colour" or "", solid].
 
 const DIR := "res://assets/mapkit/"
-const CATS := ["전체", "건물", "벽·담", "문", "차량", "엄폐물", "소품", "실내", "자연", "바닥·도로", "지형", "점프맵", "학교", "산사", "도시", "훈련", "군사기지", "산업", "항구", "시골", "조명", "내 모델", "게임"]
+const CATS := ["전체", "건물", "벽·담", "문", "차량", "엄폐물", "소품", "실내", "자연", "바닥·도로", "지형", "점프맵", "학교", "산사", "도시", "다리", "훈련", "군사기지", "산업", "항구", "시골", "조명", "내 모델", "게임"]
 ## markers (category 게임): not models - flat discs / letters in the editor, data in the game
 const MARKERS := {
 	"sp_red": {"name": "레드 스폰", "cat": "게임", "col": Color(0.95, 0.35, 0.3), "size": [1.2, 0.1, 1.2]},

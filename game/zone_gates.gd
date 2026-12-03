@@ -52,7 +52,7 @@ func setup_made(gates: Array, nav: NavigationRegion3D) -> ZoneGates:
 	_make_toast()
 	return self
 
-## Blender maps: zones in world metres - spawns [x, y, z], gates [x0, z0, x1, z1]
+## Blender maps: zones in world metres - spawns [x, y, z], gates [x0, z0, x1, z1] (+ base height, for a gate on a deck)
 var _world := false
 func setup_world(zs: Array, nav: NavigationRegion3D) -> ZoneGates:
 	_world = true
@@ -126,7 +126,7 @@ func open_for_wave(wave: int) -> void:
 		var n := g as Node3D
 		for c in n.find_children("*", "CollisionShape3D", true, false): (c as CollisionShape3D).disabled = true
 		var t := n.create_tween()
-		t.tween_property(n, "position:y", -3.0, 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t.tween_property(n, "position:y", n.position.y - 3.2, 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		t.tween_callback(n.queue_free)
 	_gates.erase(zi)
 	get_tree().create_timer(0.9).timeout.connect(func() -> void:
@@ -152,7 +152,7 @@ func _gate(g: Array, zi: int) -> Node3D:
 	if along_x: size.z = thick
 	else: size.x = thick
 	var root := StaticBody3D.new()
-	root.position = Vector3((x0 + x1) * 0.5, 0.0, (z0 + z1) * 0.5)
+	root.position = Vector3((x0 + x1) * 0.5, float(g[4]) if _world and g.size() > 4 else 0.0, (z0 + z1) * 0.5)
 	var col := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = size; col.shape = bs
 	col.position.y = size.y * 0.5; root.add_child(col)
 	var wood := StandardMaterial3D.new(); wood.albedo_color = Color(0.42, 0.30, 0.18); wood.roughness = 0.95

@@ -44,7 +44,7 @@ func _ready() -> void:
 
 func _build_world() -> void:
 	var custom: bool = MapCustom.modes(MapCustom.def_of(Controls.sel_map)).get("zombie", false)
-	if not custom and not Controls.sel_map in ["reststop", "ruins", "school"]: Controls.sel_map = "reststop"     # survival has its own maps (+ made maps with 좀비 출현)
+	if not custom and not Controls.sel_map in ["reststop", "ruins", "school", "bridge"]: Controls.sel_map = "reststop"     # survival has its own maps (+ made maps with 좀비 출현)
 	MapPlan.climb_links = custom                  # made maps: zombies climb the crate stairs too
 	Zombie.use_jump_links = custom
 	_map = MapBuilder.build(Controls.sel_map, self)
