@@ -28,6 +28,10 @@ func _ready() -> void:
 		var zg2 := ZoneGates.new(); add_child(zg2)
 		zg2.setup_world(_map["zones"], navs2[0] if navs2.size() > 0 else null)
 		wm.zones = zg2
+	elif not (_map.get("gates", []) as Array).is_empty():  # 제작 · 맵: its 구역 바리케이드
+		var zg3 := ZoneGates.new(); add_child(zg3)
+		zg3.setup_made(_map["gates"], _map.get("nav"))
+		wm.zones = zg3
 	elif ZoneGates.has_zones("zombie_reststop") and Controls.sel_map == "reststop":
 		var navs := find_children("*", "NavigationRegion3D", true, false)
 		var zg := ZoneGates.new(); add_child(zg)

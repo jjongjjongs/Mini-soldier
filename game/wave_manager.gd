@@ -68,7 +68,7 @@ func _start_prep() -> void:
 	Controls.prep_left = PREP
 	if zones:
 		zones.open_for_wave(_wave + 2)       # the area for the coming wave opens now
-		spawn_points = zones.spawns()
+		if not zones.made: spawn_points = zones.spawns()
 
 func _start_wave() -> void:
 	_wave += 1

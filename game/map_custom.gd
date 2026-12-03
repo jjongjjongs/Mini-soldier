@@ -53,7 +53,8 @@ func build_custom(id: String) -> Dictionary:
 	ModelLib.map_meta = d.get("models", {})          # 내 모델 this phone lacks: grey boxes of their size   # lamps / fires / signs light up at night; water + ladders of this map
 	nav.add_child(MapGround.build(d))                # the floor in its size / shape / material, kerb + walls at its edge
 	var pts := {"sp_red": [], "sp_blue": [], "sp_ffa": [], "site_a": [], "site_b": [], "sp_survivor": []}
-	var zsp := []                                    # 좀비 출현: [centre, radius, what (0 normal / 1 + bosses / 2 bosses only), from wave]
+	var zsp := []
+	var gates := []                                  # 구역 바리케이드: [node, the wave it opens, the area's name]                                    # 좀비 출현: [centre, radius, what (0 normal / 1 + bosses / 2 bosses only), from wave]
 	Door.all.clear(); Door.hold = not MapBuilder.backdrop    # doors: no leaf colliders until the navmesh is baked
 	JumpPiece.hold = not MapBuilder.backdrop                 # (moving / crumbling pads: the same)
 	var sites := {}                                  # site -> [centre, side length, yaw°] (the marker's size % / turn in the editor)
@@ -64,6 +65,7 @@ func build_custom(id: String) -> Dictionary:
 			zsp.append([Vector3(float(o[1]), float(o[2]) + 0.5, float(o[3])), 2.0 * float(o[5]), int(JumpPiece.pv(o, 8, 0)), int(JumpPiece.pv(o, 12, 1))]); continue
 		if pts.has(k): pts[k].append(Vector3(float(o[1]), float(o[2]), float(o[3]))); continue
 		var nd := MapKit.make(o); nav.add_child(nd); _made.append(nd)
+		if k == "zone_gate": gates.append([nd, MapKit.gate_wave(o), MapKit.gate_name(o)])
 	_made_objs = d.get("objs", [])
 	nav.add_child(MapKit.wires(_made_objs, _made_nodes()))
 	# plan-style lists in plan coordinates (0..S) for _auto_routes' "not next to a spawn" check
@@ -97,7 +99,7 @@ func build_custom(id: String) -> Dictionary:
 	var zpos: Array[Vector3] = []
 	for z in zsp: zpos.append(z[0])
 	var out := {"att": red, "def": blue, "red": red, "blue": blue, "ffa": ffa, "zombie": zpos if not zpos.is_empty() else ffa, "zspawns": zsp,
-		"player": surv[0] if not surv.is_empty() else ffa[0], "survivors": surv,
+		"player": surv[0] if not surv.is_empty() else ffa[0], "survivors": surv, "gates": gates, "nav": nav,
 		"bounds": Rect2(-_hw, -_hh, _hw * 2.0, _hh * 2.0), "mid": Vector3(0, 0.5, 0)}
 	if bomb:
 		out["site_a_poly"] = site_poly(sites["site_a"]); out["site_b_poly"] = site_poly(sites["site_b"])

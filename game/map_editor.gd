@@ -1158,16 +1158,31 @@ func _panel_right() -> void:
 		if String(o[0]) == "sp_zombie":                # 좀비 출현: what comes out, how wide, from which wave
 			for rw in [["나오는 것", 8, [[0, "일반"], [1, "보스도"], [2, "보스만"]], int(JumpPiece.pv(o, 8, 0))],
 					["넓이", 5, [[0.5, "작게 2m"], [1.0, "보통 4m"], [2.0, "넓게 8m"]], float(o[5])],
-					["시작 웨이브", 12, [[1, "1부터"], [3, "3부터"], [5, "5부터"]], int(JumpPiece.pv(o, 12, 1))]]:
+					["시작 웨이브", 12, [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"], [7, "7"], [10, "10"]], int(JumpPiece.pv(o, 12, 1))]]:
 				_right.add_child(WorkshopScreen.label(String(rw[0]), 14, MUTED))
 				var hz := HBoxContainer.new(); hz.add_theme_constant_override("separation", 4); _right.add_child(hz)
 				for t in rw[2]:
 					var on: bool = is_equal_approx(float(t[0]), float(rw[3]))
-					var b := WorkshopScreen.button(t[1], on, 13); b.custom_minimum_size = Vector2(78, 36)
+					var b := WorkshopScreen.button(t[1], on, 13); b.custom_minimum_size = Vector2(78 if rw[2].size() <= 3 else 32, 36)
 					var k: int = rw[1]; var v = t[0]
 					b.pressed.connect(func() -> void: Sfx.play("ui"); _setv(k, v, true)); hz.add_child(b)
 			var zn := WorkshopScreen.label("시작 웨이브를 다르게 두면 처음엔 한쪽에서, 나중엔 사방에서 몰려와요", 12, MUTED)
 			zn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; zn.custom_minimum_size = Vector2(240, 0); _right.add_child(zn)
+		if String(o[0]) == "zone_gate":                # 구역 바리케이드: the wave it drops at, the area's name
+			_right.add_child(WorkshopScreen.label("열리는 웨이브", 14, MUTED))
+			var hw := HBoxContainer.new(); hw.add_theme_constant_override("separation", 4); _right.add_child(hw)
+			for w in [2, 3, 4, 5, 7, 10]:
+				var b := WorkshopScreen.button(str(w), MapKit.gate_wave(o) == w, 14); b.custom_minimum_size = Vector2(36, 36)
+				var v: int = w
+				b.pressed.connect(func() -> void: Sfx.play("ui"); _setv(8, v, true)); hw.add_child(b)
+			_right.add_child(WorkshopScreen.label("구역 이름 (열릴 때 안내)", 14, MUTED))
+			var le := LineEdit.new(); le.text = MapKit.gate_name(o); le.placeholder_text = "예: 창고"; le.max_length = 12
+			le.custom_minimum_size = Vector2(240, 40); le.add_theme_font_size_override("font_size", 16); _right.add_child(le)
+			var gi: int = _sel
+			le.text_submitted.connect(func(t: String) -> void: _sel = gi; _setv(9, t.strip_edges(), true))
+			le.focus_exited.connect(func() -> void: if _sel == gi and le.text.strip_edges() != MapKit.gate_name(_d["objs"][gi]): _setv(9, le.text.strip_edges(), true))
+			var gn := WorkshopScreen.label("늘리기(흰 네모)로 입구 폭에 맞추세요 · 그 구역 안 좀비 출현은 '시작 웨이브'를 같은 숫자로", 12, MUTED)
+			gn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; gn.custom_minimum_size = Vector2(240, 0); _right.add_child(gn)
 		if String(o[0]) == "jp_goal":                  # 골 보상: how hard the maker says it is, as far as the course backs it up
 			var dif := JumpPiece.difficulty(_d["objs"])
 			var want := int(JumpPiece.pv(o, 8, 0))
@@ -1434,9 +1449,10 @@ func stand_check() -> Array:
 ## bake the navmesh exactly like the game (from solid colliders) and walk between every spawn / site
 func check() -> Dictionary:
 	var pts := []
-	for o in _d["objs"]:
-		if MapKit.is_marker(String(o[0])): pts.append([String(MapKit.info(String(o[0]))["name"]), Vector3(float(o[1]), float(o[2]), float(o[3]))])
-	if pts.size() < 2:
+	for o in _d["objs"]:                             # (좀비 출현 / 생존자 시작: their own check below, wave by wave)
+		if MapKit.is_marker(String(o[0])) and not String(o[0]) in ["sp_zombie", "sp_survivor"]: pts.append([String(MapKit.info(String(o[0]))["name"]), Vector3(float(o[1]), float(o[2]), float(o[3]))])
+	var zmap: bool = MapCustom.counts(_d)["sp_zombie"] > 0
+	if pts.size() < 2 and not zmap:
 		if is_instance_valid(_check_lbl): _check_lbl.text = "스폰을 2곳 이상 놓으면 점검할 수 있어요"
 		return {"ok": false, "bad": []}
 	var nm := NavigationMesh.new()
@@ -1457,34 +1473,46 @@ func check() -> Dictionary:
 	var zbad := zombie_paths(map)
 	if not zbad.is_empty():
 		if is_instance_valid(_check_lbl):
-			_check_lbl.text = "● 좀비가 못 오는 출현 %d곳: %s\n  좀비는 뛰지 못해요 · 계단·경사로·사다리로 이어 주세요 (1.2m 넘는 턱은 막혀요)" % [zbad.size(), ", ".join(zbad.slice(0, 3))]
+			_check_lbl.text = "● 좀비가 못 오는 출현 %d곳: %s\n  계단·경사로·사다리로 잇거나, 막은 바리케이드가 더 늦게 열리면 출현의 '시작 웨이브'를 맞춰 주세요" % [zbad.size(), ", ".join(zbad.slice(0, 3))]
 			_check_lbl.add_theme_color_override("font_color", BAD)
 		return {"ok": false, "bad": bad + zbad}
 	if is_instance_valid(_check_lbl):
 		if bad.is_empty():
-			_check_lbl.text = "● 모든 스폰·사이트가 서로 이어져요 (봇이 다닐 수 있어요)" + ("\n● 좀비 출현 모두 생존자 시작까지 걸어올 수 있어요" if MapCustom.counts(_d)["sp_zombie"] > 0 else "")
+			_check_lbl.text = ("● 모든 스폰·사이트가 서로 이어져요 (봇이 다닐 수 있어요)" if pts.size() >= 2 else "") + ("\n● 좀비 출현 모두 생존자 시작까지 걸어올 수 있어요" if MapCustom.counts(_d)["sp_zombie"] > 0 else "")
 			_check_lbl.add_theme_color_override("font_color", OK)
 		else:
 			_check_lbl.text = "● 길이 막힘: " + ", ".join(bad.slice(0, 4)) + ("…" if bad.size() > 4 else "") + "\n  벽 사이를 1m 이상 띄우거나 경사로를 놓아 주세요"
 			_check_lbl.add_theme_color_override("font_color", BAD)
 	return {"ok": bad.is_empty(), "bad": bad}
 
-## 좀비 길 확인: every 좀비 출현 must reach a 생존자 시작 on foot (stairs, ramps, ladders count) - the ones that cannot
+## 좀비 길 확인: every 좀비 출현 must reach a 생존자 시작 on foot (stairs, ramps, ladders count) by the wave it starts -
+## the 구역 바리케이드 opening by then are taken away for that test, the later ones stay shut
 func zombie_paths(map: RID) -> Array:
-	var zs := []; var ss := []
+	var zs := []; var ss := []; var gates := []
 	for i in (_d["objs"] as Array).size():
 		var o: Array = _d["objs"][i]
-		if String(o[0]) == "sp_zombie": zs.append([i, Vector3(float(o[1]), float(o[2]), float(o[3]))])
+		if String(o[0]) == "sp_zombie": zs.append([i, Vector3(float(o[1]), float(o[2]), float(o[3])), int(JumpPiece.pv(o, 12, 1))])
 		elif String(o[0]) == "sp_survivor": ss.append(Vector3(float(o[1]), float(o[2]), float(o[3])))
+		elif String(o[0]) == "zone_gate": gates.append([i, MapKit.gate_wave(o)])
 	var out := []
 	if ss.is_empty(): return out
-	for z in zs:
-		var ok := false
-		var a := NavigationServer3D.map_get_closest_point(map, z[1])
-		for b in ss:
-			var path := NavigationServer3D.map_get_path(map, a, b, true)
-			if not path.is_empty() and Vector2(path[path.size() - 1].x - b.x, path[path.size() - 1].z - b.z).length() < 1.5 and absf(path[path.size() - 1].y - b.y) < 1.0 and a.distance_to(z[1]) < 1.5: ok = true; break
-		if not ok: out.append("좀비 출현 #%d (%.0f, %.0f)" % [zs.find(z) + 1, (z[1] as Vector3).x, (z[1] as Vector3).z])
+	var by_wave := {}
+	for z in zs: by_wave[int(z[2])] = by_wave.get(int(z[2]), []) + [z]
+	for w in by_wave:
+		var took := []
+		for g in gates:                                # open by wave w: off the map for this bake
+			if int(g[1]) <= int(w) and _nodes[g[0]].get_parent() == _objs_root: _objs_root.remove_child(_nodes[g[0]]); took.append(_nodes[g[0]])
+		if not took.is_empty() or by_wave.size() > 1 or not gates.is_empty():
+			_objs_root.bake_navigation_mesh(false); NavigationServer3D.map_force_update(map)
+		for z in by_wave[w]:
+			var ok := false
+			var a := NavigationServer3D.map_get_closest_point(map, z[1])
+			for b in ss:
+				var path := NavigationServer3D.map_get_path(map, a, b, true)
+				if not path.is_empty() and Vector2(path[path.size() - 1].x - b.x, path[path.size() - 1].z - b.z).length() < 1.5 and absf(path[path.size() - 1].y - b.y) < 1.0 and a.distance_to(z[1]) < 1.5: ok = true; break
+			if not ok: out.append("좀비 출현 #%d (%.0f, %.0f · 웨이브 %d부터)" % [zs.find(z) + 1, (z[1] as Vector3).x, (z[1] as Vector3).z, int(w)])
+		for n in took: _objs_root.add_child(n)
+	if not gates.is_empty(): _objs_root.bake_navigation_mesh(false); NavigationServer3D.map_force_update(map)
 	return out
 
 func _save() -> String:

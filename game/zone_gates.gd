@@ -41,16 +41,15 @@ func setup(plan: String, nav: NavigationRegion3D, bounds: Rect2) -> ZoneGates:
 		_gates[zi] = list
 	if _nav and not MapBuilder.backdrop:
 		_nav.bake_navigation_mesh(false)       # locked areas are off the navmesh from the start
-	var layer := CanvasLayer.new(); layer.layer = 5; add_child(layer)
-	_toast = Label.new()
-	_toast.add_theme_font_size_override("font_size", 36)
-	_toast.add_theme_color_override("font_color", Color(0.55, 1.0, 0.55))
-	_toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	_toast.add_theme_constant_override("outline_size", 8)
-	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast.anchor_left = 0.0; _toast.anchor_right = 1.0; _toast.anchor_top = 0.62; _toast.anchor_bottom = 0.62
-	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE; _toast.visible = false
-	layer.add_child(_toast)
+	_make_toast()
+	return self
+
+## 제작 · 맵: the barricades are pieces already on the map ([node, wave, name]); each drops at its wave
+var _made: Array = []
+var made := false
+func setup_made(gates: Array, nav: NavigationRegion3D) -> ZoneGates:
+	made = true; _made = gates; _nav = nav
+	_make_toast()
 	return self
 
 ## Blender maps: zones in world metres - spawns [x, y, z], gates [x0, z0, x1, z1]
@@ -75,6 +74,18 @@ func setup_world(zs: Array, nav: NavigationRegion3D) -> ZoneGates:
 	layer.add_child(_toast)
 	return self
 
+func _make_toast() -> void:
+	var layer := CanvasLayer.new(); layer.layer = 5; add_child(layer)
+	_toast = Label.new()
+	_toast.add_theme_font_size_override("font_size", 36)
+	_toast.add_theme_color_override("font_color", Color(0.55, 1.0, 0.55))
+	_toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_toast.add_theme_constant_override("outline_size", 8)
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.anchor_left = 0.0; _toast.anchor_right = 1.0; _toast.anchor_top = 0.62; _toast.anchor_bottom = 0.62
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE; _toast.visible = false
+	layer.add_child(_toast)
+
 func _cell_world(c: Array) -> Vector3:
 	if _world: return Vector3(float(c[0]), float(c[1]), float(c[2]))
 	return Vector3(float(c[0]) * 2.0 + 1.0 - _hw, 1.0, float(c[1]) * 2.0 + 1.0 - _hh)
@@ -88,6 +99,25 @@ func spawns() -> Array[Vector3]:
 
 ## open the area for this (1-based) wave: wave 2 -> zone 1, ...
 func open_for_wave(wave: int) -> void:
+	if made:
+		var names := []; var any := false
+		for g in _made:
+			if int(g[1]) > wave or not is_instance_valid(g[0]): continue
+			var n := g[0] as Node3D; any = true
+			if String(g[2]) != "" and not names.has(String(g[2])): names.append(String(g[2]))
+			for c in n.find_children("*", "CollisionShape3D", true, false): (c as CollisionShape3D).disabled = true
+			var t := n.create_tween()
+			t.tween_property(n, "position:y", n.position.y - 3.2, 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			t.tween_callback(n.queue_free)
+		_made = _made.filter(func(g): return is_instance_valid(g[0]) and int(g[1]) > wave)
+		if not any: return
+		if Net.game: Net.game.zone_opened(wave)
+		get_tree().create_timer(0.9).timeout.connect(func() -> void:
+			if is_instance_valid(_nav): _nav.bake_navigation_mesh(true))
+		Sfx.play("ui")
+		_toast.text = "새 구역 개방" + (" · " + " · ".join(names) if not names.is_empty() else "")
+		_toast.visible = true; _toast_t = 3.5
+		return
 	var zi := wave - 1
 	if zi <= opened or zi >= zones.size(): return
 	opened = zi

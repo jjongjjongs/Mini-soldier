@@ -11,6 +11,7 @@ const MARKERS := {
 	"sp_ffa": {"name": "개인전 스폰", "cat": "게임", "col": Color(0.95, 0.8, 0.3), "size": [1.2, 0.1, 1.2]},
 	"sp_zombie": {"name": "좀비 출현", "cat": "게임", "col": Color(0.45, 0.9, 0.3), "size": [4.0, 0.1, 4.0]},
 	"sp_survivor": {"name": "생존자 시작", "cat": "게임", "col": Color(0.3, 0.85, 1.0), "size": [1.2, 0.1, 1.2]},
+	"zone_gate": {"name": "구역 바리케이드", "cat": "게임", "col": Color(0.95, 0.75, 0.1), "size": [4.0, 3.0, 0.35]},
 	"site_a": {"name": "A 사이트", "cat": "게임", "col": Color(1.0, 0.55, 0.15), "size": [8.0, 0.1, 8.0]},
 	"site_b": {"name": "B 사이트", "cat": "게임", "col": Color(0.98, 0.78, 0.25), "size": [8.0, 0.1, 8.0]},
 	"ramp": {"name": "경사로", "cat": "바닥·도로", "col": Color(0.55, 0.54, 0.5), "size": [3.0, 1.6, 5.0]},
@@ -127,6 +128,9 @@ static func _make(o: Array, editor := false) -> Node3D:
 		return root
 	if JumpPiece.is_code(id):
 		root.add_child(JumpPiece.new().setup(o, editor))
+		return root
+	if id == "zone_gate":
+		root.add_child(_zone_gate(o, solid))
 		return root
 	if id == "ladder":
 		root.scale = Vector3.ONE
@@ -246,7 +250,7 @@ static func _extras(root: Node3D, id: String, solid: bool, editor: bool) -> void
 ## can it lean over? (not stairs / doors / decks / ramps / markers: their walking slopes and hinges assume upright)
 static func can_tilt(id: String) -> bool:
 	var inf := info(id)
-	return not (is_marker(id) or JumpPiece.is_code(id) or id == "ramp" or id == "ladder" or inf.has("terrain") or inf.has("water") or inf.has("slopes") or inf.has("door") or id.begins_with("deck_") or id.begins_with("floor"))
+	return not (is_marker(id) or JumpPiece.is_code(id) or id == "ramp" or id == "ladder" or id == "zone_gate" or inf.has("terrain") or inf.has("water") or inf.has("slopes") or inf.has("door") or id.begins_with("deck_") or id.begins_with("floor"))
 
 ## the transform of a placed object (yaw, then tilt), and the lowest point of its box (to sit it on the ground)
 static func basis_of(o: Array) -> Basis:
@@ -393,6 +397,30 @@ static func _marker(id: String) -> Node3D:
 	if not id.begins_with("site_"):            # a standing soldier-height post so spawns read from far away
 		var p := MeshInstance3D.new(); var pc := CylinderMesh.new(); pc.top_radius = 0.06; pc.bottom_radius = 0.06; pc.height = 1.4
 		p.mesh = pc; p.position.y = 0.7; p.material_override = m; n.add_child(p)
+	return n
+
+## 구역 바리케이드: planks across a 4 m gap with posts and a hazard stripe; 좀비 서바이벌 drops it at its wave
+## (o[8] the wave it opens, o[9] the area's name); solid until then for players and zombies alike
+static func gate_wave(o: Array) -> int: return int(o[8]) if o.size() > 8 and float(o[8]) >= 2.0 else 3
+static func gate_name(o: Array) -> String: return String(o[9]) if o.size() > 9 and o[9] is String else ""
+static func _zone_gate(o: Array, solid: bool) -> Node3D:
+	var n := Node3D.new(); n.name = "Gate"
+	var wood := StandardMaterial3D.new(); wood.albedo_color = Color(0.42, 0.30, 0.18); wood.roughness = 0.95
+	var dark := StandardMaterial3D.new(); dark.albedo_color = Color(0.24, 0.17, 0.10)
+	var yel := StandardMaterial3D.new(); yel.albedo_color = Color(0.95, 0.75, 0.10)
+	var box := func(c: Vector3, s: Vector3, m: Material) -> void:
+		var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = s; mi.mesh = bm; mi.material_override = m; mi.position = c; n.add_child(mi)
+	for i in 5: box.call(Vector3(0, 0.35 + i * 0.58, 0), Vector3(4.2, 0.46, 0.12), wood)
+	for sx in [-1.9, 1.9]: box.call(Vector3(sx, 1.5, 0), Vector3(0.18, 3.0, 0.3), dark)
+	for sz in [0.09, -0.09]: box.call(Vector3(0, 1.55, sz), Vector3(3.6, 0.22, 0.04), yel)
+	for side in [1.0, -1.0]:
+		var lb := Label3D.new(); var nm := gate_name(o)
+		lb.text = "웨이브 %d 개방%s" % [gate_wave(o), ("\n" + nm) if nm != "" else ""]; lb.font_size = 44; lb.pixel_size = 0.01
+		lb.modulate = Color(1, 0.95, 0.8); lb.outline_size = 8; lb.double_sided = false
+		lb.position = Vector3(0, 2.35, 0.1 * side); lb.rotation_degrees.y = 0.0 if side > 0 else 180.0; n.add_child(lb)
+	if solid:
+		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = Vector3(4.0, 3.0, 0.35)
+		cs.shape = bs; cs.position.y = 1.5; sb.add_child(cs); n.add_child(sb)
 	return n
 
 static func _grime_tex() -> NoiseTexture2D:
