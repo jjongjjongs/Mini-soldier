@@ -772,10 +772,10 @@ func _saw_engine(delta: float) -> void:
 	if not _saw_snd.playing: _saw_snd.play(); _saw_idle.play()
 	var rev := _saw_on > 0.0
 	var biting := _saw_cut_t > -0.1
-	var want := (0.7 if biting else 1.0) if rev else 0.0
+	var want := (0.53 if biting else 1.0) if rev else 0.0     # (cutting ~130 Hz)
 	_saw_thr = move_toward(_saw_thr, want, delta * (4.0 if want > _saw_thr else 1.8))   # quick on the throttle, slower to wind down
 	var thr := _saw_thr
-	_saw_snd.pitch_scale = lerpf(0.55, 1.15, thr) + randf_range(-0.01, 0.01)          # 175 Hz loop: ~96 -> 200 Hz
+	_saw_snd.pitch_scale = lerpf(0.55, 0.914, thr) + randf_range(-0.01, 0.01)         # 175 Hz loop: ~96 -> 160 Hz wide open
 	_saw_snd.volume_db = lerpf(-34.0, -4.0, clampf(thr / 0.35, 0.0, 1.0))
 	_saw_idle.pitch_scale = 1.0 + thr * 0.8
 	_saw_idle.volume_db = lerpf(-9.0, -40.0, clampf(thr / 0.3, 0.0, 1.0))
