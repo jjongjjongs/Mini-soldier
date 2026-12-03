@@ -39,7 +39,8 @@ func _ready() -> void:
 	_bank["twang"] = _make_twang()
 	_bank["zap"] = _make_zap()
 	_bank["saw"] = _make_saw()                          # (old one-shot slice, kept for the effect editor / fallbacks)
-	_bank["saw_loop"] = _make_saw_loop()                # 전기톱: two-stroke engine + chain, a seamless loop (pitch = rpm)
+	_bank["saw_loop"] = _make_saw_loop()
+	_bank["saw_idle"] = _make_saw_idle()                # 전기톱: two-stroke engine + chain, a seamless loop (pitch = rpm)
 	_bank["saw_cut"] = _make_saw_cut()                  # 전기톱: the chain chewing into a zombie
 	_bank["molotov"] = _make_molotov()                  # 화염병: bottle smash, whoomph, 5 s of crackling fire
 	_bank["decoy_beep"] = _make_decoy_beep()            # 미끼 폭탄: cheap electronic double chirp
@@ -228,28 +229,40 @@ func _make_saw() -> AudioStreamWAV:
 		s[i] = (saw * 0.45 + saw2 * 0.25 + randf_range(-1.0, 1.0) * 0.22) * env * 0.75
 	return _wav(s)
 
-## 전기톱 engine: 1 s loop at exactly 100 firings/s - each firing a short resonant pop (exhaust) with some jitter,
-## over a rattling chain (bright noise pulsed at the teeth rate). Played looped, pitch_scale = engine speed.
-func _make_saw_loop() -> AudioStreamWAV:
-	var per := RATE / 100                   # 100 firings in a 1 s loop (220 samples each)
-	var n := per * 100; var s := PackedFloat32Array(); s.resize(n)
-	var amps := []
-	for k in 100: amps.append(randf_range(0.7, 1.0) * (1.0 if k % 2 == 0 else 0.62))   # uneven firing: a heavy "lub-dub" chug
-	var y := 0.0; var hp := 0.0; var lpf := 0.0; var lpf2 := 0.0
+## 전기톱, modelled on a real two-stroke saw: the firing rate IS the pitch - ~50 Hz lumpy idle (2,900 rpm), ~160 Hz
+## cutting under load, ~200 Hz wide open. Two loops cross-faded by throttle (player._saw_engine):
+## saw_loop = the screaming high end (175 firings/s, sharp exhaust pulses through a nasal muffler + chain hiss),
+## saw_idle = the burbling idle (50/s, uneven, a little clutch rattle).
+func _saw_pulse_loop(fire_hz: int, cycles: int, idle: bool) -> AudioStreamWAV:
+	var per := RATE / fire_hz                       # whole samples per firing (175 -> 126, 50 -> 441)
+	var n := per * cycles; var s := PackedFloat32Array(); s.resize(n)
+	var amp := []
+	for k in cycles:
+		var a := randf_range(0.85, 1.0)
+		if idle and randf() < 0.22: a *= randf_range(0.2, 0.5)           # misfires: the "blub-blub" idle
+		amp.append(a)
+	var f1 := 420.0 if idle else 760.0; var f2 := 1100.0 if idle else 1650.0; var f3 := 2600.0 if idle else 3300.0
+	var y := 0.0; var hp := 0.0
 	for i in n:
-		var c := i / per; var dt := float(i % per) / RATE
-		var pop := (sin(dt * TAU * 170.0) * 0.9 + sin(dt * TAU * 430.0) * 0.3) * exp(-dt * 95.0) * float(amps[c])
-		var puff := randf_range(-1.0, 1.0) * exp(-dt * 180.0) * 0.45 * float(amps[c])
+		var c := i / per; var k := i % per
+		var dt := float(k) / RATE
+		var x := float(amp[c]) * (exp(-dt * 900.0) - 0.35 * exp(-dt * 260.0))   # exhaust pulse: sharp push, softer pull back
+		# three resonators (muffler / housing): a damped spring each, driven by the pulse
+		var o := 0.0
+		for rr in [[f1, 0.55], [f2, 0.4], [f3, 0.18]]:
+			o += sin(dt * TAU * float(rr[0])) * exp(-dt * float(rr[0]) * 0.22) * float(rr[1])
+		o *= float(amp[c])
 		var w := randf_range(-1.0, 1.0)
-		y += (w - y) * 0.6; hp = w - y                                  # bright noise for the chain
-		var teeth := 0.55 + 0.45 * sin(float(i) / n * TAU * 380.0)     # teeth passing (whole cycles per loop)
-		var ph := float(i) / n * TAU
-		var body := sin(ph * 100.0) * 0.45 + sin(ph * 50.0) * 0.4      # engine fundamental + the sub-harmonic chug
-		lpf += ((pop + puff + body) - lpf) * 0.2; lpf2 += (lpf - lpf2) * 0.35
-		s[i] = tanh(lpf2 * 1.6 + hp * teeth * 0.05) * 0.85
-	var w2 := _wav(s)
-	w2.loop_mode = AudioStreamWAV.LOOP_FORWARD; w2.loop_begin = 0; w2.loop_end = n
-	return w2
+		y += (w - y) * 0.55; hp = w - y
+		var chain := 0.0 if idle else hp * (0.6 + 0.4 * sin(float(i) / n * TAU * float(cycles) * 2.0)) * 0.11
+		var rattle := 0.0
+		if idle and k < 18 and c % 3 == 0: rattle = w * 0.12 * (1.0 - k / 18.0)
+		s[i] = tanh((x * 0.7 + o * 1.15 + chain + rattle) * 1.3) * 0.8
+	var wv := _wav(s)
+	wv.loop_mode = AudioStreamWAV.LOOP_FORWARD; wv.loop_begin = 0; wv.loop_end = n
+	return wv
+func _make_saw_loop() -> AudioStreamWAV: return _saw_pulse_loop(175, 175, false)
+func _make_saw_idle() -> AudioStreamWAV: return _saw_pulse_loop(50, 100, true)
 
 ## the chain biting meat: a wet grinding tear (noise, gurgling at ~35 Hz) over a dropping bog-down thud
 func _make_saw_cut() -> AudioStreamWAV:
@@ -260,7 +273,7 @@ func _make_saw_cut() -> AudioStreamWAV:
 		var w := randf_range(-1.0, 1.0)
 		y += (w - y) * 0.3; y2 += (y - y2) * 0.3
 		var grind := (y - y2) * (0.55 + 0.45 * sin(t * TAU * 35.0)) * 2.6
-		var thud := sin(t * TAU * (85.0 - 110.0 * t)) * exp(-t * 11.0)
+		var thud := sin(t * TAU * (160.0 - 140.0 * t)) * exp(-t * 14.0)
 		var env := minf(1.0, t / 0.008) * exp(-t * 7.0)
 		s[i] = tanh((grind * env * 0.8 + thud * 1.1) * 0.9)
 	return _wav(s)

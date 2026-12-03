@@ -103,6 +103,6 @@ func _run() -> void:
 			if id == "glauncher" and i % 10 == 0: print("  gl ammo ", pl._ammo.get(id), " cd ", pl._fire_cd, " held ", C().fire_held)
 			if i == shot_at: _shot("%s_%s" % [id, tag]))
 		C().fire_held = false
-		print("SAWSND ", pl._saw_snd.playing if pl._saw_snd else "none", " pitch ", snappedf(pl._saw_snd.pitch_scale, 0.01) if pl._saw_snd else 0, " vol ", snappedf(pl._saw_snd.volume_db, 0.1) if pl._saw_snd else 0); print("RESULT ", id, " lv", Profile.wlevel(id), ": dead ", _dead(), "/5, frozen max ", frozen_max[0], ", ammo ", pl._ammo.get(id, "-"), " spin ", pl._spin)
+		print("SAWSND ", pl._saw_snd.playing if pl._saw_snd else "none", " thr ", snappedf(pl._saw_thr, 0.01), " pitch ", snappedf(pl._saw_snd.pitch_scale, 0.01) if pl._saw_snd else 0, " idle playing ", pl._saw_idle.playing if pl._saw_idle else "none"); print("RESULT ", id, " lv", Profile.wlevel(id), ": dead ", _dead(), "/5, frozen max ", frozen_max[0], ", ammo ", pl._ammo.get(id, "-"), " spin ", pl._spin)
 		await _frames(40)
 	quit()
