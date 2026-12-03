@@ -764,12 +764,12 @@ func _saw_engine(delta: float) -> void:
 		return
 	if _saw_snd == null:
 		_saw_snd = AudioStreamPlayer.new(); _saw_snd.stream = Sfx.stream("saw_loop"); add_child(_saw_snd)
-		_saw_snd.pitch_scale = 0.7; _saw_snd.volume_db = -16.0
+		_saw_snd.pitch_scale = 0.62; _saw_snd.volume_db = -14.0
 	if not _saw_snd.playing: _saw_snd.play()
 	var rev := _saw_on > 0.0
 	var biting := _saw_cut_t > -0.1
-	var want_p := (1.25 if not biting else 1.08) if rev else 0.7
-	var want_v := -5.0 if rev else -15.0
+	var want_p := (1.05 if not biting else 0.9) if rev else 0.62
+	var want_v := -3.0 if rev else -13.0
 	_saw_snd.pitch_scale = lerpf(_saw_snd.pitch_scale, want_p + randf_range(-0.02, 0.02), minf(1.0, delta * (9.0 if rev else 3.0)))
 	_saw_snd.volume_db = lerpf(_saw_snd.volume_db, want_v, minf(1.0, delta * 10.0))
 

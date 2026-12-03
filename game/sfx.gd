@@ -231,22 +231,22 @@ func _make_saw() -> AudioStreamWAV:
 ## 전기톱 engine: 1 s loop at exactly 100 firings/s - each firing a short resonant pop (exhaust) with some jitter,
 ## over a rattling chain (bright noise pulsed at the teeth rate). Played looped, pitch_scale = engine speed.
 func _make_saw_loop() -> AudioStreamWAV:
-	var n := _n(1.0); var s := PackedFloat32Array(); s.resize(n)
-	var per := RATE / 100                   # samples per firing (220.5 -> use 220 and a 100-cycle loop of 220)
-	n = per * 100; s.resize(n)
+	var per := RATE / 100                   # 100 firings in a 1 s loop (220 samples each)
+	var n := per * 100; var s := PackedFloat32Array(); s.resize(n)
 	var amps := []
-	for k in 100: amps.append(randf_range(0.65, 1.0))
-	var y := 0.0; var hp := 0.0; var lpf := 0.0
+	for k in 100: amps.append(randf_range(0.7, 1.0) * (1.0 if k % 2 == 0 else 0.62))   # uneven firing: a heavy "lub-dub" chug
+	var y := 0.0; var hp := 0.0; var lpf := 0.0; var lpf2 := 0.0
 	for i in n:
 		var c := i / per; var dt := float(i % per) / RATE
-		var pop := (sin(dt * TAU * 310.0) * 0.8 + sin(dt * TAU * 820.0) * 0.35) * exp(-dt * 140.0) * float(amps[c])
-		var puff := randf_range(-1.0, 1.0) * exp(-dt * 260.0) * 0.5 * float(amps[c])
+		var pop := (sin(dt * TAU * 170.0) * 0.9 + sin(dt * TAU * 430.0) * 0.3) * exp(-dt * 95.0) * float(amps[c])
+		var puff := randf_range(-1.0, 1.0) * exp(-dt * 180.0) * 0.45 * float(amps[c])
 		var w := randf_range(-1.0, 1.0)
 		y += (w - y) * 0.6; hp = w - y                                  # bright noise for the chain
-		var teeth := 0.55 + 0.45 * sin(float(i) / n * TAU * 380.0)     # teeth passing (380 per loop = whole cycles)
-		var body := sin(float(i) / n * TAU * 100.0) * 0.35              # engine fundamental
-		lpf += ((pop + puff + body) - lpf) * 0.35
-		s[i] = tanh(lpf * 1.1 + hp * teeth * 0.09) * 0.8
+		var teeth := 0.55 + 0.45 * sin(float(i) / n * TAU * 380.0)     # teeth passing (whole cycles per loop)
+		var ph := float(i) / n * TAU
+		var body := sin(ph * 100.0) * 0.45 + sin(ph * 50.0) * 0.4      # engine fundamental + the sub-harmonic chug
+		lpf += ((pop + puff + body) - lpf) * 0.2; lpf2 += (lpf - lpf2) * 0.35
+		s[i] = tanh(lpf2 * 1.6 + hp * teeth * 0.05) * 0.85
 	var w2 := _wav(s)
 	w2.loop_mode = AudioStreamWAV.LOOP_FORWARD; w2.loop_begin = 0; w2.loop_end = n
 	return w2
@@ -260,9 +260,9 @@ func _make_saw_cut() -> AudioStreamWAV:
 		var w := randf_range(-1.0, 1.0)
 		y += (w - y) * 0.3; y2 += (y - y2) * 0.3
 		var grind := (y - y2) * (0.55 + 0.45 * sin(t * TAU * 35.0)) * 2.6
-		var thud := sin(t * TAU * (130.0 - 160.0 * t)) * exp(-t * 16.0)
+		var thud := sin(t * TAU * (85.0 - 110.0 * t)) * exp(-t * 11.0)
 		var env := minf(1.0, t / 0.008) * exp(-t * 7.0)
-		s[i] = clampf((grind * env + thud * 0.7) * 0.85, -1.0, 1.0)
+		s[i] = tanh((grind * env * 0.8 + thud * 1.1) * 0.9)
 	return _wav(s)
 
 ## 화염병: a thick bottle bursting, a deep "whoomph" as the fuel catches, then a fire bed that crackles and
