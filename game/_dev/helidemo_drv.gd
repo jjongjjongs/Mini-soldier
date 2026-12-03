@@ -35,14 +35,14 @@ func _process(dt: float) -> void:
 			if to.length() > 0.3:
 				d.sol.global_position += to.normalized() * minf(to.length(), dt * 5.0)
 				d.sol.rotation.y = atan2(-to.x, -to.z); d.sol.drive(1.0, false)
-			_cam(run_from + Vector3(-3.5, 2.2, 3.5), d.heli.global_position + Vector3(0, 1.6, 0))
+			_cam(B.call(-22.5, 4.6, 9.2), d.heli.global_position + Vector3(0, 1.2, 0))
 			if to.length() <= 0.3 or t > 3.5:
 				phase = 5; t = 0.0
 		5:
 			d.sol.visible = t < 0.25
 			if t > 0.6 and t < 0.7: d.heli.door(false)
 			if t > 1.2: phase = 6; t = 0.0; d.heli.lift_off(B.call(-120, -60, 60), 7.0)
-			_cam(run_from + Vector3(-3.5, 2.2, 3.5), d.heli.global_position + Vector3(0, 1.6, 0))
+			_cam(B.call(-22.5, 4.6, 9.2), d.heli.global_position + Vector3(0, 1.2, 0))
 		6:
 			_cam(B.call(-24, 7, 7.0), d.heli.global_position + Vector3(0, 1, 0))
 			if t > 3.0: d.banner.text = "탈출 성공"; d.sub.text = "10 웨이브 클리어 · 보스 3 처치 · ◆350"

@@ -15,7 +15,7 @@ var step := 0
 func _initialize() -> void: _run()
 func B(x: float, y: float, z: float) -> Vector3: return Vector3(x, z, -y)
 func _run() -> void:
-	root.size = Vector2i(1600, 738)
+	root.size = Vector2i(1280, 590)
 	await process_frame
 	W = Node3D.new(); root.add_child(W)
 	var we := WorldEnvironment.new(); var e := Environment.new(); var sky := Sky.new(); var sm := ProceduralSkyMaterial.new()
@@ -35,9 +35,9 @@ func _run() -> void:
 	heli = load("res://heli_escape.gd").new(); W.add_child(heli)
 	heli.global_position = Vector3(160, 40, 120)
 	var lay := CanvasLayer.new(); root.add_child(lay)
-	fade = ColorRect.new(); fade.color = Color(0, 0, 0, 0); fade.set_anchors_preset(Control.PRESET_FULL_RECT); fade.size = Vector2(1600, 738); lay.add_child(fade)
+	fade = ColorRect.new(); fade.color = Color(0, 0, 0, 0); fade.set_anchors_preset(Control.PRESET_FULL_RECT); fade.size = Vector2(1280, 590); lay.add_child(fade)
 	for i in 2:
-		var l := Label.new(); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.size = Vector2(1600, 80); l.position = Vector2(0, 90 + i * 70)
+		var l := Label.new(); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.size = Vector2(1280, 80); l.position = Vector2(0, 90 + i * 70)
 		l.add_theme_font_size_override("font_size", 52 if i == 0 else 28); l.add_theme_color_override("font_color", Color(1, 0.82, 0.35) if i == 0 else Color(1, 1, 1))
 		l.add_theme_color_override("font_outline_color", Color(0, 0, 0)); l.add_theme_constant_override("outline_size", 12); lay.add_child(l)
 		if i == 0: banner = l
