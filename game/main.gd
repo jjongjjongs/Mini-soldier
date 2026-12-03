@@ -86,7 +86,8 @@ func _process(_dt: float) -> void:
 		set_meta("centre", Vector3(b.get_center().x, 0, b.get_center().y) if b.size != Vector2.ZERO else Vector3.ZERO)
 		RescueEscape.start(self, player, cam)
 	if player and not RescueEscape.active and not DefeatScene.active:
-		CamRig.follow(cam, player)
+		if not (Net.game and Net.game.spectate(cam)):          # co-op: dead -> watch a teammate (like 폭파 미션)
+			CamRig.follow(cam, player)
 	if _pts_lbl:
 		_pts_lbl.text = "◆ %d" % Controls.points
 	if _wave_lbl:

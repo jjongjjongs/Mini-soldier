@@ -137,6 +137,54 @@ func nearest(pos: Vector3) -> Node3D:
 		if d < bd: bd = d; best = t
 	return best
 
+# ---- spectating (dead in co-op): the camera follows a teammate who is still up, the fire button cycles
+var spec: Node3D = null
+var _spec_fire_was := false
+func _spec_mates() -> Array:
+	var out := []
+	for id in puppets:
+		var rp: RemotePlayer = puppets[id]
+		if is_instance_valid(rp) and (rp.alive or rp.downed): out.append(rp)
+	for aid in ais:
+		var cb: CoopBot = ais[aid]
+		if is_instance_valid(cb) and (cb.alive or cb.downed): out.append(cb)
+	out.sort_custom(func(a, b): return a.alive and not b.alive)          # mates who are up first
+	return out
+func _spec_name() -> String:
+	if spec is RemotePlayer: return (spec as RemotePlayer).pname
+	if spec is CoopBot: return (spec as CoopBot).bot_name
+	return ""
+## true = the camera is placed here (the caller skips the normal follow)
+func spectate(cam: Camera3D) -> bool:
+	if not dead:
+		if spec:
+			spec = null
+			var vm0 := cam.get_node_or_null("ViewModel")
+			if vm0: vm0.visible = true
+		return false
+	var mates := _spec_mates()
+	if mates.is_empty(): spec = null; return false
+	if spec == null or not is_instance_valid(spec) or not mates.has(spec): spec = mates[0]
+	var press := Controls.fire_held and not _spec_fire_was
+	_spec_fire_was = Controls.fire_held
+	if press and mates.size() > 1:
+		spec = mates[(mates.find(spec) + 1) % mates.size()]
+		Sfx.play("ui")
+	var vm := cam.get_node_or_null("ViewModel")
+	if vm: vm.visible = false
+	var back := spec.global_transform.basis.z; back.y = 0.0
+	back = back.normalized() if back.length() > 0.01 else Vector3.BACK
+	var pivot := spec.global_position + Vector3(0, 1.4, 0)
+	var want := spec.global_position + back * 3.8 + Vector3(0, 2.4, 0)
+	var q := PhysicsRayQueryParameters3D.create(pivot, want); q.collision_mask = 1        # walls pull the camera in
+	var h := cam.get_world_3d().direct_space_state.intersect_ray(q)
+	if h: want = (h["position"] as Vector3) + (pivot - want).normalized() * 0.3
+	cam.near = 0.05
+	cam.global_position = want if h else cam.global_position.lerp(want, 0.1)
+	cam.look_at(spec.global_position + Vector3(0, 1.3, 0), Vector3.UP)
+	cam.fov = 65.0
+	return true
+
 # ---- downed / revive (each phone handles its own player; teammates are seen through their puppets)
 func player_fell() -> void:
 	if downed or dead: return
@@ -169,7 +217,7 @@ func _downed_tick(dt: float) -> void:
 			downed = false; dead = true
 			txt = "사망 · 동료가 버티면 다음 판에"
 	elif dead:
-		txt = "사망 · 관전 중"
+		txt = ("관전 중: %s · 사격 버튼으로 교체" % _spec_name()) if spec else "사망 · 관전 중"
 	else:
 		# helping: a downed teammate next to me
 		for id in puppets:
