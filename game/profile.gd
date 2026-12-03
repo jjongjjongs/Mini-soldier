@@ -8,7 +8,7 @@ extends RefCounted
 const PATH := "user://profile.json"
 
 # ---------------------------------------------------------------- catalogue
-const CATS := [["zweapon", "좀비 무기"], ["body", "캐릭터"], ["skin", "캐릭터 스킨"], ["killfx", "킬 이펙트"], ["tracer", "탄환 효과"], ["wfx", "무기 효과"], ["cfx", "캐릭터 효과"], ["bomb", "폭탄 스킨"], ["suit", "완장 색"], ["finish", "무기 도색"], ["counter", "처치 카운터"], ["trail", "점프 궤적"], ["title", "칭호"]]
+const CATS := [["zweapon", "좀비 무기"], ["ztoss", "좀비 투척"], ["body", "캐릭터"], ["skin", "캐릭터 스킨"], ["killfx", "킬 이펙트"], ["tracer", "탄환 효과"], ["wfx", "무기 효과"], ["cfx", "캐릭터 효과"], ["bomb", "폭탄 스킨"], ["suit", "완장 색"], ["finish", "무기 도색"], ["counter", "처치 카운터"], ["trail", "점프 궤적"], ["title", "칭호"]]
 const ITEMS := [
 	# zombie-mode weapons: owned, then picked in the wave survival loadout (no "equip" here)
 	{"id": "zw_axe", "cat": "zweapon", "wid": "axe", "name": "소방 도끼", "price": 500},
@@ -17,6 +17,14 @@ const ITEMS := [
 	{"id": "zw_nailgun", "cat": "zweapon", "wid": "nailgun", "name": "네일건", "price": 600},
 	{"id": "zw_xbow", "cat": "zweapon", "wid": "xbow", "name": "폭발 석궁", "price": 1200},
 	{"id": "zw_tesla", "cat": "zweapon", "wid": "tesla", "name": "테슬라 건", "price": 2500},
+	{"id": "zw_chainsaw", "cat": "zweapon", "wid": "chainsaw", "name": "전기톱", "price": 1000},
+	{"id": "zw_cryo", "cat": "zweapon", "wid": "cryo", "name": "냉동총", "price": 1500},
+	{"id": "zw_glauncher", "cat": "zweapon", "wid": "glauncher", "name": "유탄발사기", "price": 1800},
+	{"id": "zw_minigun", "cat": "zweapon", "wid": "minigun", "name": "미니건", "price": 2000},
+	{"id": "zt_molotov", "cat": "ztoss", "tid": "molotov", "name": "화염병", "price": 500},
+	{"id": "zt_decoy", "cat": "ztoss", "tid": "decoy", "name": "미끼 폭탄", "price": 700},
+	{"id": "zt_cryonade", "cat": "ztoss", "tid": "cryonade", "name": "냉동 수류탄", "price": 800},
+	{"id": "zt_shocknade", "cat": "ztoss", "tid": "shocknade", "name": "전기 수류탄", "price": 900},
 	# body: the soldier model (same skeleton / animations)
 	# the five concept-sheet characters, all built in Blender (tools/blender/build_mini_v3.py -- CLASS)
 	{"id": "body_rookie", "cat": "body", "name": "루키 어썰트", "price": 0},
@@ -222,6 +230,7 @@ static func owns(id: String) -> bool:
 static func equipped(cat: String) -> String:
 	_load()
 	if cat == "zweapon": return ""
+	if cat == "ztoss": return "" if Controls.znade == "frag" else "zt_" + Controls.znade   # (좀비 모드 투척: 장비 · 투척 / 상점에서 고름)
 	if cat == "skin": return skin_id(equipped("body"))
 	if cat == "counter": return ""                    # (each gun's counter: owned = on)
 	var e := String(_d["equip"].get(cat, DEFAULT_EQUIP[cat]))
@@ -238,10 +247,31 @@ static func buy(id: String) -> bool:
 	save()
 	return true
 
+## 좀비 무기 강화 단계 (0 = 기본, 1..5)
+static func wlevel(wid: String) -> int:
+	_load()
+	return int((_d.get("wlv", {}) as Dictionary).get(wid, 0))
+
+## coins for the next level, -1 = maxed / not owned
+static func upgrade_cost(wid: String) -> int:
+	var lv := wlevel(wid)
+	if lv >= Weapons.UPG_MAX or not owns("zw_" + wid): return -1
+	return int(round(float(item("zw_" + wid)["price"]) * float(Weapons.UPG_COST[lv]) / 10.0)) * 10
+
+static func upgrade(wid: String) -> bool:
+	var c := upgrade_cost(wid)
+	if c < 0 or not Missions.spend(c): return false
+	if not _d.has("wlv"): _d["wlv"] = {}
+	_d["wlv"][wid] = wlevel(wid) + 1
+	save()
+	return true
+
 static func equip(id: String) -> void:
 	_load()
 	var it := item(id)
 	if it.is_empty() or not owns(id) or it["cat"] in ["zweapon", "counter"]: return
+	if it["cat"] == "ztoss":
+		Controls.znade = String(it["tid"]); Controls.save_settings(); return
 	if it["cat"] == "skin":
 		if not owns(String(it["body"])): return
 		_d["equip"]["skin_" + String(it["body"]).substr(5)] = id

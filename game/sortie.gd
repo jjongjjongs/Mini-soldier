@@ -373,7 +373,8 @@ func _refresh() -> void:
 		var nm := ""
 		var sub := ""
 		if i == 3:
-			nm = "수류탄 ×%d" % Controls.NADE_MAX; sub = "반경 4m"
+			var nk := Controls.nade_kind()
+			nm = "%s ×%d" % [Grenade.kind_name(nk), Controls.NADE_MAX]; sub = "반경 4m" if nk == "frag" else "좀비 전용 투척"
 		else:
 			var w := Weapons.get_w(Controls.loadout[i])
 			nm = w["name"]

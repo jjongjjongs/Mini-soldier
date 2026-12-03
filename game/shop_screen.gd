@@ -57,7 +57,7 @@ func _ready() -> void:
 	back.pressed.connect(func() -> void: Sfx.play("ui"); _close())
 	add_child(back)
 	var t := _lbl("상점", 28, FG); t.position = Vector2(156, 14); add_child(t)
-	var s := _lbl("오늘의 임무로 모은 ◆ 코인으로 외형을 꾸밉니다 · 능력치에는 영향 없음", 15, MUTED); s.position = Vector2(158, 60); add_child(s)
+	var s := _lbl("오늘의 임무로 모은 ◆ 코인으로 외형을 꾸밉니다 · 좀비 무기는 사서 강화", 15, MUTED); s.position = Vector2(158, 60); add_child(s)
 	var pill := PanelContainer.new(); pill.add_theme_stylebox_override("panel", _sb(Color(0.08, 0.10, 0.12), LINE, 1, 22, 10))
 	_coins = _lbl("", 22, Color(1.0, 0.8, 0.35)); pill.add_child(_coins)
 	pill.anchor_left = 1.0; pill.anchor_right = 1.0; pill.offset_left = -170; pill.offset_right = -28; pill.offset_top = 20
@@ -113,24 +113,26 @@ func _rebuild_preview() -> void:
 		Profile.apply_bomb_skin(bm, _sel if String(Profile.item(_sel).get("cat", "")) == "bomb" else Profile.equipped("bomb"))
 		return
 	var zw := String(Profile.item(_sel).get("cat", "")) == "zweapon"
+	var zt := String(Profile.item(_sel).get("cat", "")) == "ztoss"
 	var ctr := String(Profile.item(_sel).get("cat", "")) == "counter"
-	var gun_view := _cat == "finish" or _sel.begins_with("gold:") or String(Profile.item(_sel).get("cat", "")) == "finish" or zw or ctr
+	var gun_view := _cat == "finish" or _sel.begins_with("gold:") or String(Profile.item(_sel).get("cat", "")) == "finish" or zw or ctr or zt
 	if _gun_pv: _gun_pv.queue_free(); _gun_pv = null
 	if gun_view:
 		# the weapon on its own, side on, slowly turning (see the pattern / colour clearly)
 		_cam.fov = 30.0; _cam.position = Vector3(0, 10.0, 2.1); _cam.look_at_from_position(_cam.position, Vector3(0, 10.0, 0))
-		var wid2: String = _sel.substr(5) if _sel.begins_with("gold:") else (String(Profile.item(_sel)["wid"]) if zw or ctr else (Controls.loadout[0] if Controls.loadout[0] != "knife" and not Weapons.is_zombie(Controls.loadout[0]) else "m4"))
+		var wid2: String = _sel.substr(5) if _sel.begins_with("gold:") else (String(Profile.item(_sel)["tid"]) if zt else (String(Profile.item(_sel)["wid"]) if zw or ctr else (Controls.loadout[0] if Controls.loadout[0] != "knife" and not Weapons.is_zombie(Controls.loadout[0]) else "m4")))
 		var g: Node3D = (load("res://assets/guns/%s.glb" % wid2) as PackedScene).instantiate()
 		var ab := AABB(); var first := true
 		for mi in g.find_children("*", "MeshInstance3D", true, false):
 			var bx: AABB = (mi as MeshInstance3D).get_aabb(); ab = bx if first else ab.merge(bx); first = false
-		var sc := 1.1 / maxf(ab.size.x, 0.001)
+		var sc := (0.45 / maxf(ab.get_longest_axis_size(), 0.001)) if zt else 1.1 / maxf(ab.size.x, 0.001)   # (throwables: hand-sized, whole)
 		_gun_pv = Node3D.new(); _gun_pv.position = Vector3(0, 10.0, 0); _vp.add_child(_gun_pv)
 		_gun_pv.add_child(g); g.scale = Vector3.ONE * sc; g.position = -ab.get_center() * sc
-		if not zw: Profile.apply_finish(g, "fin_gold" if _sel.begins_with("gold:") else (_sel if String(Profile.item(_sel).get("cat", "")) == "finish" else ""), wid2)
+		if not zw and not zt: Profile.apply_finish(g, "fin_gold" if _sel.begins_with("gold:") else (_sel if String(Profile.item(_sel).get("cat", "")) == "finish" else ""), wid2)
 		if ctr:                                         # the counter on the gun's left side, turned toward us
 			CosX.attach_counter(g, wid2, CosX.kills(wid2)); _gun_pv.rotation.y = PI
 		if zw: _zw_info(String(Profile.item(_sel)["wid"]))
+		elif zt: _zt_info(String(Profile.item(_sel)["tid"]))
 		elif _zw_lbl: _zw_lbl.visible = false
 	else:
 		_cam.fov = 34.0; _cam.position = Vector3(-1.7, 1.35, -3.3); _cam.look_at_from_position(_cam.position, Vector3(0.0, 1.05, -0.1))   # whole soldier incl. the mini's big helmet
@@ -190,7 +192,7 @@ func _refresh() -> void:
 		for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, _sb(Color(0.118, 0.086, 0.051) if on else CARD, ACCENT if on else LINE, 2 if on else 1))
 		var cid: String = c[0]
 		if cid == "set": b.text = "세트  NEW"
-		b.pressed.connect(func() -> void: Sfx.play("ui"); _cat = cid; _sel = ("set:" + String(Profile.BUNDLES[0]["id"])) if cid == "set" else (Profile.offers()[0] if cid == "today" else ("ctr_m4" if cid == "counter" else (Profile.items(cid)[0]["id"] if cid == "zweapon" else (("skin_%s_base" % Profile.equipped("body").substr(5) if cid == "skin" else Profile.DEFAULT_EQUIP.get(cid, "")) if Workshop.is_ws(Profile.equipped(cid)) else Profile.equipped(cid))))); _refresh())
+		b.pressed.connect(func() -> void: Sfx.play("ui"); _cat = cid; _sel = ("set:" + String(Profile.BUNDLES[0]["id"])) if cid == "set" else (Profile.offers()[0] if cid == "today" else ("ctr_m4" if cid == "counter" else (Profile.items(cid)[0]["id"] if cid in ["zweapon", "ztoss"] else (("skin_%s_base" % Profile.equipped("body").substr(5) if cid == "skin" else Profile.DEFAULT_EQUIP.get(cid, "")) if Workshop.is_ws(Profile.equipped(cid)) else Profile.equipped(cid))))); _refresh())
 		_cats_box.add_child(b)
 	_cats_box.add_child(_lbl("\n오늘의 임무 3개를\n모두 깨면 하루 ◆ 120~180", 14, MUTED))
 	for c in _grid.get_children(): c.queue_free()
@@ -235,7 +237,13 @@ func _refresh() -> void:
 		elif scat == "counter" and owned:
 			_btn.text = "달려 있음 · %d 처치" % CosX.kills(String(sel["wid"])); col = Color(0.2, 0.26, 0.3)
 		elif scat == "zweapon" and owned:
-			_btn.text = "보유 · 좀비 모드 장비에서 선택"; col = Color(0.2, 0.26, 0.3)
+			var wid := String(sel["wid"]); var lv := Profile.wlevel(wid); var uc := Profile.upgrade_cost(wid)
+			_name.text = "%s  %s" % [String(sel.get("name", "")), stars(lv)]
+			if uc < 0:
+				_btn.text = "최대 강화 ★%d" % lv; col = Color(0.2, 0.26, 0.3)
+			else:
+				_btn.text = "◆ %d  강화 ★%d → ★%d" % [uc, lv, lv + 1]
+				if Missions.coins() < uc: _btn.text = "◆ %d  강화 (코인 부족)" % uc; col = Color(0.3, 0.3, 0.32)
 		elif equipped:
 			_btn.text = "장착 중"; col = Color(0.2, 0.26, 0.3)
 		elif owned:
@@ -292,6 +300,10 @@ func _card(it: Dictionary) -> Control:
 	elif cat == "counter":
 		sw.color = Color(0.06, 0.06, 0.07)
 		var cl := _lbl("%04d" % mini(CosX.kills(String(it["wid"])), 9999), 30, Color(1, 0.6, 0.15)); cl.position = Vector2(46, 6); sw.add_child(cl)
+	elif cat == "ztoss":
+		sw.color = Color(0.16, 0.08, 0.06)
+		var tl := _lbl("좀비 모드 전용 · 투척", 13, Color(1.0, 0.6, 0.35)); tl.position = Vector2(8, 8); sw.add_child(tl)
+		var t2 := _lbl("한 판에 2개", 13, MUTED); t2.position = Vector2(8, 28); sw.add_child(t2)
 	elif cat == "zweapon":
 		sw.color = Color(0.16, 0.08, 0.06)
 		var w := Weapons.get_w(String(it["wid"]))
@@ -319,6 +331,11 @@ func _card(it: Dictionary) -> Control:
 	var n := _lbl(it["name"], 17, FG); n.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(n)
 	top.add_child(_lbl(rar[0] if price > 0 else "", 12, rar[1])); v.add_child(top)
 	var today := Profile.price_today(id)
+	if cat == "zweapon" and owned:
+		var zl := Profile.wlevel(String(it["wid"]))
+		var zt := _lbl("보유  " + stars(zl), 15, OK); v.add_child(zt)
+		b.pressed.connect(func() -> void: Sfx.play("ui"); _sel = id; _refresh())
+		return b
 	var tag := "캐릭터 필요" if locked else ("장착 중" if equipped else (("달려 있음" if cat == "counter" else "보유") if owned else ("숙련 보상" if mast else ("◆ %d" % today))))
 	var tl := _lbl(tag, 15, OK if owned else Color(1.0, 0.8, 0.35))
 	if not owned and not mast and today < price:
@@ -416,7 +433,27 @@ func _zw_info(wid: String) -> void:
 		_zw_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0)); _zw_lbl.add_theme_constant_override("outline_size", 6)
 		_vpc.add_child(_zw_lbl); _zw_lbl.position = Vector2(16, 16); _zw_lbl.size = Vector2(_vpc.size.x - 32, 60)
 	_zw_lbl.visible = true
-	_zw_lbl.text = String(Weapons.get_w(wid)["desc"])
+	_zw_lbl.size = Vector2(_vpc.size.x - 32, 200)
+	if wid == "": return
+	var t := String(Weapons.get_w(wid)["desc"])
+	if Profile.owns("zw_" + wid):
+		var lv := Profile.wlevel(wid)
+		var ls := Weapons.upg_lines(wid, lv)
+		t += "\n\n" + ("강화 %s  (최대)" % stars(lv) if ls.is_empty() else "다음 강화 ★%d\n· %s" % [lv + 1, "\n· ".join(ls)])
+	else:
+		t += "\n\n구매 후 상점에서 ★5까지 강화 가능"
+	_zw_lbl.text = t
+	_zw_lbl.size = Vector2(_vpc.size.x - 32, 200)
+
+## zombie throwable: what it does + how to carry it
+func _zt_info(tid: String) -> void:
+	_zw_info("")
+	var t := String(Grenade.KINDS[tid]["desc"]) + "\n\n한 판에 2개. "
+	t += ("지금 들고 나가는 투척 무기" if Controls.znade == tid else "장비 · 투척 칸에서 고르면 수류탄 대신 들고 나감") if Profile.owns("zt_" + tid) else "구매 후 장비 · 투척 칸에서 수류탄 대신 고를 수 있음"
+	_zw_lbl.text = t
+
+static func stars(lv: int) -> String:
+	return "★".repeat(lv) + "☆".repeat(Weapons.UPG_MAX - lv)
 
 func _on_btn() -> void:
 	if _sel.begins_with("set:"):
@@ -425,6 +462,10 @@ func _on_btn() -> void:
 	if _sel.begins_with("gold:"):
 		Profile.toggle_gold(_sel.substr(5)); Sfx.play("ui"); _refresh(); return
 	var scat := String(Profile.item(_sel).get("cat", ""))
+	if scat == "zweapon" and Profile.owns(_sel):
+		if Profile.upgrade(String(Profile.item(_sel)["wid"])):
+			Sfx.play("reload"); Controls.vibrate(40)
+		_refresh(); return
 	if Profile.equipped(scat) == _sel: return
 	if Profile.owns(_sel):
 		Profile.equip(_sel); Sfx.play("ui")

@@ -16,6 +16,17 @@ var _t := 0.0
 var _life := 0.0
 var _light: OmniLight3D
 var _ex: Array[RID] = []
+var fake := false                   # co-op: a teammate's round, only seen
+var lob := false                    # 유탄발사기 round: arcs (real gravity), bursts on the first thing it touches, no fuse
+var speed := SPEED
+var grav := GRAV
+
+## 유탄발사기: a round lobbed at `v` m/s along `dir`
+static func lob_fire(parent: Node, at: Vector3, dir: Vector3, shooter: Node, v: float) -> XbowBolt:
+	var b := XbowBolt.new(); b.lob = true; b.grav = 9.8; b.vel = dir.normalized() * v; b.by = shooter
+	if shooter is CollisionObject3D: b._ex = [(shooter as CollisionObject3D).get_rid()]
+	parent.add_child(b); b.global_position = at
+	return b
 
 static func fire(parent: Node, at: Vector3, dir: Vector3, shooter: Node) -> XbowBolt:
 	var b := XbowBolt.new(); b.vel = dir.normalized() * SPEED; b.by = shooter
@@ -24,6 +35,8 @@ static func fire(parent: Node, at: Vector3, dir: Vector3, shooter: Node) -> Xbow
 	return b
 
 func _ready() -> void:
+	if lob:
+		add_child(ZFx.lob_round()); return
 	var shaft := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.012; cm.bottom_radius = 0.012; cm.height = 0.55; cm.radial_segments = 8
 	var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.7, 0.72, 0.75); sm.metallic = 0.7; cm.material = sm; shaft.mesh = cm
 	shaft.rotation_degrees = Vector3(90, 0, 0); shaft.position = Vector3(0, 0, 0.2); add_child(shaft)
@@ -45,12 +58,15 @@ func _physics_process(dt: float) -> void:
 		_light.light_energy = 3.0 if blink else 0.3
 		if _t >= fuse: _explode()
 		return
-	if _life > 4.0: _explode(); return
-	vel.y -= GRAV * dt
+	if _life > (6.0 if lob else 4.0): _explode(); return
+	vel.y -= grav * dt
 	var to := global_position + vel * dt
 	var q := PhysicsRayQueryParameters3D.create(global_position, to); q.exclude = _ex
 	q.collision_mask = 1   # not the invisible zone walls (layer 2)
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	if h and lob:
+		global_position = (h["position"] as Vector3) + (h["normal"] as Vector3) * 0.1
+		_explode(); return
 	if h:
 		var d := vel.normalized()
 		global_position = (h["position"] as Vector3) - d * 0.12
@@ -71,7 +87,7 @@ func _explode() -> void:
 	var qs := PhysicsShapeQueryParameters3D.new(); var sh := SphereShape3D.new(); sh.radius = radius; qs.shape = sh
 	qs.transform = Transform3D(Basis.IDENTITY, at)
 	var seen := {}
-	var hits: Array = space.intersect_shape(qs, 48)
+	var hits: Array = [] if fake else space.intersect_shape(qs, 48)
 	var bodies: Array[RID] = []                     # walls hide a zombie from the blast, other zombies do not
 	for r in hits:
 		if r["collider"] != null and r["collider"].has_method("hit"): bodies.append(r["rid"])
@@ -89,7 +105,8 @@ func _explode() -> void:
 		if c.has_method("knock"):
 			var push: Vector3 = center - at; push.y = 0.0
 			c.knock(push.normalized() * lerpf(9.0, 3.0, clampf(d / radius, 0.0, 1.0)) + Vector3(0, 0, 0), 0.45)
-	_fx(sc, at)
+	if lob: ZFx.blast(sc, at, radius)
+	else: _fx(sc, at)
 	queue_free()
 
 static func _fx(sc: Node, at: Vector3) -> void:

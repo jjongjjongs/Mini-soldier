@@ -109,7 +109,8 @@ func on_player_shot(id: int, a: Vector3, b: Vector3) -> void:
 
 func on_player_event(_id: int, kind: String, a: Array) -> void:
 	match kind:
-		"nade": NetFx.play_world(main, ["nade", a[0], a[1]])
+		"nade": NetFx.play_world(main, ["nade", a[0], a[1], a[2] if a.size() > 2 else "frag"])
+		"lob": NetFx.play_world(main, ["lob", a[0], a[1], a[2]])
 
 ## zombies on the host hit this phone's player
 func on_damage(dmg: int, shove: Vector3) -> void:
@@ -213,6 +214,10 @@ func on_zhit(sender: int, id: int, kind: String, a: Array) -> void:
 		"burn": z.burn(float(a[0]), float(a[1]), by)
 		"stun": z.stun(float(a[0]))
 		"knock": z.knock(a[0], float(a[1]))
+		"slow": z.slow(float(a[0]), float(a[1]))
+		"chill": z.chill(float(a[0]), float(a[1]), float(a[2]))
+		"freeze": z.freeze(float(a[0]), float(a[1]))
+		"lure": z.lure(a[0], float(a[1]))
 
 func _host_tick(dt: float) -> void:
 	_snap_t -= dt

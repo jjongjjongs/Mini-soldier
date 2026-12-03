@@ -40,6 +40,15 @@ var _burn_dps := 0.0
 var _burn_by: Node = null
 var _burn_tick := 0.0
 var _fire: CPUParticles3D
+var _slow_t := 0.0                   # 전기톱 5강 etc.: slowed for a while (speed x _slow_k)
+var _slow_k := 1.0
+var _chill := 0.0                    # 냉동총: 0..1 building up (slower and slower), 1 = frozen solid
+var _chill_hold := 0.0
+var _frozen_t := 0.0                 # frozen: can't move / attack, every hit does x _frozen_mult
+var _frozen_mult := 2.0
+var _crust: Node3D
+var lure_pos := Vector3.ZERO         # 미끼 폭탄: walk to this instead of the player while lure_t > 0
+var lure_t := 0.0
 var player: Node3D
 var respawn_pts: Array = []      # where a hopelessly stuck zombie is put back (wave spawns)
 var _stuck_t := 0.0
@@ -87,6 +96,19 @@ func _physics_process(delta: float) -> void:
 		return
 	if _burn > 0.0: _burning(delta)
 	if _dead: return
+	if _slow_t > 0.0: _slow_t -= delta
+	lure_t = maxf(0.0, lure_t - delta)
+	if _frozen_t > 0.0:
+		_frozen_t -= delta
+		velocity.x = 0.0; velocity.z = 0.0
+		if not is_on_floor(): velocity.y -= GRAVITY * delta
+		move_and_slide()
+		if _frozen_t <= 0.0: _thaw()
+		return
+	if _chill > 0.0:
+		_chill_hold -= delta
+		if _chill_hold <= 0.0:
+			_chill = maxf(0.0, _chill - delta * 0.5); ZFx.chill(self, _chill * 0.7)
 	if _stagger > 0.0:
 		_stagger -= delta
 		velocity.x = _knock.x; velocity.z = _knock.z
@@ -117,18 +139,21 @@ func _physics_process(delta: float) -> void:
 		velocity.x = 0.0; velocity.z = 0.0
 		if dist > 0.1: look_at(global_position + to_player, Vector3.UP)
 	elif _warmup <= 0.0:
+		var goal: Vector3 = lure_pos if lure_t > 0.0 else player.global_position     # 미끼 폭탄: the beeping thing first
 		_repath_t -= delta
-		if _repath_t <= 0.0 or player.global_position.distance_squared_to(_agent.target_position) > 4.0:   # re-plan ~3x a second, not every frame
-			_agent.target_position = player.global_position; _repath_t = 0.3 + randf() * 0.1
+		if _repath_t <= 0.0 or goal.distance_squared_to(_agent.target_position) > 4.0:   # re-plan ~3x a second, not every frame
+			_agent.target_position = goal; _repath_t = 0.3 + randf() * 0.1
 		var next := _agent.get_next_path_position()
 		var dir := next - global_position
 		dir.y = 0.0
 		# no path (target unreachable / we are off the mesh): head straight at the player
 		if dir.length() < 0.15 and _agent.is_navigation_finished():
-			dir = to_player
+			dir = (goal - global_position) * Vector3(1, 0, 1)
+		if lure_t > 0.0 and Vector2(goal.x - global_position.x, goal.z - global_position.z).length() < 1.1:
+			dir = Vector3.ZERO                      # crowding round the decoy
 		if dir.length() > 0.05:
 			dir = dir.normalized()
-			var slow := (0.6 if _burn > 0.0 else 1.0) * (1.5 if haste > 0.0 else 1.0)
+			var slow := (0.6 if _burn > 0.0 else 1.0) * (1.5 if haste > 0.0 else 1.0) * (1.0 - 0.6 * _chill) * (_slow_k if _slow_t > 0.0 else 1.0)
 			velocity.x = dir.x * SPEED * spd_scale * Difficulty.v("z_spd") * slow
 			velocity.z = dir.z * SPEED * spd_scale * Difficulty.v("z_spd") * slow
 			look_at(global_position + Vector3(dir.x, 0, dir.z), Vector3.UP)
@@ -234,10 +259,44 @@ func hit(dmg: int, is_head: bool = false, _attacker = null) -> void:
 		return
 	_last_head = is_head
 	if _attacker is Node: _last_by = _attacker
-	hp -= dmg
+	hp -= dmg * (_frozen_mult if _frozen_t > 0.0 else 1.0)
 	_flash = 1.0
 	if hp <= 0.0:
 		_die()
+
+## 미끼 폭탄: head for `pos` for `t` s
+func lure(pos: Vector3, t: float) -> void:
+	if _dead: return
+	lure_pos = pos; lure_t = maxf(lure_t, t)
+
+## slowed to `k` of its speed for `t` s
+func slow(t: float, k: float) -> void:
+	if _dead: return
+	if _slow_t <= 0.0 or k < _slow_k: _slow_k = k
+	_slow_t = maxf(_slow_t, t)
+
+## 냉동: `amount` more chill (1 = frozen); frozen for `t` s, hits then do x `mult`
+func chill(amount: float, t: float, mult: float) -> void:
+	if _dead or _frozen_t > 0.0: return
+	_chill = minf(1.0, _chill + amount); _chill_hold = 0.35
+	ZFx.chill(self, _chill * 0.7)
+	if _chill >= 1.0: freeze(t, mult)
+
+func freeze(t: float, mult: float) -> void:
+	if _dead or _climbing: return
+	if self is BossBase: t *= 0.5                     # bosses shake it off sooner
+	_frozen_mult = maxf(mult, _frozen_mult if _frozen_t > 0.0 else 1.0)
+	if _frozen_t <= 0.0:
+		_crust = ZFx.freeze_crust(self); _body.set_process(false)
+		Sfx.play_at("freeze", global_position, -4.0)
+		if Net.game: Net.game.zombie_event(self, "freeze", [t])
+	_frozen_t = maxf(_frozen_t, t); _chill = 1.0
+	_knock = Vector3.ZERO; _stagger = 0.0
+
+func _thaw() -> void:
+	_frozen_t = 0.0; _chill = 0.0
+	ZFx.thaw(self, _crust); _crust = null; _body.set_process(true)
+	if Net.game: Net.game.zombie_event(self, "thaw")
 
 ## set alight (flamethrower): `t` seconds, `dps` damage a second, flames on the body, 40% slower
 func burn(t: float, dps: float, by: Node = null) -> void:
@@ -276,6 +335,11 @@ func knock(push: Vector3, t := 0.35) -> void:
 
 func _die() -> void:
 	_dead = true
+	if _frozen_t > 0.0:                               # frozen solid: it breaks apart instead of falling
+		_frozen_t = 0.0; if is_instance_valid(_crust): _crust.queue_free()
+		ZFx.shatter(get_parent(), global_position); _body.visible = false; _body.set_process(true)
+		Sfx.play_at("glass", global_position, -2.0)
+		if Net.game: Net.game.zombie_event(self, "shatter")
 	if _fire: _fire.emitting = false
 	if _zap: _zap.emitting = false
 	var mine := not (_last_by is RemotePlayer or _last_by is CoopBot)   # co-op: a teammate's / AI's kill isn't mine

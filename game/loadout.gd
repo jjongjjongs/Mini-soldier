@@ -88,13 +88,14 @@ func _build_right() -> void:
 	tabs.position = Vector2(x0, 80)
 	tabs.add_theme_constant_override("separation", 8)
 	add_child(tabs)
-	for i in 3:
-		var b := Button.new(); b.text = ["주무기", "보조무기", "근접무기"][i]
+	for i in (4 if Controls.zmode else 3):         # 좀비 모드: 투척 tab (frag or one bought throwable)
+		var b := Button.new(); b.text = ["주무기", "보조무기", "근접무기", "투척"][i]
 		b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(150, 50)
 		b.add_theme_font_size_override("font_size", 22)
 		var idx := i
 		b.pressed.connect(func() -> void:
-			Sfx.play("ui"); _tab = idx; _pick = Controls.loadout[idx]; _refresh())
+			Sfx.play("ui"); _tab = idx; _pick = ("nade:" + Controls.nade_kind()) if idx == 3 else Controls.loadout[idx]; _refresh())
+		if i == 3: b.custom_minimum_size.x = 110
 		tabs.add_child(b); _tabs.append(b)
 
 	_cards = GridContainer.new(); _cards.columns = 3
@@ -117,15 +118,19 @@ func _build_right() -> void:
 	_equip_btn.position = Vector2(x0, 580)
 	_equip_btn.add_theme_font_size_override("font_size", 26)
 	_equip_btn.pressed.connect(func() -> void:
-		Sfx.play("ui"); Controls.set_loadout(_tab, _pick); _refresh())
+		Sfx.play("ui")
+		if _tab == 3: Controls.znade = _pick.substr(5); Controls.save_settings()
+		else: Controls.set_loadout(_tab, _pick)
+		_refresh())
 	add_child(_equip_btn)
 
 func _refresh() -> void:
-	var w := Weapons.get_w(_pick)
-	_soldier.set_weapon(_pick)
-	_name_lbl.text = w["name"]
-	_cls_lbl.text = w["cls"]
-	for i in 3:
+	var nade := _tab == 3
+	var w := Weapons.get_w(Controls.loadout[0] if nade else _pick)
+	_soldier.set_weapon(Controls.loadout[0] if nade else _pick)
+	_name_lbl.text = Grenade.kind_name(_pick.substr(5)) if nade else String(w["name"])
+	_cls_lbl.text = "투척 · 한 판에 %d개" % Controls.NADE_MAX if nade else String(w["cls"])
+	for i in _tabs.size():
 		_tabs[i].add_theme_stylebox_override("normal", _sb(Color(0.16, 0.11, 0.05) if i == _tab else PANEL, ACCENT if i == _tab else LINE, 2 if i == _tab else 1, 10))
 		_tabs[i].add_theme_stylebox_override("hover", _tabs[i].get_theme_stylebox("normal"))
 		_tabs[i].add_theme_stylebox_override("pressed", _tabs[i].get_theme_stylebox("normal"))
@@ -134,7 +139,7 @@ func _refresh() -> void:
 	for c in _slots_box.get_children(): c.queue_free()
 	var slot_txt := ["주무기", "보조", "근접", "투척"]
 	for i in 4:
-		var nm: String = "수류탄 ×%d" % Controls.NADE_MAX if i == 3 else str(Weapons.get_w(Controls.loadout[i])["name"])
+		var nm: String = "%s ×%d" % [Grenade.kind_name(Controls.nade_kind()), Controls.NADE_MAX] if i == 3 else str(Weapons.get_w(Controls.loadout[i])["name"])
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", _sb(Color(0.08, 0.10, 0.12), ACCENT if i == _tab else LINE, 1, 8))
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -146,6 +151,8 @@ func _refresh() -> void:
 		_slots_box.add_child(p)
 	# cards
 	for c in _cards.get_children(): c.queue_free()
+	if nade:
+		_nade_cards(); return
 	var ids: Array = Weapons.ids_for_slot(_tab, Controls.zmode)
 	_cards.columns = maxi(3, ceili(ids.size() / 2.0))      # zombie weapons added: more columns, always two rows
 	for id in ids:
@@ -184,6 +191,34 @@ func _refresh() -> void:
 	for k in ["normal", "hover", "pressed", "disabled"]: _equip_btn.add_theme_stylebox_override(k, est)
 	_equip_btn.add_theme_color_override("font_color", Color(0.08, 0.05, 0.02))
 	_equip_btn.add_theme_color_override("font_disabled_color", MUTED)
+
+## 투척 tab: the frag + every bought throwable; locked ones say where to get them
+func _nade_cards() -> void:
+	_cards.columns = 3
+	var cur := Controls.nade_kind()
+	for k in Grenade.KINDS:
+		var own: bool = k == "frag" or Profile.owns("zt_" + k)
+		var b := Button.new(); b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(226, 82)
+		var sel: bool = "nade:" + k == _pick
+		var st := _sb(Color(0.16, 0.11, 0.05) if sel else PANEL, ACCENT if sel else LINE, 2 if sel else 1, 10)
+		for kk in ["normal", "hover", "pressed", "disabled"]: b.add_theme_stylebox_override(kk, st)
+		b.text = "%s\n%s" % [Grenade.kind_name(k), "장착 중" if k == cur else ("기본" if k == "frag" else ("좀비 전용 투척" if own else "상점 ◆ %d" % int(Grenade.KINDS[k]["price"])))]
+		b.add_theme_font_size_override("font_size", 22)
+		b.add_theme_color_override("font_color", FG if own else DIM)
+		b.add_theme_color_override("font_hover_color", FG if own else DIM)
+		var kid: String = k
+		b.pressed.connect(func() -> void: Sfx.play("ui"); _pick = "nade:" + kid; _refresh())
+		_cards.add_child(b)
+	var pk := _pick.substr(5)
+	var own_p: bool = pk == "frag" or Profile.owns("zt_" + pk)
+	_desc_lbl.text = String(Grenade.KINDS[pk]["desc"]) + ("" if own_p else "\n상점 · 좀비 투척에서 구매")
+	for c in _cmp.get_children(): c.queue_free()
+	var eq_now := pk == cur
+	_equip_btn.text = "장착 중" if eq_now else ("장착" if own_p else "미보유")
+	_equip_btn.disabled = eq_now or not own_p
+	var est := _sb(ACCENT if not _equip_btn.disabled else Color(0.2, 0.22, 0.25), ACCENT if not _equip_btn.disabled else LINE, 1, 12)
+	for k in ["normal", "hover", "pressed", "disabled"]: _equip_btn.add_theme_stylebox_override(k, est)
 
 # rows: [label, bar 0..10, value text, [delta text, colour], lower-is-better]
 func _rows(w: Dictionary, cur: Dictionary) -> Array:

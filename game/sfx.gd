@@ -38,6 +38,10 @@ func _ready() -> void:
 	_bank["nail"] = _make_nail()
 	_bank["twang"] = _make_twang()
 	_bank["zap"] = _make_zap()
+	_bank["saw"] = _make_saw()                          # 전기톱: one slice of the engine snarl (played every tick while sawing)
+	_bank["spin"] = _make_spin()                        # 미니건: barrels winding up
+	_bank["freeze"] = _make_seq([[0.0, 0.6, 3200.0], [0.05, 0.5, 3900.0], [0.11, 0.45, 2700.0], [0.18, 0.35, 4400.0]])
+	_bank["launch"] = _make_launch()                    # 유탄발사기: the hollow thump out of the tube
 	_bank["roar"] = _make_roar()
 	_bank["scream"] = _make_scream()
 	_bank["slam"] = _make_boom()
@@ -205,6 +209,34 @@ func _make_twang() -> AudioStreamWAV:
 	return _wav(s)
 
 ## tesla: an electric crack - buzzing square-ish tone with random snaps, quick decay
+func _make_saw() -> AudioStreamWAV:
+	var n := _n(0.2); var s := PackedFloat32Array(); s.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var f := 92.0 + 14.0 * sin(t * TAU * 11.0)
+		var saw := fposmod(t * f, 1.0) * 2.0 - 1.0
+		var saw2 := fposmod(t * f * 2.02, 1.0) * 2.0 - 1.0
+		var env := minf(1.0, t / 0.01) * minf(1.0, (0.2 - t) / 0.03)
+		s[i] = (saw * 0.45 + saw2 * 0.25 + randf_range(-1.0, 1.0) * 0.22) * env * 0.75
+	return _wav(s)
+
+func _make_spin() -> AudioStreamWAV:
+	var n := _n(0.6); var s := PackedFloat32Array(); s.resize(n); var ph := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		ph += (180.0 + 900.0 * (t / 0.6)) / RATE
+		var env := minf(1.0, t / 0.05) * minf(1.0, (0.6 - t) / 0.05)
+		s[i] = (sin(ph * TAU) * 0.4 + sign(sin(ph * TAU * 3.0)) * 0.12 + randf_range(-1.0, 1.0) * 0.12) * env * 0.6
+	return _wav(s)
+
+func _make_launch() -> AudioStreamWAV:
+	var n := _n(0.35); var s := PackedFloat32Array(); s.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var thump := sin(t * TAU * (95.0 - 120.0 * t)) * exp(-t * 14.0)
+		s[i] = (thump * 0.9 + randf_range(-1.0, 1.0) * exp(-t * 40.0) * 0.5) * 0.9
+	return _wav(s)
+
 func _make_zap() -> AudioStreamWAV:
 	var n := _n(0.32); var s := PackedFloat32Array(); s.resize(n)
 	for i in n:
@@ -226,6 +258,7 @@ const GUN := {
 	"sniper":   {"crack": 1.2, "dark": 0.38, "body": 70.0, "bodyk": 1.1, "tail": 0.95, "decay": 5.0, "ring": 0.0},     # big rifle: crack + long echo
 	"rpk":      {"crack": 0.9, "dark": 0.28, "body": 75.0, "bodyk": 1.1, "tail": 0.32, "decay": 13.0, "ring": 0.0},    # LMG: deep and fat
 	"pistol":   {"crack": 0.9, "dark": 0.6, "body": 180.0, "bodyk": 0.4, "tail": 0.14, "decay": 32.0, "ring": 0.15},   # 9 mm pistol: snappy pop
+	"minigun":  {"crack": 0.6, "dark": 0.5, "body": 140.0, "bodyk": 0.5, "tail": 0.1, "decay": 40.0, "ring": 0.0},     # 미니건: short, buzzy
 	"revolver": {"crack": 1.1, "dark": 0.35, "body": 95.0, "bodyk": 1.0, "tail": 0.45, "decay": 9.0, "ring": 0.35},    # magnum: heavy boom, metal ring
 }
 ## reload sequences: [time, loudness, pitch] clicks / clacks spread over the reload

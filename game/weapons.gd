@@ -11,7 +11,7 @@ class_name Weapons
 const ORDER_PRIMARY := ["ak", "m4", "mp5", "shotgun", "sniper", "rpk"]
 const ORDER_SECONDARY := ["pistol", "revolver"]
 const ORDER_MELEE := ["knife"]
-const ORDER_ZOMBIE := ["dbarrel", "flamer", "xbow", "tesla", "nailgun", "axe"]       # shop items "zw_<id>", wave survival only
+const ORDER_ZOMBIE := ["dbarrel", "flamer", "xbow", "tesla", "minigun", "cryo", "glauncher", "nailgun", "axe", "chainsaw"]       # shop items "zw_<id>", wave survival only
 const SLOT_NAMES := ["주무기", "보조", "근접"]
 
 const W := {
@@ -61,13 +61,13 @@ const W := {
 		"desc": "번개가 최대 5마리에게 연쇄. 맞은 좀비는 잠깐 감전돼 멈춤.", "bars": [8, 4, 8, 2, 6, 6]},
 	"chainsaw": {"name": "전기톱", "cls": "근접", "slot": 2, "melee": true, "saw": true, "zombie": true, "dmg": [12, 12], "back": 12,
 		"interval": 0.08, "range": 1.9, "arc": 40.0, "hits": 4, "speed": 0.9, "mag": 0,
-		"desc": "누르고 있는 동안 앞의 좀비 여러 마리를 계속 갈아버림.", "bars": [7, 10, 0, 0, 6, 0]},
+		"desc": "누르고 있는 동안 앞의 좀비 4마리까지 계속 갈아버리고 붙잡아 둠. 탄약 없음.", "bars": [7, 10, 0, 0, 6, 0]},
 	"minigun": {"name": "미니건", "cls": "특수", "slot": 0, "zombie": true, "spin": 0.6, "dmg": [14, 18], "rpm": 1500, "auto": true,
 		"mag": 200, "reload": 4.0, "spread": [2.0, 6.0], "bloom": 0.15, "kick": 0.25, "speed": 0.7,
-		"desc": "총열이 0.6초 돈 뒤 초고속 연사. 200발, 쏘는 동안 느려짐.", "bars": [5, 10, 4, 3, 10, 10]},
+		"desc": "누르면 총열이 0.6초 돈 뒤 초고속 연사. 200발. 무거워서 들고 있으면 30% 느려짐.", "bars": [5, 10, 4, 3, 10, 10]},
 	"cryo": {"name": "냉동총", "cls": "특수", "slot": 0, "zombie": true, "cryo": true, "dmg": [4, 4], "rpm": 750, "auto": true,
 		"mag": 100, "reload": 3.0, "spread": [0.0, 0.0], "bloom": 0.0, "kick": 0.0, "speed": 0.92, "range": 8.0, "cone": 13.0, "freeze": [1.5, 2.0],
-		"desc": "냉기로 좀비를 점점 느리게, 끝까지 맞으면 얼어붙음. 언 좀비는 2배 피해.", "bars": [3, 10, 3, 0, 6, 8]},
+		"desc": "냉기로 좀비를 점점 느리게, 1.5초 맞으면 2초간 얼어붙음. 언 좀비는 모든 공격에 2배 피해.", "bars": [3, 10, 3, 0, 6, 8]},
 	"glauncher": {"name": "유탄발사기", "cls": "특수", "slot": 0, "zombie": true, "lob": true, "dmg": [120, 120], "rpm": 90, "auto": false,
 		"mag": 4, "reload": 3.0, "spread": [0.3, 1.0], "bloom": 0.0, "kick": 2.5, "speed": 0.92, "radius": 3.5, "vel": 22.0,
 		"desc": "포물선으로 날아가 닿으면 폭발. 4발, 반경 3.5m 안 모두 120 피해.", "bars": [10, 2, 6, 6, 6, 1]},
@@ -81,7 +81,70 @@ const SWAP_TIME := 0.5
 
 static func get_w(id: String) -> Dictionary:
 	if GunKit.is_custom(id): return GunKit.stats(id)          # 제작 gun: its base weapon's numbers
-	return W.get(id, W["m4"])
+	var w: Dictionary = W.get(id, W["m4"])
+	if not w.get("zombie", false): return w
+	var lv := Profile.wlevel(id)
+	return w if lv <= 0 else leveled(id, lv)
+
+# ---- 좀비 무기 강화 (상점, 코인, 영구): every level +10% damage; levels 2..5 also change the numbers below
+const UPG_MAX := 5
+const UPG_COST := [0.3, 0.45, 0.65, 0.9, 1.2]        # x the weapon's price, for levels 1..5
+const UPG := {
+	"axe":       {2: {"interval": 0.72}, 3: {"hits": 3}, 4: {"interval": 0.65}, 5: {"range": 3.0}},
+	"nailgun":   {2: {"reload": 1.7}, 3: {"pierce": 3}, 4: {"mag": 50}, 5: {"mag": 60}},
+	"dbarrel":   {2: {"reload": 1.9}, 3: {"pellets": 12}, 4: {"reload": 1.6}, 5: {"knock": 1.65}},
+	"chainsaw":  {2: {"speed": 0.95}, 3: {"hits": 5}, 4: {"speed": 1.0}, 5: {"slow": 2.0}},
+	"xbow":      {2: {"reload": 1.2}, 3: {"radius": 3.5}, 4: {"mag": 4}, 5: {"mag": 5}},
+	"flamer":    {2: {"mag": 130}, 3: {"range": 10.0}, 4: {"burn": [4.0, 12.0]}, 5: {"burn": [4.0, 20.0]}},
+	"cryo":      {2: {"mag": 130}, 3: {"freeze": [1.1, 2.0]}, 4: {"range": 10.0}, 5: {"frozen_mult": 3.0}},
+	"glauncher": {2: {"reload": 2.6}, 3: {"radius": 4.0}, 4: {"reload": 2.2}, 5: {"mag": 6}},
+	"minigun":   {2: {"speed": 0.8}, 3: {"spin": 0.4}, 4: {"reload": 3.2}, 5: {"mag": 300}},
+	"tesla":     {2: {"reload": 2.1}, 3: {"chain": 6}, 4: {"stun": 0.9}, 5: {"chain": 7, "stun": 1.0}},
+}
+static var _lv_cache := {}
+static func leveled(id: String, lv: int) -> Dictionary:
+	var key := "%s:%d" % [id, lv]
+	if _lv_cache.has(key): return _lv_cache[key]
+	var b: Dictionary = W[id]
+	var d: Dictionary = b.duplicate(true)
+	var k := 1.0 + 0.1 * lv
+	d["dmg"] = [_rk(b["dmg"][0], k), _rk(b["dmg"][1], k)]
+	if b.has("back"): d["back"] = _rk(b["back"], k)
+	var u: Dictionary = UPG.get(id, {})
+	for L in range(2, lv + 1):
+		for key2 in u.get(L, {}): d[key2] = u[L][key2]
+	d["lv"] = lv
+	_lv_cache[key] = d
+	return d
+
+## a base number x the level factor: whole numbers stay whole (18 -> 20), small per-tick ones keep a decimal
+static func _rk(v, k: float):
+	return int(round(float(v) * k)) if float(v) >= 10.0 else snappedf(float(v) * k, 0.1)
+
+## what the next level changes, as lines "피해량 90 → 99" (for the shop)
+const UPG_LABEL := {"interval": ["휘두르기", "%.2f초"], "hits": ["한 번에", "%d마리"], "range": ["사거리", "%.1fm"], "reload": ["재장전", "%.1f초"],
+	"pierce": ["관통", "%d마리"], "mag": ["탄창", "%d"], "pellets": ["펠릿", "%d개"], "knock": ["넉백", "%.2f"], "speed": ["이동 속도", "%d%%"],
+	"slow": ["갈린 좀비 감속", "%.0f초"], "radius": ["폭발 반경", "%.1fm"], "freeze": ["얼리는 시간", "%.1f초"], "frozen_mult": ["언 좀비 피해", "x%.0f"],
+	"spin": ["총열 회전", "%.1f초"], "chain": ["연쇄", "%d마리"], "stun": ["감전", "%.1f초"], "burn": ["화상", "%s"]}
+static func _fmt(key: String, v) -> String:
+	if key == "burn": return "%.0f초 · 초당 %.0f" % [float(v[0]), float(v[1])]
+	if key == "speed": return UPG_LABEL[key][1] % int(round(float(v) * 100.0))
+	if key == "slow" and float(v) <= 0.0: return "없음"
+	return UPG_LABEL[key][1] % v
+static func _dmg_txt(w: Dictionary) -> String:
+	var a := float(w["dmg"][0]); var b := float(w["dmg"][1])
+	var f := func(x: float) -> String: return ("%.0f" % x) if absf(x - round(x)) < 0.05 else ("%.1f" % x)
+	return f.call(a) if absf(a - b) < 0.01 else "%s~%s" % [f.call(a), f.call(b)]
+static func upg_lines(id: String, lv: int) -> Array:
+	if lv >= UPG_MAX: return []
+	var cur: Dictionary = W[id] if lv <= 0 else leveled(id, lv)
+	var nxt := leveled(id, lv + 1)
+	var out := ["피해량  %s → %s" % [_dmg_txt(cur), _dmg_txt(nxt)]]
+	for key in UPG.get(id, {}).get(lv + 1, {}):
+		var a = cur.get(key, 0.0 if key == "slow" else (1.0 if key == "frozen_mult" else null))
+		if key == "frozen_mult" and a == null: a = 2.0
+		out.append("%s  %s → %s" % [UPG_LABEL[key][0], _fmt(key, a) if a != null else "-", _fmt(key, nxt[key])])
+	return out
 
 ## the concept weapon behind an id (a 제작 gun -> its base) for sounds / bolt-action / pump
 static func base(id: String) -> String:

@@ -66,6 +66,9 @@ func _physics_process(dt: float) -> void:
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash - dt * 6.0)
 		_body.rotation.x = -0.18 * _flash
+	if _chill > 0.0 and _crust == null:
+		_chill_hold -= dt
+		if _chill_hold <= 0.0: _chill = maxf(0.0, _chill - dt * 0.5); ZFx.chill(self, _chill * 0.7)
 
 func event(kind: String, a: Array) -> void:
 	match kind:
@@ -73,6 +76,13 @@ func event(kind: String, a: Array) -> void:
 		"die": _die()
 		"tilt": _body.rotation.x = float(a[0]) if a.size() else 0.0
 		"fx": NetFx.play(self, a)
+		"freeze":
+			if _crust == null: _crust = ZFx.freeze_crust(self); _body.set_process(false)
+		"thaw":
+			ZFx.thaw(self, _crust); _crust = null; _chill = 0.0; _body.set_process(true)
+		"shatter":
+			if is_instance_valid(_crust): _crust.queue_free()
+			ZFx.shatter(get_parent(), global_position); _body.visible = false
 
 # ---- local hits -> host
 static var dbg_hits := 0
@@ -87,6 +97,20 @@ func stun(t: float) -> void:
 	if not _dead: Net.z_hit.rpc_id(1, net_id, "stun", [t])
 func knock(push: Vector3, t := 0.35) -> void:
 	if not _dead: Net.z_hit.rpc_id(1, net_id, "knock", [push, t])
+func slow(t: float, k: float) -> void:
+	if not _dead: Net.z_hit.rpc_id(1, net_id, "slow", [t, k])
+func lure(pos: Vector3, t: float) -> void:
+	if not _dead: Net.z_hit.rpc_id(1, net_id, "lure", [pos, t])
+var _chill := 0.0                 # (the frost building up is drawn here; the host decides when it freezes)
+var _chill_hold := 0.0
+var _crust: Node3D
+func chill(amount: float, t: float, mult: float) -> void:
+	if _dead: return
+	Net.z_hit.rpc_id(1, net_id, "chill", [amount, t, mult])
+	if _crust == null:
+		_chill = minf(1.0, _chill + amount); _chill_hold = 0.35; ZFx.chill(self, _chill * 0.7)
+func freeze(t: float, mult: float) -> void:
+	if not _dead: Net.z_hit.rpc_id(1, net_id, "freeze", [t, mult])
 
 func _die() -> void:
 	if _dead: return

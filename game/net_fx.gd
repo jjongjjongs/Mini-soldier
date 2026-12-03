@@ -46,5 +46,7 @@ static func play_world(root: Node, a: Array) -> void:
 		"rock":                                         # [rock, from, to]: a harmless copy of the brute's throw
 			var r := BruteDebris.new(); r.target = null; r.dmg = 0
 			root.add_child(r); r.launch(a[1], a[2], [])
+		"lob":                                          # [lob, from, vel, radius]: a teammate's grenade-launcher round (no damage here)
+			var lb := XbowBolt.lob_fire(root, a[1], a[2], null, (a[2] as Vector3).length()); lb.fake = true; lb.radius = float(a[3])
 		"nade":                                         # [nade, from, vel]: a harmless copy of the soldier's grenade
-			var g := Grenade.spawn(root, a[1], a[2], null); g.dmg_k = 0.0; g.set_meta("fake", true)
+			var g := Grenade.spawn(root, a[1], a[2], null, String(a[3]) if a.size() > 3 else "frag"); g.dmg_k = 0.0; g.set_meta("fake", true)

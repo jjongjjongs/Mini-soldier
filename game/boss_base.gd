@@ -65,6 +65,17 @@ func _physics_process(delta: float) -> void:
 	if _flash > 0.0: _flash = maxf(0.0, _flash - delta * 6.0)
 	if _burn > 0.0: _burning(delta)
 	if _dead: return
+	if _slow_t > 0.0: _slow_t -= delta
+	if _frozen_t > 0.0:                               # 냉동: stands frozen (half as long as a zombie)
+		_frozen_t -= delta
+		velocity.x = 0.0; velocity.z = 0.0
+		if not is_on_floor(): velocity.y -= GRAVITY * delta
+		move_and_slide()
+		if _frozen_t <= 0.0: _thaw()
+		return
+	if _chill > 0.0:
+		_chill_hold -= delta
+		if _chill_hold <= 0.0: _chill = maxf(0.0, _chill - delta * 0.5); ZFx.chill(self, _chill * 0.7)
 	for k in cd.keys(): cd[k] = maxf(0.0, float(cd[k]) - delta)
 	_retarget(delta)
 	if player == null: return
@@ -111,7 +122,7 @@ func _walk(delta: float, to_p: Vector3, dist: float, dy: float) -> void:
 	if dir.length() < 0.15 and _agent.is_navigation_finished(): dir = to_p if dist > _stop_dist() else Vector3.ZERO
 	if dir.length() > 0.05:
 		dir = dir.normalized()
-		var slow := 0.6 if _burn > 0.0 else 1.0
+		var slow := (0.6 if _burn > 0.0 else 1.0) * (1.0 - 0.4 * _chill) * (_slow_k if _slow_t > 0.0 else 1.0)
 		velocity.x = dir.x * walk_speed * slow; velocity.z = dir.z * walk_speed * slow
 		look_at(global_position + Vector3(dir.x, 0, dir.z), Vector3.UP)
 	else:

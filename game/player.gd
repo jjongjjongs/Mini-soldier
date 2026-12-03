@@ -295,6 +295,7 @@ func _physics_process(delta: float) -> void:
 	eye_h = lerpf(eye_h, (1.0 if crouched else 1.4) * Soldier.WORLD, minf(1.0, delta * 10.0))
 	var nade_aim := Controls.nade_aiming and Controls.grenades > 0
 	if nade_aim:
+		if _soldier: _soldier.nade_kind = Controls.nade_kind()
 		var ov: Array = _throw_origin_vel()
 		var sim := Grenade.simulate(get_world_3d().direct_space_state, ov[0], ov[1], [get_rid()])
 		_aim.show_path(sim["points"], sim["hit"], sim["landed"], Controls.nade_over_cancel)
@@ -304,8 +305,8 @@ func _physics_process(delta: float) -> void:
 		_soldier.windup(false)
 	if Controls.consume_throw() and Controls.grenades > 0:
 		var ov2: Array = _throw_origin_vel()
-		Grenade.spawn(get_tree().current_scene, ov2[0], ov2[1], self)
-		if Net.game: Net.p_event.rpc("nade", [ov2[0], ov2[1]])      # co-op: teammates see it fly (a harmless copy)
+		Grenade.spawn(get_tree().current_scene, ov2[0], ov2[1], self, Controls.nade_kind())
+		if Net.game: Net.p_event.rpc("nade", [ov2[0], ov2[1], Controls.nade_kind()])      # co-op: teammates see it fly (a harmless copy)
 		Controls.grenades -= 1
 		Controls.nade_aiming = false
 		_aim.visible = false
@@ -330,6 +331,14 @@ func _physics_process(delta: float) -> void:
 			_auto_scope = false
 			want_fire = true; unscope_after = true
 		if not Controls.scoped: _auto_scope = false
+	if w.has("spin"):                     # 미니건: the barrels have to wind up before the first round
+		var spinning := Controls.fire_held and not frozen and not nade_aim and _reload_t <= 0.0 and _swap_t <= 0.0 and alive
+		if spinning and _spin <= 0.0: Sfx.play("spin", -4.0)
+		_spin = minf(_spin + delta, 2.0) if spinning else maxf(0.0, _spin - delta * 1.5)
+		_spin_barrels(delta)
+		if _spin < float(w["spin"]): want_fire = false
+	elif _spin > 0.0: _spin = 0.0
+	_saw_tick(delta)
 	if want_fire and not frozen and not nade_aim and _fire_cd <= 0.0 and _reload_t <= 0.0 and _swap_t <= 0.0:
 		if melee:
 			_stab()
@@ -404,8 +413,13 @@ func _shoot(w: Dictionary) -> void:
 		_bolt(w); return
 	if w.get("tesla", false):
 		_tesla(w); return
+	if w.get("cryo", false):
+		_cryo(w); return
+	if w.get("lob", false):
+		_lob(w); return
+	if w.has("spin") and int(_ammo.get(_wid(), 0)) % 2 == 1: Sfx.play("shot_minigun", -6.0)
 	var snd := "dbarrel" if w.get("big_flash", false) else ("shot_" + Weapons.base(_wid()) if Sfx.has("shot_" + Weapons.base(_wid())) else "shot")
-	Sfx.play(snd, -1.0 if w.get("big_flash", false) else -3.0)
+	if not w.has("spin"): Sfx.play(snd, -1.0 if w.get("big_flash", false) else -3.0)
 	if Weapons.base(_wid()) in ["shotgun", "sniper"] and int(_ammo.get(_wid(), 0)) > 0:      # pump / work the bolt after the shot
 		var wid := _wid(); var pump := Weapons.base(wid) == "shotgun"
 		get_tree().create_timer(0.38 if pump else 0.5).timeout.connect(func() -> void: if _wid() == wid: Sfx.play("pump" if pump else "bolt", -4.0))
@@ -468,6 +482,8 @@ func _shoot(w: Dictionary) -> void:
 
 # knife: short sweep in front; from behind = 'back' damage (one-shot)
 func _stab() -> void:
+	if Weapons.get_w(_wid()).get("saw", false):
+		_saw(Weapons.get_w(_wid())); return
 	if Weapons.get_w(_wid()).has("hits"):
 		_swing(); return
 	if _soldier: _soldier.shoot()
@@ -700,6 +716,160 @@ func _tesla(w: Dictionary) -> void:
 		hit.append(nxt); from = at; cur = nxt; dmg *= float(w["falloff"])
 	FxCos.flash(sc, mz, Color(0.5, 0.7, 1.0), 3.0, 6.0, 0.12)
 	Fx.hitmarker(); Sfx.play("hit", -6.0)
+
+# ------------------------------------------------------------------ 좀비 모드 신무기
+var _spin := 0.0
+var _saw_on := 0.0               # >0: the chainsaw is biting (chain glow, engine snarl)
+var _saw_smoke_t := 0.0
+
+## the barrels on the third-person and the first-person minigun turn with the wind-up
+func _spin_barrels(delta: float) -> void:
+	var rate := _spin * 28.0
+	if rate <= 0.01: return
+	for m in [_soldier._wmodel if _soldier else null, _vm_gun()]:
+		if m == null or not is_instance_valid(m): continue
+		var b := (m as Node3D).find_child("Barrels", true, false) as Node3D
+		if b: b.rotate_object_local(Vector3.RIGHT, rate * delta)
+
+func _vm_gun() -> Node3D:
+	var cam := get_viewport().get_camera_3d()
+	var vm = cam.get_node_or_null("ViewModel") if cam else null
+	return vm._gun if vm and vm.visible and is_instance_valid(vm._gun) else null
+
+## 전기톱 held: chain glow on while biting, exhaust puffs now and then
+func _saw_tick(delta: float) -> void:
+	_saw_on = maxf(0.0, _saw_on - delta)
+	if _wid() != "chainsaw": return
+	for m in [_soldier._wmodel if _soldier else null, _vm_gun()]:
+		if m == null or not is_instance_valid(m): continue
+		var ch: MeshInstance3D = (m as Node3D).get_meta("chain") if (m as Node3D).has_meta("chain") else null
+		if ch == null or not is_instance_valid(ch):
+			ch = ZFx.saw_chain(m); (m as Node3D).set_meta("chain", ch)
+		ch.visible = _saw_on > 0.0
+		if ch.visible: ch.transparency = randf_range(0.0, 0.5)
+	_saw_smoke_t -= delta
+	if _saw_smoke_t <= 0.0 and _soldier and _soldier._wmodel and not Controls.view_fp:
+		_saw_smoke_t = 0.25 if _saw_on > 0.0 else 0.9
+		ZFx.saw_smoke(get_tree().current_scene, _soldier._wmodel.global_position + Vector3(0, 0.12, 0))
+
+## 전기톱 tick (every `interval` s while held): up to `hits` zombies along the bar take a bite each, are held in place
+## (a short stagger) and splash; 5강: they stay slowed after
+func _saw(w: Dictionary) -> void:
+	if _soldier: _soldier.shoot()
+	_saw_on = 0.15
+	Sfx.play("saw", -5.0)
+	var reach := float(w["range"]); var cone := cos(deg_to_rad(float(w["arc"])))
+	var fwd := -global_transform.basis.z; fwd.y = 0.0; fwd = fwd.normalized()
+	var cands := []
+	for c in get_tree().get_nodes_in_group("zombie") + get_tree().get_nodes_in_group("combatant"):
+		if c == self or not is_instance_valid(c) or not c.has_method("hit"): continue
+		if ("alive" in c and not c.alive) or c.get("_dead") == true: continue
+		var to: Vector3 = (c as Node3D).global_position - global_position
+		if absf(to.y) > 1.6: continue
+		to.y = 0.0
+		var d := to.length()
+		if d > reach + 0.4 or d < 0.01 or fwd.dot(to / d) < cone: continue
+		cands.append([d, c])
+	cands.sort_custom(func(a, b): return a[0] < b[0])
+	var n := 0; var sc := get_tree().current_scene
+	for e in cands:
+		if n >= int(w["hits"]): break
+		var t: Node3D = e[1]
+		t.hit(int(round(float(w["dmg"][0]) * Controls.dmg_mult)), false, self)
+		var push: Vector3 = t.global_position - global_position; push.y = 0.0
+		if t.has_method("knock"): t.knock(push.normalized() * 0.6, 0.12)
+		if float(w.get("slow", 0.0)) > 0.0 and t.has_method("slow"): t.slow(float(w["slow"]), 0.5)
+		if (Engine.get_physics_frames() + n) % 2 == 0:
+			ZFx.saw_bite(sc, t.global_position + Vector3(0, 0.85, 0) - push.normalized() * 0.3, push.normalized())
+		n += 1
+	if n > 0:
+		if Engine.get_physics_frames() % 6 == 0: Fx.hitmarker()
+		Controls.add_shake(0.06); Controls.vibrate(15)
+
+## 냉동총 tick: the frost stream; every zombie in the cone (not behind a wall) is nicked and chills a step;
+## a full second and a half of it freezes them solid (frozen: double damage from everything)
+var _cjet: CryoJet
+func _cryo(w: Dictionary) -> void:
+	if _soldier: _soldier.shoot()
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return
+	var sc := get_tree().current_scene
+	var fwd := -cam.global_transform.basis.z
+	var fp := Controls.view_fp and ViewModel.active and scope_k < 0.5
+	var mz: Vector3 = ViewModel.muzzle if fp else _muzzle.global_position
+	var dir := (cam.global_position + fwd * float(w["range"]) - mz).normalized()
+	if not is_instance_valid(_cjet):
+		_cjet = CryoJet.new(); sc.add_child(_cjet)
+	_cjet.fp = fp
+	_cjet.feed(mz + dir * (0.25 if fp else 0.05), dir)
+	if Engine.get_physics_frames() % 10 == 0: Sfx.play("flame", -9.0)
+	var space := get_world_3d().direct_space_state
+	var cone := cos(deg_to_rad(float(w["cone"])))
+	var step := Weapons.interval(_wid()) / float(w["freeze"][0])
+	var any := false
+	for z in get_tree().get_nodes_in_group("zombie") + get_tree().get_nodes_in_group("combatant"):
+		if z == self or not is_instance_valid(z) or not z.has_method("hit"): continue
+		if ("alive" in z and not z.alive) or z.get("_dead") == true: continue
+		var c: Vector3 = (z as Node3D).global_position + Vector3(0, 1.0, 0)
+		var to := c - mz; var d := to.length()
+		if d > float(w["range"]) or d < 0.01 or dir.dot(to / d) < cone: continue
+		var q := PhysicsRayQueryParameters3D.create(mz, c); q.exclude = [get_rid(), (z as CollisionObject3D).get_rid()]; q.collision_mask = 1
+		if not space.intersect_ray(q).is_empty(): continue
+		z.hit(int(round(float(w["dmg"][0]) * Controls.dmg_mult)), false, self)
+		if z.has_method("chill"): z.chill(step, float(w["freeze"][1]), float(w.get("frozen_mult", 2.0)))
+		any = true
+	if any and Engine.get_physics_frames() % 4 == 0: Fx.hitmarker()
+
+## 유탄발사기: the round leaves toward the crosshair point, lifted a little so it lands there, and bursts on contact
+func _lob(w: Dictionary) -> void:
+	Sfx.play("launch", -1.0)
+	Controls.shots += 1
+	if _soldier: _soldier.shoot()
+	aim_pitch = clampf(aim_pitch + float(w["kick"]), -45.0, 45.0)
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return
+	var fwd := -cam.global_transform.basis.z
+	var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + fwd * 60.0); q.exclude = [get_rid()]
+	q.collision_mask = 1
+	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	var aim: Vector3 = h["position"] if h else cam.global_position + fwd * 60.0
+	var mz: Vector3 = ViewModel.muzzle if (Controls.view_fp and ViewModel.active and scope_k < 0.5) else _muzzle.global_position
+	var v := float(w["vel"])
+	var dir := _lob_dir(mz, aim, v, get_world_3d().direct_space_state, [get_rid()])
+	var b := XbowBolt.lob_fire(get_tree().current_scene, mz + dir * 0.4, dir, self, v)
+	b.radius = float(w["radius"]); b.dmg_max = float(w["dmg"][0]); b.dmg_min = float(w["dmg"][1])
+	if Net.game: Net.p_event.rpc("lob", [mz + dir * 0.4, dir * v, float(w["radius"])])
+	FxCos.pop(get_tree().current_scene, mz + dir * 0.3, Color(1.0, 0.8, 0.5), 0.8, 0.08)
+	FxCos.burst(get_tree().current_scene, mz + dir * 0.4, {"n": 8, "life": 0.8, "size": 0.3, "mat": FxCos.glow_mat("glow", false), "dir": dir, "spread": 25.0,
+		"vel": Vector2(0.8, 2.0), "grav": Vector3(0, 0.5, 0), "color": Color(0.85, 0.85, 0.83, 0.35)})
+	Controls.add_shake(0.25); Controls.vibrate(30)
+
+## launch direction at speed v that lands on `to`: the flat arc, or - when a low wall / car is in its way - the
+## lowest steeper one that clears it (a lob over cover); out of reach = 45 deg toward it
+static func _lob_dir(from: Vector3, to: Vector3, v: float, space: PhysicsDirectSpaceState3D = null, ex: Array[RID] = []) -> Vector3:
+	var d := to - from; var flat := Vector3(d.x, 0, d.z); var x := flat.length(); var y := d.y; var g := 9.8
+	if x < 0.05: return d.normalized()
+	var disc := v * v * v * v - g * (g * x * x + 2.0 * y * v * v)
+	if disc < 0.0: return (flat / x * cos(PI / 4.0) + Vector3.UP * sin(PI / 4.0)).normalized()
+	var lo := atan((v * v - sqrt(disc)) / (g * x)); var hi := atan((v * v + sqrt(disc)) / (g * x))
+	var mk := func(a: float) -> Vector3: return (flat / x * cos(a) + Vector3.UP * sin(a)).normalized()
+	if space == null: return mk.call(lo)
+	for k in 9:                                       # flat first, then steeper toward the high arc
+		var a := lerpf(lo, hi, k / 8.0)
+		if _lob_clear(space, from, mk.call(a) * v, to, ex): return mk.call(a)
+	return mk.call(lo)
+
+## does a round fired with `vel` from `from` reach (about) `to` before touching anything else?
+static func _lob_clear(space: PhysicsDirectSpaceState3D, from: Vector3, vel: Vector3, to: Vector3, ex: Array[RID]) -> bool:
+	var p := from; var v := vel
+	for i in 60:
+		var n := p + v * 0.05; v.y -= 9.8 * 0.05
+		var q := PhysicsRayQueryParameters3D.create(p, n); q.exclude = ex; q.collision_mask = 1
+		var h := space.intersect_ray(q)
+		if h: return (h["position"] as Vector3).distance_to(to) < 1.5
+		if n.distance_to(to) < 0.6: return true
+		p = n
+	return false
 
 ## a jagged lightning bolt a -> b (two flickers, offsets across the line, fattest in the middle)
 static func _arc(sc: Node, a: Vector3, b: Vector3, w: float) -> void:

@@ -104,6 +104,8 @@ const FACE_MATS := ["R_Skin", "R_Blush", "R_EyeWhite", "R_Iris", "R_IrisDark", "
 var counters := {}                 # gun id -> kills: 처치 카운터 shown on those guns (other players / previews)
 var fp_gun := false                # first-person arms: the gun pose comes from the view model (fp_gun_xf, soldier space)
 var fp_gun_xf := Transform3D()
+var nade_kind := "frag"           # what the throwing hand holds (좀비 모드 투척 무기)
+var _nade_k := ""
 var pocket_off := Vector3.ZERO     # long guns: shift the shoulder pocket (bulky bodies)
 var hand_back := 0.08              # wrist this far behind the grip point (big gloves: less)                 # crowd LOD: retarget every other frame
 # the five concept characters are built in Blender (tools/blender/build_mini_v3.py -- CLASS, rigged by rig_tripo.py OWN),
@@ -640,8 +642,10 @@ func _update_gun() -> void:
 		_pose_weapon()
 		_gun.global_transform = global_transform * _gun_s
 	var hw: Vector3 = global_transform * _bone_s(_arm["Hand.R"])
-	if _nade == null:
-		_nade = Grenade.mesh(); add_child(_nade); _nade.top_level = true
+	if _nade == null or _nade_k != nade_kind:
+		if _nade: _nade.queue_free()
+		_nade_k = nade_kind
+		_nade = Grenade.held(nade_kind); add_child(_nade); _nade.top_level = true
 	_nade.visible = visible and _windup and not _dead
 	if _nade.visible:
 		_nade.global_position = hw + global_transform.basis * Vector3(0.0, 0.05, 0.0)
