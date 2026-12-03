@@ -178,7 +178,7 @@ func _downed_tick(dt: float) -> void:
 	_hud.text = txt
 	_hud.add_theme_color_override("font_color", Color(1, 0.45, 0.4) if downed or dead else Color(0.55, 1, 0.6))
 	# everyone down / dead -> defeat (the host decides)
-	if Net.is_host() and not _ended and not Controls.game_over:
+	if Net.is_host() and not _ended and not Controls.game_over and not RescueEscape.active:
 		var any_up := player.alive and not downed and not dead
 		for id in puppets:
 			if (puppets[id] as RemotePlayer).alive: any_up = true
@@ -293,6 +293,7 @@ func on_hevent(kind: String, a: Array) -> void:
 			if bool(a[0]): Controls.headshots += 1
 		"end":
 			_ended = true
+			if bool(a[0]) and RescueEscape.active: return      # our own rescue scene ends the run when it is over
 			if not Controls.game_over: Controls.end_run(bool(a[0]))
 		"fx": NetFx.play_world(main, a)
 		"killfx": _play_killfx(int(a[0]), a[1])

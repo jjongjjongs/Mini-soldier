@@ -1,124 +1,151 @@
 class_name HeliEscape
 extends Node3D
-## 구조 헬기: an original utility helicopter built from primitives (olive with an orange band), and its moves for the
-## survival ending - fly in, land on a pad, open the door, lift off and fly away. Rotor speed drives the blade spin,
-## a blur disc and the downwash dust near the ground.
+## 구조 헬기: the rescue helicopter model (assets/heli/heli.glb, built by tools/blender/build_heli.py) with a rope
+## ladder that unrolls from the hoist arm. Rotor speed drives the blades, the blur disc, the downwash dust and the
+## rotor sound; the ladder swings behind the helicopter when it speeds up or turns.
+## Moves are driven from outside (RescueEscape) - this node only animates itself from its own motion.
 
-signal landed
-signal gone
+const MODEL := preload("res://assets/heli/heli.glb")
+const RUNG := 0.34                  # metres between rungs
+const MAX_LEN := 40.0
 
-var rotor := 0.0                   # 0..1 main rotor speed
+var rotor := 1.0                   # 0..1 main rotor speed
+var ladder_len := 0.0              # how far the ladder has unrolled (m)
 var _main: Node3D
 var _tail: Node3D
 var _blur: MeshInstance3D
 var _door: Node3D
+var _winch: Node3D
+var ladder: Node3D                 # pivot at the hoist pulley; rungs hang down its -Y
+var _ropes: Array[MeshInstance3D] = []
+var _rungs: MultiMeshInstance3D
 var _dust: CPUParticles3D
-var _beacon: MeshInstance3D
+var _snd: AudioStreamPlayer3D
+var _beacons: Array[StandardMaterial3D] = []
 var _t := 0.0
+var _swing := Vector2.ZERO         # ladder tilt (x: about the heli's forward axis, y: about its side axis), radians
+var _swing_v := Vector2.ZERO
+var _last_v := Vector3.ZERO
+var _last_p := Vector3.ZERO
+var _door_closed_z := 0.0
 
-const OLIVE := Color("4f5a3a")
-const DARK := Color("2a2e26")
-const BAND := Color("e07a1a")
+static var _rotor_wav: AudioStreamWAV
 
-func _mat(c: Color, rough := 0.6, metal := 0.2, glow := 0.0, a := 1.0) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(c.r, c.g, c.b, a); m.roughness = rough; m.metallic = metal
-	if glow > 0.0: m.emission_enabled = true; m.emission = c; m.emission_energy_multiplier = glow
-	if a < 1.0: m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return m
-
-func _box(p: Node3D, at: Vector3, s: Vector3, m: Material, rot := Vector3.ZERO) -> MeshInstance3D:
-	var mi := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = s; mi.mesh = b; mi.material_override = m
-	mi.position = at; mi.rotation_degrees = rot; p.add_child(mi); return mi
-
-func _cyl(p: Node3D, at: Vector3, r0: float, r1: float, h: float, m: Material, rot := Vector3.ZERO, seg := 16) -> MeshInstance3D:
-	var mi := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = r0; c.bottom_radius = r1; c.height = h; c.radial_segments = seg
-	mi.mesh = c; mi.material_override = m; mi.position = at; mi.rotation_degrees = rot; p.add_child(mi); return mi
-
-func _sph(p: Node3D, at: Vector3, s: Vector3, m: Material) -> MeshInstance3D:
-	var mi := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.5; sm.height = 1.0; mi.mesh = sm; mi.material_override = m
-	mi.position = at; mi.scale = s; p.add_child(mi); return mi
-
-## the airframe faces -Z (nose), skids at y 0; ~13 m nose to tail rotor, 11 m rotor
 func _ready() -> void:
-	var body := _mat(OLIVE); var dark := _mat(DARK, 0.7); var band := _mat(BAND, 0.5)
-	var glass := _mat(Color("1d2a30"), 0.1, 0.6); var steel := _mat(Color("6c6f72"), 0.4, 0.8)
-	_box(self, Vector3(0, 1.75, 0.2), Vector3(2.3, 1.9, 4.2), body)                        # cabin
-	_sph(self, Vector3(0, 1.75, -2.0), Vector3(2.3, 1.9, 2.4), body)                       # rounded nose
-	_sph(self, Vector3(0, 2.05, -2.55), Vector3(2.0, 1.2, 1.6), glass)                      # canopy
-	_box(self, Vector3(0, 1.75, 0.2), Vector3(2.34, 0.35, 4.22), band)                      # the orange band
-	_box(self, Vector3(0, 2.85, 0.6), Vector3(1.5, 0.6, 2.6), body)                         # engine housing
-	_box(self, Vector3(0, 2.85, 2.0), Vector3(0.9, 0.5, 0.6), dark)                         # exhausts
-	_cyl(self, Vector3(0, 2.15, 5.0), 0.28, 0.6, 5.6, body, Vector3(90, 0, 0))              # tail boom
-	_box(self, Vector3(0, 3.0, 7.6), Vector3(0.18, 1.8, 1.1), body, Vector3(-18, 0, 0))     # fin
-	_box(self, Vector3(0, 2.25, 7.3), Vector3(2.0, 0.1, 0.6), body)                         # stabiliser
-	for w in [[-1.1, 1.0], [1.1, -1.0]]:                                                     # side windows
-		_box(self, Vector3(w[0], 2.1, -0.4), Vector3(0.05, 0.6, 0.8), glass)
-	for sx in [-1.0, 1.0]:                                                                   # skids
-		_cyl(self, Vector3(sx * 1.25, 0.08, 0.0), 0.07, 0.07, 4.6, steel, Vector3(90, 0, 0), 8)
-		for sz in [-1.2, 1.3]: _box(self, Vector3(sx * 1.1, 0.45, sz), Vector3(0.08, 0.75, 0.12), steel, Vector3(0, 0, sx * 18))
-	_door = Node3D.new(); add_child(_door); _door.position = Vector3(1.17, 1.65, 0.6)        # sliding door (right side)
-	_box(_door, Vector3.ZERO, Vector3(0.06, 1.5, 1.6), body)
-	_box(_door, Vector3(0.02, 0.25, 0), Vector3(0.05, 0.5, 1.0), glass)
-	_box(self, Vector3(1.12, 1.6, 0.6), Vector3(0.02, 1.45, 1.55), _mat(Color("15181a"), 0.9, 0.0))   # the dark doorway behind it
-	# main rotor
-	_cyl(self, Vector3(0, 3.35, 0.4), 0.12, 0.14, 0.5, steel, Vector3.ZERO, 8)
-	_main = Node3D.new(); add_child(_main); _main.position = Vector3(0, 3.62, 0.4)
-	_cyl(_main, Vector3.ZERO, 0.32, 0.32, 0.18, dark, Vector3.ZERO, 10)
-	for k in 4:
-		var b := _box(_main, Vector3.ZERO, Vector3(0.38, 0.05, 5.4), dark); b.rotation.y = TAU * k / 4.0
-		b.translate_object_local(Vector3(0, 0, 2.75))
-	_blur = MeshInstance3D.new(); var bm := CylinderMesh.new(); bm.top_radius = 5.6; bm.bottom_radius = 5.6; bm.height = 0.02; bm.radial_segments = 40
-	_blur.mesh = bm; _blur.material_override = _mat(Color(0.15, 0.16, 0.14), 1.0, 0.0, 0.0, 0.0); _main.add_child(_blur)
-	# tail rotor
-	_tail = Node3D.new(); add_child(_tail); _tail.position = Vector3(0.18, 3.1, 7.8)
-	for k in 2:
-		var tb := _box(_tail, Vector3.ZERO, Vector3(0.04, 1.5, 0.16), dark); tb.rotation.x = PI * k / 2.0
-	# lights: a red beacon on top, a white landing light under the nose
-	_beacon = _sph(self, Vector3(0, 3.2, 1.6), Vector3(0.18, 0.18, 0.18), _mat(Color(1, 0.1, 0.05), 0.5, 0.0, 6.0))
-	var ll := SpotLight3D.new(); ll.position = Vector3(0, 0.9, -2.6); ll.rotation_degrees = Vector3(-70, 0, 0); ll.light_energy = 3.0; ll.spot_range = 30; ll.spot_angle = 28; add_child(ll)
-	# downwash dust, world-space, switched on near the ground
-	_dust = FxCos.emitter({"tex": "smoke", "add": false, "n": 60, "life": 1.4, "size": 1.4, "vel": Vector2(5.0, 9.0), "grav": Vector3(0, 0.4, 0),
+	var m := MODEL.instantiate(); add_child(m)
+	_main = m.find_child("Rotor", true, false) as Node3D
+	_tail = m.find_child("TailRotor", true, false) as Node3D
+	_door = m.find_child("Door", true, false) as Node3D
+	_winch = m.find_child("Winch", true, false) as Node3D
+	_blur = m.find_child("RotorBlur", true, false) as MeshInstance3D
+	if _blur:
+		var bm := StandardMaterial3D.new(); bm.albedo_color = Color(0.1, 0.11, 0.1, 0.0)
+		bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; bm.cull_mode = BaseMaterial3D.CULL_DISABLED; bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_blur.material_override = bm; _blur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _door: _door_closed_z = _door.position.z
+	# the red lights blink (they are emissive materials in the model)
+	for n in m.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(s) as StandardMaterial3D
+			if mat and mat.resource_name == "H_Red":
+				var c := mat.duplicate() as StandardMaterial3D; mi.set_surface_override_material(s, c); _beacons.append(c)
+	_build_ladder()
+	var ll := SpotLight3D.new(); ll.position = Vector3(0, 1.0, -2.9); ll.rotation_degrees = Vector3(-62, 0, 0)
+	ll.light_energy = 4.0; ll.spot_range = 45; ll.spot_angle = 22; ll.shadow_enabled = false; add_child(ll)
+	_dust = FxCos.emitter({"tex": "smoke", "add": false, "n": 70, "life": 1.5, "size": 1.6, "vel": Vector2(6.0, 10.0), "grav": Vector3(0, 0.4, 0),
 		"spread": 8.0, "dir": Vector3(1, 0.05, 0), "ring": 2.5, "damp": Vector2(3.0, 5.0), "curve": FxCos.shrink(0.6, 1.4),
-		"ramp": FxCos.ramp([Color(0.8, 0.7, 0.55, 0.0), Color(0.8, 0.7, 0.55, 0.55), Color(0.75, 0.68, 0.58, 0.0)])})
-	_dust.angle_min = 0; _dust.angle_max = 360; _dust.direction = Vector3(1, 0, 0); _dust.spread = 180.0; _dust.flatness = 0.95
+		"ramp": FxCos.ramp([Color(0.8, 0.7, 0.55, 0.0), Color(0.8, 0.7, 0.55, 0.5), Color(0.75, 0.68, 0.58, 0.0)])})
+	_dust.direction = Vector3(1, 0, 0); _dust.spread = 180.0; _dust.flatness = 0.95
 	_dust.emitting = false; add_child(_dust); _dust.top_level = true
+	_snd = AudioStreamPlayer3D.new(); _snd.stream = rotor_sound(); _snd.unit_size = 22.0; _snd.max_distance = 260.0
+	_snd.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE; _snd.position = Vector3(0, 3, 0)
+	add_child(_snd)
+	if Controls.sfx_on: _snd.play()
+	_last_p = global_position
 
-func _process(dt: float) -> void:
-	_t += dt
-	_main.rotation.y += dt * rotor * 26.0
-	_tail.rotation.x += dt * rotor * 60.0
-	var bmat := _blur.material_override as StandardMaterial3D
-	bmat.albedo_color.a = clampf((rotor - 0.4) * 0.9, 0.0, 0.35)
-	(_beacon.material_override as StandardMaterial3D).emission_energy_multiplier = 8.0 if fmod(_t, 1.0) < 0.12 else 0.3
-	# dust where the downwash meets the ground (ray straight down, within 9 m)
-	var sp := get_world_3d().direct_space_state if is_inside_tree() else null
-	var on := false
-	if sp and rotor > 0.5:
-		var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.5, 0), global_position - Vector3(0, 9, 0)))
-		if not hit.is_empty(): on = true; _dust.global_position = hit["position"] + Vector3(0, 0.2, 0)
-		elif global_position.y < 16.0: on = true; _dust.global_position = Vector3(global_position.x, global_position.y - minf(9.0, global_position.y - 6.0), global_position.z)
-	_dust.emitting = on
+func _build_ladder() -> void:
+	ladder = Node3D.new(); ladder.name = "Ladder"; add_child(ladder)
+	ladder.position = _winch.position if _winch else Vector3(1.9, 2.66, 0.25)
+	var rope := StandardMaterial3D.new(); rope.albedo_color = Color("c9b48a"); rope.roughness = 0.9
+	var wood := StandardMaterial3D.new(); wood.albedo_color = Color("e0662a"); wood.roughness = 0.6
+	for z in [-0.21, 0.21]:
+		var r := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.022; cm.bottom_radius = 0.022; cm.height = 1.0; cm.radial_segments = 6
+		r.mesh = cm; r.material_override = rope; ladder.add_child(r); r.position.z = z; _ropes.append(r)
+	var bar := MeshInstance3D.new(); var bb := BoxMesh.new(); bb.size = Vector3(0.06, 0.06, 0.5); bar.mesh = bb; bar.material_override = wood
+	ladder.add_child(bar)                                                    # spreader under the pulley
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+	var rm := BoxMesh.new(); rm.size = Vector3(0.05, 0.04, 0.46); mm.mesh = rm
+	mm.instance_count = int(MAX_LEN / RUNG) + 1
+	for i in mm.instance_count: mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(0, -RUNG * (i + 1), 0)))
+	mm.visible_instance_count = 0
+	_rungs = MultiMeshInstance3D.new(); _rungs.multimesh = mm; _rungs.material_override = wood; ladder.add_child(_rungs)
+
+## the world transform of a point `d` metres down the ladder, facing the helicopter's side (for a climber)
+func rung_xform(d: float) -> Transform3D:
+	var p := ladder.to_global(Vector3(0.2, -d, 0))
+	var face := -ladder.global_basis.x; face.y = 0
+	if face.length() < 0.01: face = Vector3.FORWARD
+	return Transform3D(Basis.looking_at(face.normalized(), Vector3.UP), p)       # climbers face the helicopter (-Z forward)
+
+## the winch in world space, for placing the helicopter so its ladder hangs over a spot
+func winch_offset() -> Vector3:
+	return ladder.position
+
+## a jolt through the ladder (someone grabbed on)
+func kick_ladder(v: float) -> void:
+	_swing_v += Vector2(v * 0.4, v)
 
 func door(open: bool, t := 0.8) -> void:
-	create_tween().tween_property(_door, "position:z", 2.2 if open else 0.6, t).set_trans(Tween.TRANS_SINE)
+	if _door: create_tween().tween_property(_door, "position:z", _door_closed_z + (1.5 if open else 0.0), t).set_trans(Tween.TRANS_SINE)
 
-## from far off over `from`, a banking approach, a hover over the pad, then down onto it
-func fly_in(from: Vector3, pad: Vector3, yaw: float, time := 9.0) -> void:
-	global_position = from; rotor = 1.0
-	var hover := pad + Vector3(0, 9.0, 0)
-	look_at(hover, Vector3.UP); rotation.x = deg_to_rad(-10.0)           # nose down while flying in
-	var tw := create_tween()
-	tw.tween_property(self, "global_position", hover, time * 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(self, "rotation", Vector3(deg_to_rad(6.0), yaw, deg_to_rad(-6.0)), time * 0.7).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(self, "rotation", Vector3(0, yaw, 0), time * 0.08)
-	tw.tween_property(self, "global_position", pad, time * 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_callback(func() -> void: landed.emit())
+func _process(dt: float) -> void:
+	if dt <= 0.0: return
+	_t += dt
+	if _main: _main.rotate_object_local(Vector3.UP, dt * rotor * 24.0)
+	if _tail: _tail.rotate_object_local(Vector3.RIGHT, dt * rotor * 55.0)
+	if _blur: (_blur.material_override as StandardMaterial3D).albedo_color.a = clampf((rotor - 0.4) * 0.8, 0.0, 0.32)
+	for b in _beacons: b.emission_energy_multiplier = 6.0 if fmod(_t, 1.1) < 0.12 else 0.2
+	if _snd: _snd.pitch_scale = 0.6 + 0.4 * rotor
+	# ladder: ropes / rungs to the unrolled length; it trails behind the acceleration like a pendulum
+	var L := clampf(ladder_len, 0.0, MAX_LEN)
+	for r in _ropes: r.visible = L > 0.05; r.scale.y = maxf(L, 0.01); r.position.y = -L * 0.5
+	_rungs.multimesh.visible_instance_count = int(L / RUNG)
+	var v := (global_position - _last_p) / dt; _last_p = global_position
+	var a := (v - _last_v) / dt; _last_v = v
+	a = a.limit_length(25.0)
+	var loc := global_basis.inverse() * (a + v * 0.12)                    # drag from air speed keeps it trailing
+	var tgt := Vector2(clampf(atan2(loc.x, 9.8), -0.6, 0.6), clampf(-atan2(loc.z, 9.8), -0.6, 0.6))
+	var k := 9.8 / maxf(2.0, L * 0.5)                                        # a longer ladder swings slower
+	_swing_v += ((tgt - _swing) * k - _swing_v * 1.6) * dt
+	_swing += _swing_v * dt
+	ladder.rotation = Vector3(_swing.y, 0, _swing.x)
+	# downwash dust where the rotor wash meets the ground (within 14 m)
+	var on := false
+	if rotor > 0.5 and is_inside_tree():
+		var sp := get_world_3d().direct_space_state
+		var hit := sp.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3(0, -0.5, 0), global_position - Vector3(0, 14, 0)))
+		if not hit.is_empty(): on = true; _dust.global_position = hit["position"] + Vector3(0, 0.2, 0)
+	_dust.emitting = on
 
-## up, nose down, away over `to`, the rotor spinning on
-func lift_off(to: Vector3, time := 6.0) -> void:
-	var up := global_position + Vector3(0, 7.0, 0)
-	var tw := create_tween()
-	tw.tween_property(self, "global_position", up, time * 0.3).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(self, "rotation:x", deg_to_rad(-14.0), time * 0.15)
-	tw.tween_property(self, "global_position", to, time * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func() -> void: gone.emit())
+## the rotor: a low beat of the blades (11 slaps a second) over a turbine whine, one seamless second
+static func rotor_sound() -> AudioStreamWAV:
+	if _rotor_wav: return _rotor_wav
+	var rate := 22050; var n := rate
+	var data := PackedByteArray(); data.resize(n * 2)
+	var lp := 0.0; var lp2 := 0.0
+	var seed_ := 12345
+	for i in n:
+		var t := float(i) / rate
+		seed_ = (seed_ * 1103515245 + 12345) & 0x7fffffff
+		var noise := float(seed_) / 0x7fffffff * 2.0 - 1.0
+		lp += (noise - lp) * 0.06; lp2 += (lp - lp2) * 0.2
+		var ph := fmod(t * 11.0, 1.0)
+		var slap := exp(-ph * 9.0)
+		var s := lp2 * (0.35 + 2.2 * slap) + sin(TAU * 55.0 * t) * 0.25 * slap + sin(TAU * 1760.0 * t) * 0.025 + sin(TAU * 2640.0 * t) * 0.012
+		var v := int(clampf(s * 0.9, -1.0, 1.0) * 32767.0)
+		if v < 0: v += 65536
+		data[i * 2] = v & 0xFF; data[i * 2 + 1] = (v >> 8) & 0xFF
+	var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = rate; w.data = data
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_begin = 0; w.loop_end = n
+	_rotor_wav = w; return w

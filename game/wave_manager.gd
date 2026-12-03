@@ -115,7 +115,12 @@ func _process(dt: float) -> void:
 			if _alive <= 0 and _boss_due <= 0:
 				Controls.points += CLEAR_BONUS
 				if Net.game: Net.game.earn(CLEAR_BONUS)
-				_start_prep()
+				if Controls.wave_mode > 0 and _wave + 1 >= Controls.wave_mode:
+					_state = "done"                  # the last wave: main plays the rescue (RescueEscape), then the result
+					Controls.cleared = true
+					Controls.prep_left = -1.0
+				else:
+					_start_prep()
 
 func _spawn_one() -> void:
 	var cur: Dictionary = wave_def(_wave)

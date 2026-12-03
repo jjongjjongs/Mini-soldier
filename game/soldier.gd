@@ -278,6 +278,8 @@ func _process(dt: float) -> void:
 	_retarget()
 	if _windup:
 		_apply_windup()
+	if hang:
+		_apply_hang()
 	_throw_t = maxf(0.0, _throw_t - dt)
 	_update_gun()
 	if _ap == null or _dead: return
@@ -596,7 +598,7 @@ func _update_gun() -> void:
 	_aim_b = move_toward(_aim_b, 1.0 if _aiming else 0.0, dt * 6.0)
 	_kick = move_toward(_kick, 0.0, dt * (4.0 if _wdef.get("kind", "") == "knife" else (1.0 / float(_wdef["swing"]) if _wdef.has("swing") else 9.0)))
 	var throwing := _windup or _throw_t > 0.0
-	var show := not _dead and not throwing
+	var show := not _dead and not throwing and not hang
 	_gun.visible = visible and show and not fp_gun
 	if show:
 		_pose_weapon()
@@ -936,6 +938,18 @@ func _point_bone(b: int, c: int, dir_s: Vector3) -> void:
 func _apply_windup() -> void:
 	_aim_bone("UpperArm.R", "LowerArm.R", Vector3(0.25, 0.25, 1.0))
 	_aim_bone("LowerArm.R", "Hand.R", Vector3(0.0, 1.0, 0.45))
+
+## hanging on a rope ladder: both arms up gripping a rung over the head, the gun put away
+var hang := false
+func set_hang(on: bool) -> void:
+	hang = on
+	_base = "?"
+
+func _apply_hang() -> void:
+	for sd in [["L", -1.0], ["R", 1.0]]:
+		var s: String = sd[0]; var x: float = sd[1]
+		_aim_bone("UpperArm." + s, "LowerArm." + s, Vector3(0.55 * x, 0.85, -0.6))
+		_aim_bone("LowerArm." + s, "Hand." + s, Vector3(0.12 * x, 1.0, -0.5))
 
 func _aim_bone(bone: String, child: String, dir_s: Vector3) -> void:
 	var b := _tgt.find_bone(bone)

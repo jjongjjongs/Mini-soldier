@@ -7,6 +7,7 @@ var cam: Camera3D
 var _wave_lbl: Label
 var _pts_lbl: Label
 var _hp_fill: ColorRect
+var _escaped := false
 const HP_W := 360.0
 
 func _ready() -> void:
@@ -78,7 +79,12 @@ func _build_camera() -> void:
 	add_child(cam)
 
 func _process(_dt: float) -> void:
-	if player:
+	if Controls.cleared and not _escaped and Controls.wave_total > 0 and not Controls.game_over and player:
+		_escaped = true
+		var b: Rect2 = _map.get("bounds", Rect2())
+		set_meta("centre", Vector3(b.get_center().x, 0, b.get_center().y) if b.size != Vector2.ZERO else Vector3.ZERO)
+		RescueEscape.start(self, player, cam)
+	if player and not RescueEscape.active:
 		CamRig.follow(cam, player)
 	if _pts_lbl:
 		_pts_lbl.text = "◆ %d" % Controls.points
