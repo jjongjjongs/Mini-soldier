@@ -15,18 +15,18 @@ func _process(dt: float) -> void:
 	match phase:
 		0:
 			d.banner.text = "보스 처치!"; d.sub.text = "구조 헬기가 옵니다 · 헬기장으로!"
-			_cam(B.call(-30, -4.5, 8.2), B.call(5, 10, 9))
+			_cam(B.call(-38, 4.5, 10.5), B.call(5, 10, 9))
 			if t > 0.4: phase = 1; d.heli.fly_in(B.call(70, 70, 34), pad, deg_to_rad(90.0), 9.0); d.heli.landed.connect(func() -> void: phase = 3; t = 0.0)
 		1:
 			d.sol.drive(0.0, true)
 			if t > 3.0: d.banner.text = ""; d.sub.text = ""
 			# a wide shot from the deck: the heli crosses the gorge
-			_cam(B.call(-30, -4.5, 8.2), d.heli.global_position.lerp(pad, 0.35) + Vector3(0, 1, 0))
+			_cam(B.call(-38, 4.5, 10.5), d.heli.global_position.lerp(pad, 0.35) + Vector3(0, 1, 0))
 			if t > 6.0: phase = 2
 		2:
-			_cam(B.call(-20, 9, 7.5), d.heli.global_position + Vector3(0, -1.5, 0))     # low by the pad as it comes down
+			_cam(B.call(-17, 4.5, 7.4), d.heli.global_position + Vector3(0, -1.5, 0))     # low by the pad as it comes down
 		3:
-			_cam(B.call(-20, 9, 7.5), pad + Vector3(0, 2.0, 0))
+			_cam(B.call(-17, 4.5, 7.4), pad + Vector3(0, 2.0, 0))
 			if t > 0.3 and t < 0.4: d.heli.door(true)
 			if t > 0.9: phase = 4; t = 0.0; run_from = d.sol.global_position
 		4:                                                     # run to the door
@@ -35,16 +35,16 @@ func _process(dt: float) -> void:
 			if to.length() > 0.3:
 				d.sol.global_position += to.normalized() * minf(to.length(), dt * 5.0)
 				d.sol.rotation.y = atan2(-to.x, -to.z); d.sol.drive(1.0, false)
-			_cam(B.call(-22.5, 4.6, 9.2), d.heli.global_position + Vector3(0, 1.2, 0))
+			_cam(B.call(-8.5, 4.8, 8.2), d.heli.global_position + Vector3(0, 1.2, 0))
 			if to.length() <= 0.3 or t > 3.5:
 				phase = 5; t = 0.0
 		5:
 			d.sol.visible = t < 0.25
 			if t > 0.6 and t < 0.7: d.heli.door(false)
 			if t > 1.2: phase = 6; t = 0.0; d.heli.lift_off(B.call(-120, -60, 60), 7.0)
-			_cam(B.call(-22.5, 4.6, 9.2), d.heli.global_position + Vector3(0, 1.2, 0))
+			_cam(B.call(-8.5, 4.8, 8.2), d.heli.global_position + Vector3(0, 1.2, 0))
 		6:
-			_cam(B.call(-24, 7, 7.0), d.heli.global_position + Vector3(0, 1, 0))
+			_cam(B.call(-9, 5, 7.0), d.heli.global_position + Vector3(0, 1, 0))
 			if t > 3.0: d.banner.text = "탈출 성공"; d.sub.text = "10 웨이브 클리어 · 보스 3 처치 · ◆350"
 			if t > 5.0: d.fade.color.a = minf(1.0, (t - 5.0) / 1.5)
 			if t > 7.0: d.quit()
