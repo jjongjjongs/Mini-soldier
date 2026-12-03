@@ -16,14 +16,27 @@ static func _solid_mat(c: Color, emit := 0.0) -> StandardMaterial3D:
 # ------------------------------------------------------------------ 전기톱
 ## the bar biting into a zombie: hot sparks off the chain, gore chunks and a dark spray
 static func saw_bite(parent: Node, pos: Vector3, dir: Vector3) -> void:
-	FxCos.burst(parent, pos, {"n": 18, "life": 0.35, "size": 0.07, "dir": (dir * -0.4 + Vector3.UP).normalized(), "spread": 55.0,
-		"vel": Vector2(3.0, 7.0), "grav": Vector3(0, -12, 0), "scale": Vector2(0.4, 1.0),
+	FxCos.pop(parent, pos, Color(1.0, 0.75, 0.35), 1.4, 0.05)
+	FxCos.burst(parent, pos, {"n": 32, "life": 0.4, "size": 0.09, "dir": (dir * -0.5 + Vector3.UP).normalized(), "spread": 60.0,
+		"vel": Vector2(4.0, 9.0), "grav": Vector3(0, -12, 0), "scale": Vector2(0.5, 1.2),
 		"ramp": FxCos.ramp([Color(1, 1, 0.85, 1), Color(1.0, 0.75, 0.25, 1), Color(1.0, 0.4, 0.1, 0.0)])})
-	FxCos.burst(parent, pos, {"n": 10, "life": 0.6, "size": 0.06, "mesh": _box_mesh(Vector3.ONE * 0.06), "mat": _solid_mat(Color(0.28, 0.42, 0.16)),
-		"dir": (-dir + Vector3.UP * 0.8).normalized(), "spread": 50.0, "vel": Vector2(2.0, 4.5), "grav": Vector3(0, -14, 0), "rot": true, "spin": 400.0})
-	FxCos.burst(parent, pos, {"n": 8, "life": 0.45, "size": 0.35, "mat": FxCos.glow_mat("glow", false), "dir": -dir, "spread": 40.0,
-		"vel": Vector2(1.0, 2.5), "grav": Vector3(0, -3, 0), "scale": Vector2(0.6, 1.3),
-		"ramp": FxCos.ramp([Color(0.35, 0.05, 0.04, 0.85), Color(0.25, 0.04, 0.03, 0.0)])})
+	FxCos.burst(parent, pos, {"n": 12, "life": 0.6, "size": 0.045, "mesh": _box_mesh(Vector3.ONE * 0.045), "mat": _solid_mat(Color(0.28, 0.42, 0.16)),
+		"dir": (dir * 0.6 + Vector3.UP).normalized(), "spread": 70.0, "vel": Vector2(2.5, 5.0), "grav": Vector3(0, -14, 0), "rot": true, "spin": 400.0})
+	FxCos.burst(parent, pos, {"n": 5, "life": 0.35, "size": 0.22, "mat": FxCos.glow_mat("glow", false), "dir": (dir + Vector3.UP * 0.6).normalized(), "spread": 40.0,
+		"vel": Vector2(1.5, 3.0), "grav": Vector3(0, -6, 0), "scale": Vector2(0.6, 1.2),
+		"ramp": FxCos.ramp([Color(0.55, 0.06, 0.05, 0.75), Color(0.3, 0.04, 0.03, 0.0)])})
+
+## the running chain: a hot orange shimmer along the bar (a thin additive box on the blade, flickers while it runs)
+## (model space: the bar runs along +x from 0.08 to 0.54, chain on the top / bottom edges)
+static func saw_chain(model: Node3D) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _box_mesh(Vector3(0.47, 0.085, 0.022))
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(1.0, 0.55, 0.15, 0.35); mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	model.add_child(mi); mi.position = Vector3(0.31, 0, 0)
+	return mi
 
 ## exhaust puff + chain flicker while it idles / revs (spawned at the engine every ~0.15 s)
 static func saw_smoke(parent: Node, pos: Vector3) -> void:

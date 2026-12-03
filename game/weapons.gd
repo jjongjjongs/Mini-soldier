@@ -60,7 +60,7 @@ const W := {
 		"mag": 20, "reload": 2.5, "spread": [0.0, 0.0], "bloom": 0.0, "kick": 1.0, "speed": 0.92, "range": 16.0, "chain": 5, "jump": 4.5, "falloff": 0.85, "stun": 0.7,
 		"desc": "번개가 최대 5마리에게 연쇄. 맞은 좀비는 잠깐 감전돼 멈춤.", "bars": [8, 4, 8, 2, 6, 6]},
 	"chainsaw": {"name": "전기톱", "cls": "근접", "slot": 2, "melee": true, "saw": true, "zombie": true, "dmg": [12, 12], "back": 12,
-		"interval": 0.08, "range": 2.2, "arc": 40.0, "hits": 4, "speed": 0.9, "mag": 0,
+		"interval": 0.08, "range": 1.9, "arc": 40.0, "hits": 4, "speed": 0.9, "mag": 0,
 		"desc": "누르고 있는 동안 앞의 좀비 여러 마리를 계속 갈아버림.", "bars": [7, 10, 0, 0, 6, 0]},
 	"minigun": {"name": "미니건", "cls": "특수", "slot": 0, "zombie": true, "spin": 0.6, "dmg": [14, 18], "rpm": 1500, "auto": true,
 		"mag": 200, "reload": 4.0, "spread": [2.0, 6.0], "bloom": 0.15, "kick": 0.25, "speed": 0.7,

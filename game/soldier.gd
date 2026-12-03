@@ -533,7 +533,7 @@ const WEAPONS := {
 	"nailgun":  {"len": 0.27, "kind": "pistol", "grip": [0.17, -0.03], "fp": 1.2},    # 네일건 (sized from the hand)
 	"xbow":     {"len": 0.78, "kind": "long",   "butt": [0.00, -0.05], "grip": [0.31, -0.09], "fore": [0.69, -0.07], "fp": 0.8},   # 폭발 석궁
 	"tesla":    {"len": 0.80, "kind": "long",   "butt": [0.00, -0.01], "grip": [0.21, -0.10], "fore": [0.67, -0.09], "vfore": true, "fp": 0.62},   # 테슬라 건
-	"chainsaw": {"len": 0.86, "kind": "long",   "butt": [0.01, -0.03], "grip": [0.06, -0.01], "fore": [0.40, 0.10], "vfore": true, "fp": 0.8},    # 전기톱 (rear handle + top wrap handle)
+	"chainsaw": {"len": 1.3, "kind": "long",   "butt": [0.01, -0.03], "grip": [0.06, -0.01], "fore": [0.40, 0.10], "vfore": true, "fp": 0.85, "hip": [0.26, 0.10], "fpg": [0.21, -0.25, -0.24], "fpr": [12.0, 24.0, -12.0]},    # 전기톱 (rear handle + top wrap handle)
 	"minigun":  {"len": 0.95, "kind": "long",   "butt": [0.00, -0.01], "grip": [0.10, -0.11], "fore": [0.32, 0.14], "vfore": true, "fp": 0.75},   # 미니건 (carry handle on top)
 	"cryo":     {"len": 0.76, "kind": "long",   "butt": [0.00, -0.01], "grip": [0.27, -0.13], "fore": [0.67, -0.12], "vfore": true, "fp": 0.8},    # 냉동총
 	"glauncher": {"len": 0.76, "kind": "long",  "butt": [0.00, -0.01], "grip": [0.30, -0.08], "fore": [0.74, -0.07], "vfore": true, "fp": 0.8},   # 유탄발사기
@@ -667,8 +667,14 @@ func _pose_weapon() -> void:
 	var k := ease(_aim_b, -1.8)
 	if kind == "long":
 		var pitch := deg_to_rad(lerpf(-READY_PITCH, 0.0, k) + 4.0 * _kick)
-		var basis := Basis(Vector3.RIGHT, pitch)
 		var pocket := sh_r + Vector3(-0.06, lerpf(-0.05, -0.01, k), -0.04) + pocket_off + Vector3(0, 0, 0.04 * _kick)
+		if _wdef.has("hip"):
+			# carried at the hip (전기톱): rear handle by the right hip, the bar out level in front, nearly level at
+			# ready too; sawing = a small forward push
+			var hp: Array = _wdef["hip"]
+			pitch = deg_to_rad(lerpf(-12.0, -4.0, k) + 3.0 * _kick)
+			pocket = sh_r + Vector3(-0.08, -float(hp[0]), -float(hp[1]) - 0.05 * _kick) + pocket_off
+		var basis := Basis(Vector3.RIGHT, pitch)
 		_gun_s = Transform3D(basis, pocket - basis * _anchor("butt"))
 	elif kind == "pistol":
 		# isosceles (both arms forward, a triangle): aiming = arms almost straight at eye-line height,

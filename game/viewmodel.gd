@@ -157,6 +157,9 @@ func _process(dt: float) -> void:
 	var cam := get_parent() as Camera3D
 	# where the right hand holds the grip (camera space) per weapon kind
 	var pose: Dictionary = POSE[_kind]
+	if _wdef.has("fpg"):                   # a weapon held its own way (전기톱: low at the hip, the bar angled in across the view)
+		pose = pose.duplicate()
+		pose["grip"] = Vector3(_wdef["fpg"][0], _wdef["fpg"][1], _wdef["fpg"][2]); pose["rot"] = Vector3(_wdef["fpr"][0], _wdef["fpr"][1], _wdef["fpr"][2])
 	var grip: Vector3 = pose["grip"]
 	# walk bob
 	var hs := Vector2(player.velocity.x, player.velocity.z).length()
