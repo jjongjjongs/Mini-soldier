@@ -34,6 +34,9 @@ var _custom := ""                  # a course made in 제작 · 맵 (시작 · �
 var _reached := {}                 # custom: checkpoints already reached (index -> true)
 var _ground_fall := false          # custom: the course is up in the air -> touching the ground counts as a fall
 var _start_r := 4.0
+var _tower := false                # 점프맵 2 「시계탑」: built from the 제작 pieces, played like a made course, paid like a built-in one
+var _kill_y := KILL_Y
+var _kill_cd := 0.0
 
 func _ready() -> void:
 	var d := MapCustom.def_of(Controls.sel_map)
@@ -41,12 +44,19 @@ func _ready() -> void:
 		_custom = Controls.sel_map
 		MapBuilder.build(_custom, self)
 		_from_pieces()
+	elif Controls.sel_map == "jump2":
+		_tower = true
+		JumpPiece.reset()
+		_env2()
+		_course2()
+		_from_pieces()
+		_kill_y = -2.0
 	else:
 		Controls.sel_map = "jump1"
 		_env()
 		_course()
 	player = PlayerBody.new()
-	player.position = (_cps[0][0] as Vector3) + Vector3(0, 1.0, 0) if _custom != "" else Vector3(0, 1.0, 2.0)
+	player.position = (_cps[0][0] as Vector3) + Vector3(0, 1.0, 0) if (_custom != "" or _tower) else Vector3(0, 1.0, 2.0)
 	add_child(player)
 	cam = Camera3D.new(); cam.fov = 65.0; cam.current = true
 	add_child(cam)
@@ -157,6 +167,132 @@ func _course() -> void:
 	top.mesh = tc; top.material_override = _mat(COL["gold"], 0.3); top.position = _goal + Vector3(0, 0.06, 0); add_child(top)
 	_sign(_goal + Vector3(0, 4.2, 0), "FINISH", Color("ffe08a"), 70)
 
+# ---------------------------------------------------------------- 점프맵 2 「시계탑」
+## round a clock tower over a lava sea, then up its wall to the bell. Every gimmick is a 제작 · 맵 piece (JumpPiece),
+## so the same things work in courses people make. Stages: 톱니바퀴 · 빨간 바닥 · 회전 막대 · 깜빡이 · 거꾸로 컨베이어 +
+## 진자 · 탑 벽 오르기; a checkpoint after each.
+const T2 := {"pad": Color("ff9a3c"), "pad2": Color("f4efe6"), "tower": Color("b49a84"), "roof": Color("6b4a3a")}
+const T2_R := 17.0                 # the ring the first five stages run round
+const T2_TOWER := 6.0
+var _t2_ang := 0.0                 # cursor round the ring (radians) and the half length of the last thing placed
+var _t2_half := 0.0
+var _t2_path: Array = []           # (checks) every surface to land on, in order: [centre top, half reach]
+
+func _env2() -> void:
+	var we := WorldEnvironment.new(); var e := Environment.new()
+	var sky := Sky.new(); var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color("3a5fa8"); sm.sky_horizon_color = Color("f0b07a")
+	sm.ground_horizon_color = Color("f0b07a"); sm.ground_bottom_color = Color("5a1a08")
+	sky.sky_material = sm; e.sky = sky; e.background_mode = Environment.BG_SKY
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color("c8b0a0"); e.ambient_light_energy = 0.55
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.fog_enabled = true; e.fog_light_color = Color("e8a070"); e.fog_density = 0.004; e.fog_sky_affect = 0.0
+	we.environment = e; add_child(we)
+	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-40, -60, 0); sun.light_color = Color("ffe2c0")
+	sun.light_energy = 1.05; sun.shadow_enabled = true; add_child(sun)
+	var lava := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(400, 400); lava.mesh = pm
+	var lm := _mat(Color("c8360c"), 0.9); lm.roughness = 0.3; lava.material_override = lm; lava.position = Vector3(0, -3.5, 0); add_child(lava)
+	for i in 30:                                   # cooled crust floating on it
+		var m := MeshInstance3D.new(); var cb := CylinderMesh.new(); var r := randf_range(1.5, 4.5); cb.top_radius = r; cb.bottom_radius = r * 1.1; cb.height = 0.3
+		m.mesh = cb; m.material_override = _mat(Color("3a2420")); var a := randf() * TAU; var d := randf_range(26.0, 90.0)
+		m.position = Vector3(cos(a) * d, -3.4, sin(a) * d); add_child(m)
+
+func _t2_at(ang: float, r: float, y: float) -> Vector3: return Vector3(cos(ang) * r, y, sin(ang) * r)
+## the next thing round the ring: half its length along the way and the gap before it -> its angle
+func _t2_next(half: float, gap: float) -> float:
+	_t2_ang += (_t2_half + gap + half) / T2_R; _t2_half = half
+	return _t2_ang
+func _t2_yaw(ang: float) -> float: return -(rad_to_deg(ang) + 90.0)      # a piece's local x along the way round
+func _t2_piece(id: String, at: Vector3, yaw: float, extra := {}) -> Node3D:
+	var o := [id, at.x, at.y, at.z, yaw, 1.0, "", 1] + JumpPiece.extra(id)
+	for k in extra: o[int(k)] = extra[k]
+	var n := MapKit.make(o); add_child(n)
+	var tops := {"jp_gear": [0.45, 1.75], "jp_spin": [0.0, 3.2], "jp_blink": [0.4, 1.0], "jp_conv": [0.4, 3.0], "jp_check": [0.3, 1.5], "jp_start": [0.3, 1.5], "jp_goal": [0.3, 1.5]}
+	if tops.has(id): _t2_path.append([at + Vector3(0, tops[id][0], 0), float(tops[id][1]), id])
+	return n
+func _t2_pad(top: Vector3, size: Vector3, c: Color, ang: float) -> void:
+	var r := _block(top, size, c); (r[0] as Node3D).rotation.y = deg_to_rad(_t2_yaw(ang))
+	_t2_path.append([top, maxf(size.x, size.z) * 0.5 if size.x > 2.0 else size.x * 0.5, "pad"])
+
+func _course2() -> void:
+	# the tower: solid, windows, a clock face toward the start, a roof with the bell on top
+	var top_y := 17.3
+	var tw := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = T2_TOWER; cy.bottom_radius = T2_TOWER + 0.4; cy.height = top_y + 4.0
+	tw.mesh = cy; tw.material_override = _mat(T2["tower"]); tw.position = Vector3(0, (top_y - 4.0) * 0.5, 0); add_child(tw)
+	var tb := StaticBody3D.new(); var tcs := CollisionShape3D.new(); var tsh := CylinderShape3D.new(); tsh.radius = T2_TOWER; tsh.height = top_y + 4.0
+	tcs.shape = tsh; tb.add_child(tcs); tb.position = tw.position; add_child(tb)
+	for k in 16:
+		var a := TAU * k / 16.0; var w := MeshInstance3D.new(); var wb := BoxMesh.new(); wb.size = Vector3(0.7, 1.3, 0.2); w.mesh = wb
+		w.material_override = _mat(Color("2a1c18")); w.position = _t2_at(a, T2_TOWER + 0.05, 3.0 + (k % 4) * 3.5); w.rotation.y = -a + PI * 0.5; add_child(w)
+	var face := MeshInstance3D.new(); var fc := CylinderMesh.new(); fc.top_radius = 3.0; fc.bottom_radius = 3.0; fc.height = 0.25; face.mesh = fc
+	face.material_override = _mat(Color("f3ead8")); face.rotation_degrees = Vector3(90, 0, 0); face.position = Vector3(0, top_y - 4.0, T2_TOWER + 0.1); add_child(face)
+	for hand in [[0.18, 2.2, 0.0], [0.14, 1.6, 1.9]]:
+		var h := MeshInstance3D.new(); var hb := BoxMesh.new(); hb.size = Vector3(hand[0], hand[1], 0.08); h.mesh = hb; h.material_override = _mat(Color("221a16"))
+		h.position = face.position + Vector3(0, 0, 0.18); h.rotation.z = hand[2]; h.translate_object_local(Vector3(0, hand[1] * 0.45, 0)); add_child(h)
+	var roof := MeshInstance3D.new(); var rc := CylinderMesh.new(); rc.top_radius = T2_TOWER + 0.5; rc.bottom_radius = T2_TOWER + 0.5; rc.height = 0.5
+	roof.mesh = rc; roof.material_override = _mat(T2["roof"]); roof.position = Vector3(0, top_y - 0.25, 0); add_child(roof)
+	# ---- start
+	_t2_ang = 0.0; _t2_half = 3.5
+	_t2_pad(_t2_at(0.0, T2_R, 0.0), Vector3(7.0, 1.0, 7.0), Color("e9e4d8"), 0.0)
+	_t2_piece("jp_start", _t2_at(0.0, T2_R, 0.0), _t2_yaw(0.0))
+	_sign(_t2_at(0.0, T2_R + 2.5, 3.2), "시계탑 · START", Color("ffe2b8"), 60)
+	var top := 0.0
+	# ---- ① 톱니바퀴: four turning cogs, a little higher each
+	for k in 4:
+		var a := _t2_next(1.8, 1.25); top += 0.35
+		_t2_piece("jp_gear", _t2_at(a, T2_R, top - 0.45), 0.0, {8: k % 2, 9: 7.0 - k})
+	_sign(_t2_at(_t2_ang - 0.25, T2_R, top + 3.0), "① 톱니바퀴", Color("ffd27a"), 48)
+	top += 0.3; var a1 := _t2_next(1.5, 1.3); _t2_piece("jp_check", _t2_at(a1, T2_R, top - 0.3), _t2_yaw(a1))
+	# ---- ② 빨간 바닥: strips across the pads - land before / after them
+	for pd in [[3.8, [0.0]], [2.2, []], [4.6, [-1.1, 1.1]], [2.2, []], [3.8, [0.0]]]:
+		var L: float = pd[0]; var a := _t2_next(L * 0.5, 1.45); top += 0.35
+		_t2_pad(_t2_at(a, T2_R, top), Vector3(L, 0.6, 2.4), T2["pad"], a)
+		for off in pd[1]:
+			var ak := a + float(off) / T2_R
+			_t2_piece("jp_kill", _t2_at(ak, T2_R, top), -rad_to_deg(ak), {})
+	_sign(_t2_at(_t2_ang - 0.35, T2_R, top + 3.0), "② 빨간 바닥 (닿으면 체크포인트로)", Color("ff9a80"), 44)
+	top += 0.3; var a2 := _t2_next(1.5, 1.4); _t2_piece("jp_check", _t2_at(a2, T2_R, top - 0.3), _t2_yaw(a2))
+	# ---- ③ 회전 막대: two decks, a bar sweeping round each
+	for k in 2:
+		var a := _t2_next(3.2, 1.35); top += 0.4
+		_t2_piece("jp_spin", _t2_at(a, T2_R, top), 0.0, {8: k % 2, 9: 3.2 - k * 0.4})
+	_sign(_t2_at(_t2_ang - 0.2, T2_R, top + 3.2), "③ 회전 막대 (뛰어넘기)", Color("8ff6ef"), 44)
+	top += 0.3; var a3 := _t2_next(1.5, 1.35); _t2_piece("jp_check", _t2_at(a3, T2_R, top - 0.3), _t2_yaw(a3))
+	# ---- ④ 깜빡이: pink and blue swap every 1.4 s
+	for k in 6:
+		var a := _t2_next(1.0, 1.45); top += 0.2
+		_t2_piece("jp_blink", _t2_at(a, T2_R, top - 0.4), _t2_yaw(a), {8: k % 2, 9: 1.4})
+	_sign(_t2_at(_t2_ang - 0.3, T2_R, top + 3.0), "④ 깜빡이 발판 (분홍 ↔ 파랑)", Color("ffa6d2"), 44)
+	top += 0.3; var a4 := _t2_next(1.5, 1.4); _t2_piece("jp_check", _t2_at(a4, T2_R, top - 0.3), _t2_yaw(a4))
+	# ---- ⑤ 거꾸로 컨베이어 + 진자: two belts pushing back, a weight swinging along each
+	for k in 2:
+		var a := _t2_next(3.0, 0.9 if k == 0 else 0.02)
+		_t2_piece("jp_conv", _t2_at(a, T2_R, top - 0.4), _t2_yaw(a), {8: 1, 9: 2.0})
+		_t2_piece("jp_pend", _t2_at(a, T2_R, top), _t2_yaw(a), {9: 2.4 + k * 0.5, 12: 50.0})
+	_sign(_t2_at(_t2_ang - 0.2, T2_R, top + 7.2), "⑤ 거꾸로 컨베이어 + 진자", Color("d0d4ff"), 44)
+	top += 0.3; var a5 := _t2_next(1.5, 0.9); _t2_piece("jp_check", _t2_at(a5, T2_R, top - 0.3), _t2_yaw(a5))
+	# ---- ⑥ 탑 벽 오르기: in toward the tower, then ledges round its wall up to the roof
+	var cur := _t2_at(a5, T2_R, top); var ang := a5
+	for r in [14.6, 12.2, 9.8]:
+		ang += 0.12; top += 0.45
+		var p := _t2_at(ang, r, top); _t2_pad(p, Vector3(1.8, 0.5, 1.8), T2["pad2"], ang); cur = p
+	var lr := T2_TOWER + 1.1
+	var first_ledge := true
+	while top < top_y - 0.9:
+		ang += 0.16 if first_ledge else (1.5 + 1.35) / lr; top += 0.72; first_ledge = false
+		_t2_pad(_t2_at(ang, lr, top), Vector3(1.5, 0.4, 2.0), T2["pad2"] if int(top * 10) % 2 == 0 else T2["pad"], ang)
+	_sign(_t2_at(ang - 0.6, lr + 1.5, top + 2.6), "⑥ 탑 벽 오르기", Color.WHITE, 44)
+	# ---- the goal on the roof, by the bell
+	var ga := ang + 0.7
+	_t2_piece("jp_goal", _t2_at(ga, 2.8, top_y), _t2_yaw(ga))
+	var bell := MeshInstance3D.new(); var bm := CylinderMesh.new(); bm.top_radius = 0.6; bm.bottom_radius = 1.2; bm.height = 1.6; bell.mesh = bm
+	bell.material_override = _mat(COL["gold"], 0.6); bell.position = Vector3(0, top_y + 3.4, 0); add_child(bell)
+	for k in 4:
+		var po := MeshInstance3D.new(); var pb := BoxMesh.new(); pb.size = Vector3(0.25, 4.4, 0.25); po.mesh = pb; po.material_override = _mat(T2["roof"])
+		po.position = _t2_at(TAU * k / 4.0 + PI * 0.25, 2.0, top_y + 2.2); add_child(po)
+	var cap := MeshInstance3D.new(); var cb := BoxMesh.new(); cb.size = Vector3(3.4, 0.3, 3.4); cap.mesh = cb; cap.material_override = _mat(T2["roof"]); cap.position = Vector3(0, top_y + 4.5, 0); add_child(cap)
+	_sign(Vector3(0, top_y + 6.0, 0), "FINISH · 종", Color("ffe08a"), 66)
+
 ## a 제작 · 맵 course: start / checkpoints / goal from its pads (the moving, bouncing and crumbling pads run themselves)
 func _from_pieces() -> void:
 	var start: JumpPiece = null; var checks := []; var goal: JumpPiece = null
@@ -198,8 +334,18 @@ func _custom_reward(first: bool, new_best: bool) -> Array:
 	var n := int(runs.get(_custom, 0)) + 1; runs[_custom] = n
 	var r := clampi(roundi(8.0 + _course_len * 0.25 + 4.0 * (_cps.size() - 1)), 10, 45)
 	var why := "코스 %dm · 체크포인트 %d" % [roundi(_course_len), _cps.size() - 1]
+	# 골 보상 등급: what the maker chose, as far as the course's difficulty backs it (and a real run: 20 s or more)
+	var tier := 0
+	var objs: Array = MapCustom.def_of(_custom).get("objs", [])
+	for o in objs:
+		if String(o[0]) == "jp_goal": tier = int(JumpPiece.pv(o, 8, 0))
+	var dif := JumpPiece.difficulty(objs)
+	tier = mini(tier, int(dif["max"]))
+	if _t < 20.0: tier = 0
+	var mult: float = JumpPiece.TIERS[tier][1]
+	if tier > 0: r = roundi(r * mult); why += " · %s ×%s" % [JumpPiece.TIERS[tier][0], str(mult)]
 	if n > 3: r = maxi(1, r / 5); why += " · 오늘 %d번째 완주 (4번째부터 1/5)" % n
-	if first: r += 30; why += " · 첫 완주 +30"
+	if first: r += roundi(30 * mult); why += " · 첫 완주 +%d" % roundi(30 * mult)
 	elif new_best: r += 10; why += " · 기록 경신 +10"
 	var room := JC_DAY_CAP - int(Profile._d.get("jc_coins", 0))
 	if r > room: r = maxi(0, room); why += " · 오늘 만든 코스 코인 한도(%d) 도달" % JC_DAY_CAP
@@ -251,7 +397,7 @@ func _physics_process(dt: float) -> void:
 	if _t < 0.0 and (absf(p.x - s0.x) > _start_r or absf(p.z - s0.z) > _start_r): _t = 0.0
 	if _t >= 0.0: _t += dt
 	# custom course: any checkpoint not reached yet (in whatever order it was built)
-	if _custom != "":
+	if _custom != "" or _tower:
 		for i in range(1, _cps.size()):
 			if _reached.has(i): continue
 			var cp: Array = _cps[i]; var ct: Vector3 = cp[0]
@@ -260,19 +406,23 @@ func _physics_process(dt: float) -> void:
 		if _ground_fall and on_floor and p.y < 0.4 and _t >= 0.0:      # (course in the air: the ground is "fallen")
 			_falls += 1; _respawn()
 	# checkpoints (checked by position every frame, so a fast run can't skip one)
-	for i in (range(_cp + 1, _cps.size()) if _custom == "" else []):
+	for i in (range(_cp + 1, _cps.size()) if (_custom == "" and not _tower) else []):
 		var cp: Array = _cps[i]
 		var ct: Vector3 = cp[0]
 		if absf(p.x - ct.x) <= cp[1].x and absf(p.z - ct.z) <= cp[1].y and p.y > ct.y - 0.3 and p.y < ct.y + 2.0:
 			_cp = i; _show_toast("✓ " + String(cp[2]).split(" · ")[0]); Sfx.play("reload")
 			for j in range(1, i + 1):           # signs of reached checkpoints go away (no overlap with the next)
 				if (_cps[j] as Array).size() > 3: (_cps[j][3] as Node3D).visible = false
-	# fall -> last checkpoint
-	if p.y < KILL_Y:
+	# 빨간 바닥 / fall -> last checkpoint
+	_kill_cd = maxf(0.0, _kill_cd - dt)
+	if JumpPiece.killed:
+		JumpPiece.killed = false
+		if not _done and _kill_cd <= 0.0: _falls += 1; _kill_cd = 0.5; _show_toast("빨간 바닥!"); _respawn()
+	if p.y < _kill_y:
 		_falls += 1
 		_respawn()
 	# finish
-	if Vector2(p.x - _goal.x, p.z - _goal.z).length() < (2.2 if _custom == "" else 1.6) and p.y > _goal.y - 0.3 and p.y < _goal.y + 2.5:
+	if Vector2(p.x - _goal.x, p.z - _goal.z).length() < (2.2 if (_custom == "" and not _tower) else 1.6) and p.y > _goal.y - 0.3 and p.y < _goal.y + 2.5:
 		_finish()
 
 func _respawn() -> void:
@@ -285,7 +435,7 @@ func _process(_dt: float) -> void:
 	if player: CamRig.follow(cam, player)
 	var stage := clampi(_cp + 1, 1, 5)
 	var best := float(Profile._d.get(_best_key(), 0.0))
-	if _hud and _custom != "":
+	if _hud and (_custom != "" or _tower):
 		_hud.text = "%s  ·  체크포인트 %d / %d  ·  낙하 %d" % [_fmt(maxf(_t, 0.0)), _reached.size(), _cps.size() - 1, _falls]
 		_sub.text = "최고 기록 %s  ·  떨어지면 마지막 체크포인트에서 다시 시작" % (_fmt(best) if best > 0.0 else "-")
 	elif _hud:
@@ -296,6 +446,7 @@ func _process(_dt: float) -> void:
 		_toast.modulate.a = clampf(_toast_t, 0.0, 1.0)
 
 func _best_key() -> String:
+	if _tower: return "best_jump2"
 	return "best_jump1" if _custom == "" else "best_jump_" + _custom
 
 func _fmt(s: float) -> String:
@@ -310,12 +461,19 @@ func _finish() -> void:
 	var first := best <= 0.0
 	var new_best := first or _t < best
 	if new_best: Profile._d[_best_key()] = _t; Profile.save()
-	# coins: 30 for a finish, +50 the first time, +20 for beating your best
+	# coins: 30 for a finish, +50 the first time, +20 for beating your best (시계탑: 60 / +150 / +40, +100 once with no fall)
 	var reward := 30 + (50 if first else 0) + (20 if new_best and not first else 0)
 	var why := ""
+	var bonus_txt := ("  (첫 완주 +50)" if first else ("  (기록 경신 +20)" if new_best else ""))
+	if _tower:
+		reward = 60 + (150 if first else 0) + (40 if new_best and not first else 0)
+		bonus_txt = ("  (첫 완주 +150)" if first else ("  (기록 경신 +40)" if new_best else ""))
+		if _falls == 0 and not bool(Profile._d.get("jump2_clean", false)):
+			Profile._d["jump2_clean"] = true; reward += 100; why = "한 번도 안 떨어지고 완주 +100"
+		Profile.save()
 	if _custom != "":
 		var cr := _custom_reward(first, new_best); reward = int(cr[0]); why = String(cr[1]); Profile.save()
-	Missions.record("미니게임 · 점프맵", "구름 계단" if _custom == "" else String(Workshop.get_item(_custom).get("name", "내 코스")), "완주 %s · 낙하 %d" % [_fmt(_t), _falls], true, "", reward)
+	Missions.record("미니게임 · 점프맵", ("시계탑" if _tower else "구름 계단") if _custom == "" else String(Workshop.get_item(_custom).get("name", "내 코스")), "완주 %s · 낙하 %d" % [_fmt(_t), _falls], true, "", reward)
 	Sfx.play("reload")
 	var layer := CanvasLayer.new(); layer.layer = 40; add_child(layer)
 	var bg := ColorRect.new(); bg.color = Color(0.02, 0.03, 0.05, 0.72); bg.set_anchors_preset(Control.PRESET_FULL_RECT); layer.add_child(bg)
@@ -323,7 +481,7 @@ func _finish() -> void:
 	v.position = Vector2(-260, -170); v.size = Vector2(520, 340); v.add_theme_constant_override("separation", 14); layer.add_child(v)
 	for row in [["완주!", 56, Color("ffd36b")], ["기록 %s%s" % [_fmt(_t), "  · 최고 기록!" if new_best else ""], 32, Color.WHITE],
 			["낙하 %d회 · 최고 %s" % [_falls, _fmt(minf(_t, best) if best > 0.0 else _t)], 24, Color(1, 1, 1, 0.7)],
-			["획득 코인 ◆%d%s" % [reward, "" if _custom != "" else ("  (첫 완주 +50)" if first else ("  (기록 경신 +20)" if new_best else ""))], 28, Color("ffd36b")],
+			["획득 코인 ◆%d%s" % [reward, "" if _custom != "" else bonus_txt], 28, Color("ffd36b")],
 			[why, 18, Color(1, 1, 1, 0.6)]]:
 		var l := Label.new(); l.text = row[0]; l.add_theme_font_size_override("font_size", row[1]); l.add_theme_color_override("font_color", row[2])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)

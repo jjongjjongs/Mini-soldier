@@ -847,7 +847,7 @@ func add_obj(id: String) -> void:
 	if _grid: p.x = round(p.x); p.z = round(p.z)
 	var o := [id, snappedf(p.x, 0.5), 0.0, snappedf(p.z, 0.5), 0.0, 1.0, "", MapKit.default_mode(id)]
 	if id == "ladder": o += [0.0, 0.0, 0.0, 0.0, 3.0]               # (length 3 m)
-	if id == "jp_move": o += [0, 4.0, 0.0, 0.0, 4.0]                 # (좌우, 4 s there and back, 4 m)
+	o += JumpPiece.extra(id)                                         # (moving / turning pieces: their settings, o[8..12])
 	if MapKit.is_marker(id): o[2] = _top_at(float(o[1]), float(o[3]))   # on the roof / deck / hill below
 	_d["objs"].append(o)
 	var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
@@ -867,7 +867,7 @@ func _put_obj(id: String, at: Vector3) -> void:
 	var x := snappedf(at.x, 0.5); var z := snappedf(at.z, 0.5)
 	if _grid: x = round(at.x); z = round(at.z)
 	var o := [id, x, snappedf(maxf(at.y, 0.0), 0.05), z, 0.0, 1.0, "", MapKit.default_mode(id)]
-	if id == "jp_move": o += [0, 4.0, 0.0, 0.0, 4.0]
+	o += JumpPiece.extra(id)
 	_note_recent(id)
 	_d["objs"].append(o)
 	var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
@@ -1140,6 +1140,36 @@ func _panel_right() -> void:
 				var lv := WorkshopScreen.label(String(rw[6]) % cur, 15, FG); lv.custom_minimum_size = Vector2(70, 0); lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hr.add_child(lv)
 				_small(hr, "+", func() -> void: _setv(k, clampf(cur + stp, lo, hi), true), 36)
 			_right.add_child(WorkshopScreen.label("빨간 선과 흐린 발판 = 가는 곳", 13, MUTED))
+		var jpp: Dictionary = JumpPiece.PARAMS.get(String(o[0]), {})
+		if jpp.has("choice"):                          # 톱니 · 회전 막대 · 깜빡이 · 컨베이어: a choice and a time / speed / length
+			var hc := _row(String(jpp["choice"][0]).split(" ")[0])
+			for t in jpp["choice"][1]:
+				var b := WorkshopScreen.button(t[1], int(JumpPiece.pv(o, 8, 0)) == int(t[0]), 13); b.custom_minimum_size = Vector2(76, 32)
+				var v: int = t[0]
+				b.pressed.connect(func() -> void: Sfx.play("ui"); _setv(8, v, true)); hc.add_child(b)
+		for key in [["time", 9], ["len", 12]]:
+			if not jpp.has(key[0]): continue
+			var rw: Array = jpp[key[0]]; var k: int = key[1]
+			var cur := JumpPiece.pv(o, k, JumpPiece._dflt(String(o[0]), k)); var lo: float = rw[1]; var hi: float = rw[2]; var stp: float = rw[3]
+			var hr := _row(String(rw[0]).split(" ")[0])
+			_small(hr, "-", func() -> void: _setv(k, clampf(snappedf(cur - stp, 0.01), lo, hi), true), 36)
+			var lv := WorkshopScreen.label((String(rw[4]) % cur) if not String(rw[4]).contains("%d") else (String(rw[4]) % int(cur)), 15, FG); lv.custom_minimum_size = Vector2(76, 0); lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hr.add_child(lv)
+			_small(hr, "+", func() -> void: _setv(k, clampf(snappedf(cur + stp, 0.01), lo, hi), true), 36)
+		if String(o[0]) == "jp_goal":                  # 골 보상: how hard the maker says it is, as far as the course backs it up
+			var dif := JumpPiece.difficulty(_d["objs"])
+			var want := int(JumpPiece.pv(o, 8, 0))
+			_right.add_child(WorkshopScreen.label("완주 보상 등급", 15, FG))
+			var hg := HBoxContainer.new(); hg.add_theme_constant_override("separation", 4); _right.add_child(hg)
+			for t in JumpPiece.TIERS.size():
+				var tt: Array = JumpPiece.TIERS[t]
+				var b := WorkshopScreen.button("%s\n×%s" % [tt[0], str(tt[1])], want == t, 12); b.custom_minimum_size = Vector2(58, 44)
+				b.disabled = t > int(dif["max"])
+				var v: int = t
+				b.pressed.connect(func() -> void: Sfx.play("ui"); _setv(8, v, true)); hg.add_child(b)
+			var need := ""
+			if int(dif["max"]) < JumpPiece.TIERS.size() - 1: need = " · 다음 등급까지 %d점" % ceili(float(JumpPiece.TIERS[int(dif["max"]) + 1][2]) - float(dif["score"]))
+			var dl := WorkshopScreen.label("코스 난이도 %d점%s\n(장애물 %d · 길이 %dm · 높이 %dm)\n장애물이 많고 길고 높을수록 높은 등급을 고를 수 있어요" % [int(dif["score"]), need, int(dif["hazard"]), int(dif["len"]), int(dif["climb"])], 12, MUTED)
+			dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; dl.custom_minimum_size = Vector2(240, 0); _right.add_child(dl)
 		var hs := _row("설치 구역" if is_site else "크기")
 		if String(o[0]) == "ladder" or String(o[0]).begins_with("sp_"): hs.visible = false     # (a spawn has no size)
 		var hi := 2.5 if is_site else 2.0

@@ -43,6 +43,8 @@ const TRAIN_MAPS := [
 const MINI_MAPS := [
 	{"id": "jump1", "name": "구름 계단", "en": "CLOUD STEPS", "size": "5 스테이지 · 혼자", "tag": "기초 점프 · 좁은 길 · 움직이는 발판 · 사라지는 발판 · 정상 탑",
 		"rects": [[44, 88, 12, 12, "e9e4d8"], [42, 64, 16, 22, "ff9a3c"], [40, 44, 22, 18, "3cc6c0"], [38, 26, 24, 16, "9b6cf0"], [40, 10, 20, 14, "ffd23c"], [44, 0, 12, 9, "ffc83a"]], "ready": true, "ground": Color("9cc4ee")},
+	{"id": "jump2", "name": "시계탑", "en": "CLOCK TOWER", "size": "6 구간 · 혼자 · 어려움", "tag": "톱니바퀴 · 빨간 바닥 · 회전 막대 · 깜빡이 · 컨베이어 + 진자 · 탑 벽",
+		"rects": [[38, 38, 24, 24, "b49a84"], [82, 44, 12, 12, "e9e4d8"], [70, 72, 14, 14, "e0a040"], [40, 84, 18, 12, "ff9a3c"], [8, 66, 16, 16, "3cc6c0"], [6, 30, 14, 18, "ff5fa8"], [24, 6, 22, 12, "2c2d33"], [62, 8, 14, 14, "2fbf5b"]], "ready": true, "ground": Color("5a1a08")},
 ]
 const KIND_COL := {"street": "8c8678", "plaza": "b9b2a6", "siteA": "ff7a1a", "siteB": "f2c14e", "att": "f05a52", "def": "56a8ff",
 	"room": "5f5a52", "tunnel": "1d4a63", "water": "1d4a63"}
@@ -263,8 +265,14 @@ func _refresh() -> void:
 	for c in _diff_box.get_children(): c.queue_free()
 	for c in _detail.get_children(): c.queue_free()
 	if kind == "minigame":
-		for r in [["5 스테이지", "기초 → 좁은 길 → 이동 → 사라짐 → 탑"], ["체크포인트", "초록 발판 · 떨어지면 여기서 다시"], ["발판 색", "보라 이동 · 파랑 점프대 · 노랑 사라짐"],
-				["기록", "출발 발판을 떠나면 시작 · 최고 기록 저장"], ["완주 보상", "◆30 · 첫 완주 +50 · 최고 기록 경신 +20"]]:
+		var rows := [["5 스테이지", "기초 → 좁은 길 → 이동 → 사라짐 → 탑"], ["체크포인트", "초록 발판 · 떨어지면 여기서 다시"], ["발판 색", "보라 이동 · 파랑 점프대 · 노랑 사라짐"],
+				["기록", "출발 발판을 떠나면 시작 · 최고 기록 저장"], ["완주 보상", "◆30 · 첫 완주 +50 · 최고 기록 경신 +20"]]
+		if Controls.sel_map == "jump2":
+			rows = [["6 구간 · 어려움", "톱니 → 빨간 바닥 → 회전 막대 → 깜빡이 → 컨베이어 → 탑 벽"], ["빨간 바닥 · 용암", "닿거나 떨어지면 마지막 체크포인트로"],
+				["막대 · 진자", "맞으면 튕겨나가요 · 뛰어넘거나 타이밍 맞추기"], ["완주 보상", "◆60 · 첫 완주 +150 · 기록 경신 +40"], ["노 낙하 완주", "한 번도 안 떨어지고 완주 +100 (1회)"]]
+		elif MapCustom.def_of(Controls.sel_map).size() > 0:
+			rows = [["직접 만든 코스", "시작 · 체크포인트 · 골"], ["완주 보상", "코스 길이 · 체크포인트 · 골에 정한 보상 등급"]]
+		for r in rows:
 			var card := Panel.new(); card.custom_minimum_size = Vector2(268, 64)
 			card.add_theme_stylebox_override("panel", _sb(CARD, LINE2, 1, 10))
 			var n := _label(r[0], 18, FG); n.position = Vector2(14, 6); card.add_child(n)
@@ -373,7 +381,7 @@ func _refresh() -> void:
 	var mname := ""
 	for m in _maps():
 		if m["id"] == Controls.sel_map: mname = m["name"]
-	var who := ("혼자 · %s · 기록 도전" % ("직접 만든 코스" if MapCustom.def_of(Controls.sel_map).size() > 0 else "5 스테이지")) if kind == "minigame" else "혼자 · 사격장 · 더미 · 기록 측정" if kind == "training" else ("무한 웨이브" if Controls.wave_mode == 0 else "%d 웨이브" % Controls.wave_mode) if surv else ("%d vs %d" % [Controls.team_size, Controls.team_size] if kind == "team" else ("%d vs %d · 7승" % [Controls.team_size, Controls.team_size] if kind == "bomb" else "개인전 %d명" % Controls.dm_count))
+	var who := ("혼자 · %s · 기록 도전" % ("직접 만든 코스" if MapCustom.def_of(Controls.sel_map).size() > 0 else ("6 구간" if Controls.sel_map == "jump2" else "5 스테이지"))) if kind == "minigame" else "혼자 · 사격장 · 더미 · 기록 측정" if kind == "training" else ("무한 웨이브" if Controls.wave_mode == 0 else "%d 웨이브" % Controls.wave_mode) if surv else ("%d vs %d" % [Controls.team_size, Controls.team_size] if kind == "team" else ("%d vs %d · 7승" % [Controls.team_size, Controls.team_size] if kind == "bomb" else "개인전 %d명" % Controls.dm_count))
 	_summary.text = ("%s · %s" % [mname, who]) if kind in ["training", "minigame"] else ("%s · %s · %s" % [mname, Difficulty.cur()["name"], who])
 
 const GOLD := Color("ffd166")
