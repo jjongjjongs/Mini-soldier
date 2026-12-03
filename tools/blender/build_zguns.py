@@ -1,6 +1,8 @@
 # Zombie-mode weapons (shop, survival only), built in Blender in the concept-gun style of build_guns_v3.py:
 #   blender -b --python build_zguns.py -- NAME [--render]
 #   NAME: dbarrel (더블 배럴) / axe (소방 도끼) / flamer (화염방사기) / nailgun (네일건) / xbow (폭발 석궁) / tesla (테슬라 건)
+#         chainsaw (전기톱) / minigun (미니건) / cryo (냉동총) / glauncher (유탄발사기)
+#   throwables (held in the hand, thrown; no anchors used): molotov (화염병) / decoy (미끼 폭탄) / cryonade (냉동 수류탄) / shocknade (전기 수류탄)
 # Game convention: length along +X (muzzle / blade end at +X), up +Z, centred later by the game.
 # Wide multi-segment bevels on every block (no sharp, boxy look); prints GRIP / FORE / BUTT anchors as
 # [fraction from the butt, height fraction of the length above the centre] for soldier.gd WEAPONS.
@@ -37,6 +39,14 @@ GLASS = mat("G_Lens", (0.25, 0.3, 0.45), 0.08, 0.3)
 GLOW = mat("Z_Glow", (0.35, 0.85, 1.0), 0.2, 0.0, 6.0)
 FLAME = mat("Z_Pilot", (1.0, 0.55, 0.12), 0.3, 0.0, 8.0)
 LED = mat("Z_Led", (0.3, 1.0, 0.45), 0.3, 0.0, 5.0)
+ORG = mat("Z_Orange", (0.95, 0.52, 0.10), 0.45)
+ICE = mat("Z_Ice", (0.55, 0.88, 1.0), 0.15, 0.0, 2.5)
+FROST = mat("Z_Frost", (0.86, 0.93, 0.97), 0.4)
+BLUE = mat("Z_Blue", (0.16, 0.38, 0.70), 0.4, 0.2)
+OLIVE = mat("Z_Olive", (0.36, 0.40, 0.24), 0.6)
+BOTTLE = mat("Z_Bottle", (0.22, 0.48, 0.20), 0.08, 0.0)
+CLOTH = mat("Z_Cloth", (0.86, 0.80, 0.66), 0.9)
+REDLED = mat("Z_RedLed", (1.0, 0.15, 0.1), 0.3, 0.0, 6.0)
 OBJS = []
 def fin(o, m):
     o.data.materials.clear(); o.data.materials.append(m)
@@ -230,7 +240,7 @@ elif NAME == "xbow":          # explosive crossbow: tan/black stock, recurve lim
     slab([(-0.08, 0.01), (-0.26, -0.01), (-0.27, -0.09), (-0.24, -0.09), (-0.12, -0.04), (-0.08, -0.03)], 0.038, mat("G_Tan", (0.62, 0.53, 0.38), 0.65), bev=0.008)   # skeleton stock
     box((-0.272, 0, -0.05), (0.01, 0.042, 0.1), RUB, bev=0.003)
     A["butt"] = Vector((-0.275, 0, -0.05)); A["fore"] = Vector((0.17, 0, -0.065))
-else:                         # tesla: dark receiver, glass tube with glow, copper coils, ceramic insulators, 3 electrode prongs, capacitor drum
+elif NAME == "tesla":         # tesla: dark receiver, glass tube with glow, copper coils, ceramic insulators, 3 electrode prongs, capacitor drum
     box((0.0, 0, 0.0), (0.20, 0.05, 0.065), GUN)                                      # receiver
     box((0.0, 0, 0.038), (0.16, 0.04, 0.012), DGR)
     cyl((-0.02, 0, 0.065), 0.035, 0.11, COPPER, verts=40)                             # capacitor drum on top
@@ -255,6 +265,141 @@ else:                         # tesla: dark receiver, glass tube with glow, copp
     box((0.20, 0, -0.04), (0.026, 0.026, 0.06), RUB)                                  # front grip
     box((-0.15, 0, -0.012), (0.10, 0.03, 0.05), GUN); box((-0.205, 0, -0.02), (0.014, 0.04, 0.085), RUB, bev=0.004)
     A["butt"] = Vector((-0.21, 0, -0.02)); A["fore"] = Vector((0.20, 0, -0.07))
+elif NAME == "chainsaw":      # chainsaw: orange engine housing, black wrap handle over the top, rear handle, long guide bar with chain teeth, pull cord
+    slab([(-0.16, 0.05), (0.06, 0.06), (0.10, 0.03), (0.10, -0.05), (-0.02, -0.07), (-0.16, -0.05)], 0.11, ORG, bev=0.014)   # engine housing
+    box((-0.04, 0, 0.062), (0.12, 0.08, 0.014), BLK, bev=0.006)                       # top cover
+    for k in range(5): box((-0.09 + k * 0.022, 0.0565, 0.0), (0.012, 0.004, 0.06), BLK, bev=0.002)   # cooling fins (right)
+    box((-0.03, -0.057, -0.005), (0.11, 0.004, 0.07), DGR, bev=0.003)                 # starter cover (left)
+    cyl((-0.03, -0.062, -0.005), 0.026, 0.006, BLK, axis="y", verts=32)
+    box((-0.03, -0.07, 0.02), (0.03, 0.012, 0.012), RED, bev=0.004)                   # pull-cord grip
+    box((0.02, 0.0, -0.075), (0.05, 0.06, 0.02), BLK, bev=0.006)                      # fuel cap side
+    cyl((0.04, 0.04, -0.05), 0.012, 0.012, RED, axis="y", verts=20)
+    # rear handle (closed loop) - the right hand
+    tube([(-0.16, 0.0, 0.03), (-0.24, 0.0, 0.03), (-0.30, 0.0, 0.0), (-0.30, 0.0, -0.04), (-0.24, 0.0, -0.05), (-0.16, 0.0, -0.04)], 0.016, BLK)
+    A["grip"] = Vector((-0.27, 0, 0.012)); trigger_guard(-0.22, 0.03, 0.8)
+    box((-0.25, 0, -0.042), (0.06, 0.03, 0.012), RED, bev=0.004)                      # throttle lockout
+    # wrap handle (hoop over the top) - the left hand
+    tube([(0.06, 0.06, -0.05), (0.06, 0.07, 0.04), (0.04, 0.03, 0.11), (0.02, -0.03, 0.11), (0.0, -0.07, 0.04), (0.0, -0.06, -0.05)], 0.014, BLK)
+    A["fore"] = Vector((0.03, 0, 0.11))
+    box((0.13, 0.0, 0.07), (0.012, 0.09, 0.07), mat("Z_GuardBlk", (0.1, 0.1, 0.1), 0.6), bev=0.004, rot=(0, -0.3, 0))   # chain brake guard
+    # guide bar + chain
+    slab([(0.08, 0.03), (0.50, 0.03), (0.53, 0.015), (0.535, 0.0), (0.53, -0.015), (0.50, -0.03), (0.08, -0.03)], 0.012, STEEL, bev=0.003)
+    for s2 in (1, -1): box((0.29, 0.0065 * s2, 0.0), (0.30, 0.002, 0.024), mat("Z_Bar", (0.25, 0.26, 0.28), 0.4, 0.6), bev=0.001)
+    for k in range(20):                                                               # chain teeth along both edges
+        x = 0.10 + k * 0.021
+        box((x, 0, 0.036), (0.012, 0.016, 0.01), GUN, bev=0.002, rot=(0, 0.35, 0))
+        box((x, 0, -0.036), (0.012, 0.016, 0.01), GUN, bev=0.002, rot=(0, -0.35, 0))
+    for k in range(3): box((0.545 - 0.0, 0, 0.032 - k * 0.032), (0.012, 0.016, 0.01), GUN, bev=0.002)   # round the nose
+    stripes(0.12, 0.30, 0.0, 0.0072, 0.018, 8, YEL, BLK)
+    A["butt"] = Vector((-0.31, 0, 0.0))
+elif NAME == "minigun":       # rotary minigun: six barrels in a clamp cluster ("Barrels", spins in game), motor housing, ammo box + belt, carry handle, rear grip
+    B0 = len(OBJS)                                                                    # the barrel cluster: its own mesh
+    for a in range(6):
+        th = a / 6 * math.tau
+        y = math.cos(th) * 0.026; z = math.sin(th) * 0.026
+        cyl((0.27, y, z), 0.009, 0.42, GUN, verts=16, bev=0.002)
+        cyl((0.48, y, z), 0.0055, 0.006, BLK, verts=12, bev=0)
+    for x in (0.12, 0.30, 0.46): cyl((x, 0, 0), 0.04, 0.018, STEEL, verts=40)        # clamps
+    cyl((0.27, 0, 0), 0.008, 0.40, BLK, verts=12)                                      # spindle
+    BARRELS = OBJS[B0:]; del OBJS[B0:]
+    cyl((0.0, 0, 0.0), 0.05, 0.18, GUN, verts=40)                                      # rotor housing
+    cyl((0.09, 0, 0.0), 0.045, 0.02, STEEL, verts=40)
+    box((-0.12, 0, 0.0), (0.14, 0.09, 0.10), DGR)                                     # motor / feeder
+    for k in range(4): box((-0.15 + k * 0.025, 0.046, 0.01), (0.012, 0.004, 0.06), BLK, bev=0.002)
+    box((-0.08, -0.08, -0.06), (0.14, 0.08, 0.09), OLIVE)                             # ammo box (left)
+    box((-0.08, -0.08, -0.012), (0.145, 0.085, 0.012), DGR, bev=0.004)
+    box((-0.08, -0.121, -0.06), (0.06, 0.002, 0.03), YEL, bev=0.001)
+    for k in range(7):                                                                # belt into the feeder
+        t = k / 6
+        x = -0.12 + t * 0.08; y = -0.05 + t * 0.03; z = -0.01 + math.sin(t * math.pi) * 0.025
+        cyl((x, y, z), 0.006, 0.03, BRASS, axis="y", verts=12, bev=0)
+    tube([(-0.17, 0, 0.06), (-0.12, 0, 0.11), (0.02, 0, 0.11), (0.06, 0, 0.055)], 0.011, BLK)   # carry handle (the left hand)
+    A["fore"] = Vector((-0.04, 0, 0.11))
+    A["grip"] = grip(-0.19, -0.04, RUB, h=0.10); trigger_guard(-0.165, -0.045)
+    box((-0.24, 0, 0.0), (0.06, 0.05, 0.08), GUN); box((-0.275, 0, -0.005), (0.014, 0.06, 0.1), RUB, bev=0.004)
+    cyl((-0.06, 0.05, 0.03), 0.012, 0.012, REDLED, axis="y", verts=16, bev=0)          # spin-up light
+    A["butt"] = Vector((-0.28, 0, -0.005))
+elif NAME == "cryo":          # cryo gun: white body, blue panels, frost tank on top (glowing), finned cooling nozzle, front grip
+    box((0.0, 0, 0.0), (0.24, 0.055, 0.07), FROST)                                    # body
+    for s2 in (1, -1): box((0.01, 0.0285 * s2, 0.005), (0.16, 0.003, 0.04), BLUE, bev=0.002)
+    cyl((0.0, 0, 0.07), 0.034, 0.17, ICE, verts=40)                                    # coolant tank (glows)
+    cyl((0.0, 0, 0.07), 0.038, 0.17, mat("Z_Glass", (0.75, 0.9, 1.0), 0.05, 0.0), verts=40)
+    for x in (-0.09, 0.09): cyl((x, 0, 0.07), 0.042, 0.016, STEEL, verts=40)
+    for k in range(3): ring((-0.045 + k * 0.045, 0, 0.07), 0.039, 0.003, BLUE)
+    for x in (-0.06, 0.06): box((x, 0, 0.04), (0.02, 0.03, 0.02), DGR, bev=0.005)
+    cyl((0.18, 0, 0.0), 0.024, 0.16, STEEL, verts=40)                                  # barrel
+    for k in range(6): cyl((0.14 + k * 0.022, 0, 0.0), 0.038, 0.006, FROST, verts=40)  # cooling fins
+    cyl((0.28, 0, 0.0), 0.03, 0.05, BLUE, verts=40, r2=0.022)                          # nozzle
+    cyl((0.307, 0, 0.0), 0.016, 0.006, ICE, verts=32, bev=0)
+    tube([(-0.09, 0.03, 0.05), (-0.05, 0.05, 0.0), (0.08, 0.04, -0.01), (0.14, 0.025, -0.005)], 0.006, BLUE)   # coolant line
+    box((0.02, -0.0285, -0.005), (0.04, 0.002, 0.02), LED, bev=0.001)
+    A["grip"] = grip(-0.07, -0.035, RUB); trigger_guard(-0.045, -0.04)
+    box((0.13, 0, -0.045), (0.026, 0.026, 0.06), RUB)                                 # front grip
+    box((-0.17, 0, -0.01), (0.10, 0.03, 0.05), FROST); box((-0.225, 0, -0.015), (0.014, 0.042, 0.085), RUB, bev=0.004)
+    A["butt"] = Vector((-0.232, 0, -0.015)); A["fore"] = Vector((0.13, 0, -0.075))
+elif NAME == "glauncher":     # 4-shot drum grenade launcher: fat barrel, revolving drum, folding stock, front grip, leaf sight
+    cyl((0.22, 0, 0.012), 0.032, 0.26, OLIVE, verts=40)                                # barrel
+    cyl((0.355, 0, 0.012), 0.036, 0.014, BLK, verts=40)
+    cyl((0.362, 0, 0.012), 0.026, 0.004, BLK, verts=32, bev=0)
+    for k in range(4): ring((0.13 + k * 0.05, 0, 0.012), 0.033, 0.003, DGR)
+    cyl((0.04, 0, 0.0), 0.062, 0.1, GUN, verts=48)                                     # drum
+    for a in range(4):
+        th = a / 4 * math.tau + math.pi / 4
+        cyl((0.04, math.cos(th) * 0.036, math.sin(th) * 0.036), 0.02, 0.102, BLK, verts=24, bev=0)   # chambers
+        cyl((0.093, math.cos(th) * 0.036, math.sin(th) * 0.036), 0.018, 0.004, BRASS, verts=24, bev=0)
+    for s2 in (1, -1): box((0.04, 0.0, 0.065 * s2), (0.08, 0.02, 0.01), STEEL, bev=0.003)
+    box((-0.04, 0, 0.0), (0.08, 0.05, 0.075), DGR)                                    # frame
+    box((0.20, 0, 0.055), (0.02, 0.012, 0.03), BLK, bev=0.003)                        # leaf sight
+    box((0.20, 0, 0.074), (0.024, 0.016, 0.004), YEL, bev=0.001)
+    A["grip"] = grip(-0.06, -0.035, RUB); trigger_guard(-0.035, -0.04)
+    box((0.20, 0, -0.045), (0.028, 0.028, 0.06), RUB)                                 # front grip
+    tube([(-0.08, 0, 0.02), (-0.24, 0, 0.0), (-0.25, 0, -0.06)], 0.009, STEEL)        # folding wire stock
+    tube([(-0.08, 0, -0.03), (-0.24, 0, -0.06)], 0.009, STEEL)
+    box((-0.255, 0, -0.035), (0.016, 0.05, 0.08), RUB, bev=0.005)
+    A["butt"] = Vector((-0.262, 0, -0.035)); A["fore"] = Vector((0.20, 0, -0.075))
+elif NAME == "molotov":       # bottle with a rag wick (height along +Z: thrown, not aimed)
+    cyl((0, 0, 0.0), 0.04, 0.11, BOTTLE, axis="z", verts=32, bev=0.012)
+    cyl((0, 0, 0.068), 0.04, 0.03, BOTTLE, axis="z", verts=32, r2=0.016)
+    cyl((0, 0, 0.098), 0.016, 0.035, BOTTLE, axis="z", verts=24)
+    box((0, 0.0405, 0.0), (0.05, 0.003, 0.05), CLOTH, bev=0.001)                      # label
+    box((0, 0.042, 0.0), (0.03, 0.002, 0.012), RED, bev=0.0005)
+    tube([(0, 0, 0.11), (0.01, 0.005, 0.135), (0.0, 0.02, 0.15), (-0.015, 0.03, 0.16)], 0.01, CLOTH)   # rag
+    cyl((-0.015, 0.03, 0.168), 0.008, 0.018, FLAME, axis="z", verts=12, r2=0.001)
+    A["grip"] = Vector((0, 0, 0)); A["fore"] = Vector((0, 0, 0.05)); A["butt"] = Vector((0, 0, -0.05))
+elif NAME == "decoy":         # beeping lure: a taped canister with a speaker grille, blinking red light and a stubby antenna
+    cyl((0, 0, 0.0), 0.036, 0.13, YEL, axis="z", verts=32, bev=0.008)
+    for z in (-0.045, 0.045): cyl((0, 0, z), 0.039, 0.02, BLK, axis="z", verts=32)
+    for k in range(3): ring((0, 0, -0.02 + k * 0.02), 0.037, 0.003, mat("Z_Tape", (0.6, 0.6, 0.62), 0.7), axis="z")
+    cyl((0, 0.036, 0.0), 0.022, 0.006, DGR, axis="y", verts=24)                        # speaker
+    for k in range(4): box((0, 0.04, -0.012 + k * 0.008), (0.03, 0.002, 0.003), BLK, bev=0.0005)
+    cyl((0, 0, 0.065), 0.012, 0.012, REDLED, axis="z", verts=16, bev=0)
+    cyl((0.02, 0, 0.08), 0.003, 0.05, BLK, axis="z", verts=8, bev=0); cyl((0.02, 0, 0.106), 0.006, 0.006, RED, axis="z", verts=12, bev=0)
+    A["grip"] = Vector((0, 0, 0)); A["fore"] = Vector((0, 0, 0.05)); A["butt"] = Vector((0, 0, -0.05))
+elif NAME == "cryonade":      # cryo grenade: white canister, glowing ice-blue window bands, blue cap + lever + ring
+    cyl((0, 0, 0.0), 0.04, 0.11, FROST, axis="z", verts=32, bev=0.012)
+    for z in (-0.025, 0.02): cyl((0, 0, z), 0.0405, 0.014, ICE, axis="z", verts=32, bev=0)
+    cyl((0, 0, 0.066), 0.024, 0.024, BLUE, axis="z", verts=24)
+    box((0.026, 0, 0.04), (0.01, 0.018, 0.07), BLUE, bev=0.003, rot=(0, -0.15, 0))   # lever
+    ring((-0.02, 0, 0.078), 0.012, 0.0025, STEEL, axis="y", segs=20)
+    for a in range(6):                                                                # frost crystals
+        th = a / 6 * math.tau
+        box((math.cos(th) * 0.041, math.sin(th) * 0.041, -0.048), (0.008, 0.008, 0.008), ICE, bev=0.002, rot=(0.6, 0.6, th))
+    A["grip"] = Vector((0, 0, 0)); A["fore"] = Vector((0, 0, 0.05)); A["butt"] = Vector((0, 0, -0.05))
+else:                          # shocknade: dark sphere, copper coil bands, glowing core windows, prongs on top
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.045, segments=32, ring_count=16, location=(0, 0, 0))
+    fin(bpy.context.active_object, GUN)
+    for z in (-0.02, 0.0, 0.02): ring((0, 0, z), math.sqrt(0.045 ** 2 - z * z) + 0.002, 0.0035, COPPER, axis="z")
+    for a in range(4):
+        th = a / 4 * math.tau + math.pi / 4
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.011, segments=16, ring_count=8, location=(math.cos(th) * 0.04, math.sin(th) * 0.04, -0.01))
+        fin(bpy.context.active_object, GLOW)
+    cyl((0, 0, 0.05), 0.016, 0.02, BLK, axis="z", verts=20)
+    for a in range(3):
+        th = a / 3 * math.tau
+        cyl((math.cos(th) * 0.008, math.sin(th) * 0.008, 0.068), 0.0025, 0.02, COPPER, axis="z", verts=8, bev=0)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.004, segments=10, ring_count=6, location=(math.cos(th) * 0.008, math.sin(th) * 0.008, 0.079))
+        fin(bpy.context.active_object, GLOW)
+    A["grip"] = Vector((0, 0, 0)); A["fore"] = Vector((0, 0, 0.05)); A["butt"] = Vector((0, 0, -0.05))
 
 for x in bpy.context.selected_objects: x.select_set(False)
 for o in OBJS: o.select_set(True)
@@ -268,6 +413,13 @@ if "BOLT" in globals() and BOLT:
     bpy.context.view_layer.objects.active = BOLT[0]; bpy.ops.object.join()
     bolt = bpy.context.active_object; bolt.name = "Bolt"; bolt.data.name = "Bolt"
     vs += [v.co.copy() for v in bolt.data.vertices]
+    gun.select_set(True)
+if "BARRELS" in globals() and BARRELS:          # minigun: the spinning cluster is its own mesh "Barrels"
+    for x in bpy.context.selected_objects: x.select_set(False)
+    for o in BARRELS: o.select_set(True)
+    bpy.context.view_layer.objects.active = BARRELS[0]; bpy.ops.object.join()
+    brl = bpy.context.active_object; brl.name = "Barrels"; brl.data.name = "Barrels"
+    vs += [v.co.copy() for v in brl.data.vertices]
     gun.select_set(True)
 x0 = min(v.x for v in vs); x1 = max(v.x for v in vs); L = x1 - x0
 zc = (min(v.z for v in vs) + max(v.z for v in vs)) / 2
@@ -296,7 +448,7 @@ if RENDER:                    # 3/4 beauty shot for the concept sheet
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
     cam.data.lens = 70
     d = Vector((0.33, -1.0, 0.3)).normalized()
-    cam.location = tgt + d * (ext * 2.7)
+    cam.location = tgt + d * (ext * (4.2 if NAME in ("molotov", "decoy", "cryonade", "shocknade") else 2.7))
     cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
     sc.render.filepath = "/tmp/zg/%s.png" % NAME
     bpy.ops.render.render(write_still=True)
