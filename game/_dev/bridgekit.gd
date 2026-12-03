@@ -23,7 +23,7 @@ func _run() -> void:
 	for i in 20: await process_frame
 	var me: MapEditor = null
 	for c in hub.get_children(): if c is MapEditor: me = c
-	var idx: int = me._cat_ids.find("다리")
+	var idx: int = me._cat_ids.find(OS.get_environment("CAT") if OS.has_environment("CAT") else "다리")
 	print("category 다리 index ", idx)
 	me._cat_box._x = 0.0
 	var chip: Control = me._cat_box.row.get_child(idx)
@@ -31,7 +31,8 @@ func _run() -> void:
 	await process_frame
 	await tap(me._cat_box, chip.position + chip.size * 0.5 - Vector2(me._cat_box._x, 0))
 	print("TAP 다리 -> category ", me._cat, " cards ", me._card_ids)
-	await shot("cards")
+	await shot("cards" + (OS.get_environment("CAT") if OS.has_environment("CAT") else ""))
+	if OS.has_environment("CAT"): quit(); return
 	var n0: int = me._d["objs"].size()
 	for k in me._card_ids.size():
 		var c: Control = me._cards.row.get_child(k)
