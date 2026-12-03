@@ -737,8 +737,12 @@ func _vm_gun() -> Node3D:
 	return vm._gun if vm and vm.visible and is_instance_valid(vm._gun) else null
 
 ## 전기톱 held: chain glow on while biting, exhaust puffs now and then
+var _saw_snd: AudioStreamPlayer
+var _saw_cut_t := 0.0
 func _saw_tick(delta: float) -> void:
 	_saw_on = maxf(0.0, _saw_on - delta)
+	_saw_cut_t -= delta
+	_saw_engine(delta)
 	if _wid() != "chainsaw": return
 	for m in [_soldier._wmodel if _soldier else null, _vm_gun()]:
 		if m == null or not is_instance_valid(m): continue
@@ -752,12 +756,28 @@ func _saw_tick(delta: float) -> void:
 		_saw_smoke_t = 0.25 if _saw_on > 0.0 else 0.9
 		ZFx.saw_smoke(get_tree().current_scene, _soldier._wmodel.global_position + Vector3(0, 0.12, 0))
 
+## 전기톱 engine: idles while the saw is in hand, revs up while sawing, bogs down a little when it bites
+func _saw_engine(delta: float) -> void:
+	var on := _wid() == "chainsaw" and alive and Controls.sfx_on and _swap_t <= 0.0
+	if not on:
+		if _saw_snd and _saw_snd.playing: _saw_snd.stop()
+		return
+	if _saw_snd == null:
+		_saw_snd = AudioStreamPlayer.new(); _saw_snd.stream = Sfx.stream("saw_loop"); add_child(_saw_snd)
+		_saw_snd.pitch_scale = 0.7; _saw_snd.volume_db = -16.0
+	if not _saw_snd.playing: _saw_snd.play()
+	var rev := _saw_on > 0.0
+	var biting := _saw_cut_t > -0.1
+	var want_p := (1.25 if not biting else 1.08) if rev else 0.7
+	var want_v := -5.0 if rev else -15.0
+	_saw_snd.pitch_scale = lerpf(_saw_snd.pitch_scale, want_p + randf_range(-0.02, 0.02), minf(1.0, delta * (9.0 if rev else 3.0)))
+	_saw_snd.volume_db = lerpf(_saw_snd.volume_db, want_v, minf(1.0, delta * 10.0))
+
 ## 전기톱 tick (every `interval` s while held): up to `hits` zombies along the bar take a bite each, are held in place
 ## (a short stagger) and splash; 5강: they stay slowed after
 func _saw(w: Dictionary) -> void:
 	if _soldier: _soldier.shoot()
 	_saw_on = 0.15
-	Sfx.play("saw", -5.0)
 	var reach := float(w["range"]); var cone := cos(deg_to_rad(float(w["arc"])))
 	var fwd := -global_transform.basis.z; fwd.y = 0.0; fwd = fwd.normalized()
 	var cands := []
@@ -783,6 +803,7 @@ func _saw(w: Dictionary) -> void:
 			ZFx.saw_bite(sc, t.global_position + Vector3(0, 0.85, 0) - push.normalized() * 0.3, push.normalized())
 		n += 1
 	if n > 0:
+		if _saw_cut_t <= 0.0: _saw_cut_t = 0.22; Sfx.play("saw_cut", -3.0)
 		if Engine.get_physics_frames() % 6 == 0: Fx.hitmarker()
 		Controls.add_shake(0.06); Controls.vibrate(15)
 

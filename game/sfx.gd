@@ -38,7 +38,14 @@ func _ready() -> void:
 	_bank["nail"] = _make_nail()
 	_bank["twang"] = _make_twang()
 	_bank["zap"] = _make_zap()
-	_bank["saw"] = _make_saw()                          # 전기톱: one slice of the engine snarl (played every tick while sawing)
+	_bank["saw"] = _make_saw()                          # (old one-shot slice, kept for the effect editor / fallbacks)
+	_bank["saw_loop"] = _make_saw_loop()                # 전기톱: two-stroke engine + chain, a seamless loop (pitch = rpm)
+	_bank["saw_cut"] = _make_saw_cut()                  # 전기톱: the chain chewing into a zombie
+	_bank["molotov"] = _make_molotov()                  # 화염병: bottle smash, whoomph, 5 s of crackling fire
+	_bank["decoy_beep"] = _make_decoy_beep()            # 미끼 폭탄: cheap electronic double chirp
+	_bank["bigboom"] = _make_bigboom()                  # 미끼 폭탄: the big blast
+	_bank["cryo_burst"] = _make_cryo_burst()            # 냉동 수류탄: gas hiss, ice crackling over
+	_bank["shock_burst"] = _make_shock_burst()          # 전기 수류탄: crack + buzzing arcs
 	_bank["spin"] = _make_spin()                        # 미니건: barrels winding up
 	_bank["freeze"] = _make_seq([[0.0, 0.6, 3200.0], [0.05, 0.5, 3900.0], [0.11, 0.45, 2700.0], [0.18, 0.35, 4400.0]])
 	_bank["launch"] = _make_launch()                    # 유탄발사기: the hollow thump out of the tube
@@ -75,7 +82,8 @@ func play(name: String, vol_db: float = 0.0) -> void:
 ## (gunshots carry far, footsteps only nearby, the bomb beeps across a site)
 const RANGE := {"shot": [9.0, 90.0], "boom": [14.0, 120.0], "step": [2.2, 24.0], "step2": [2.2, 24.0],
 	"jump": [2.5, 24.0], "land": [2.5, 26.0], "key": [2.0, 30.0], "beep": [4.0, 70.0], "armed": [5.0, 80.0],
-	"defuse": [2.0, 26.0], "defused": [5.0, 70.0], "ding": [8.0, 80.0], "roar": [10.0, 90.0], "scream": [16.0, 120.0], "slam": [12.0, 100.0]}
+	"defuse": [2.0, 26.0], "defused": [5.0, 70.0], "ding": [8.0, 80.0], "roar": [10.0, 90.0], "scream": [16.0, 120.0], "slam": [12.0, 100.0], "bigboom": [16.0, 130.0], "molotov": [7.0, 60.0], "decoy_beep": [5.0, 60.0],
+	"cryo_burst": [9.0, 80.0], "shock_burst": [9.0, 80.0]}
 func play_at(name: String, pos: Vector3, vol_db: float = 0.0) -> void:
 	if not Controls.sfx_on or not _bank.has(name):
 		return
@@ -218,6 +226,140 @@ func _make_saw() -> AudioStreamWAV:
 		var saw2 := fposmod(t * f * 2.02, 1.0) * 2.0 - 1.0
 		var env := minf(1.0, t / 0.01) * minf(1.0, (0.2 - t) / 0.03)
 		s[i] = (saw * 0.45 + saw2 * 0.25 + randf_range(-1.0, 1.0) * 0.22) * env * 0.75
+	return _wav(s)
+
+## 전기톱 engine: 1 s loop at exactly 100 firings/s - each firing a short resonant pop (exhaust) with some jitter,
+## over a rattling chain (bright noise pulsed at the teeth rate). Played looped, pitch_scale = engine speed.
+func _make_saw_loop() -> AudioStreamWAV:
+	var n := _n(1.0); var s := PackedFloat32Array(); s.resize(n)
+	var per := RATE / 100                   # samples per firing (220.5 -> use 220 and a 100-cycle loop of 220)
+	n = per * 100; s.resize(n)
+	var amps := []
+	for k in 100: amps.append(randf_range(0.65, 1.0))
+	var y := 0.0; var hp := 0.0; var lpf := 0.0
+	for i in n:
+		var c := i / per; var dt := float(i % per) / RATE
+		var pop := (sin(dt * TAU * 310.0) * 0.8 + sin(dt * TAU * 820.0) * 0.35) * exp(-dt * 140.0) * float(amps[c])
+		var puff := randf_range(-1.0, 1.0) * exp(-dt * 260.0) * 0.5 * float(amps[c])
+		var w := randf_range(-1.0, 1.0)
+		y += (w - y) * 0.6; hp = w - y                                  # bright noise for the chain
+		var teeth := 0.55 + 0.45 * sin(float(i) / n * TAU * 380.0)     # teeth passing (380 per loop = whole cycles)
+		var body := sin(float(i) / n * TAU * 100.0) * 0.35              # engine fundamental
+		lpf += ((pop + puff + body) - lpf) * 0.35
+		s[i] = tanh(lpf * 1.1 + hp * teeth * 0.09) * 0.8
+	var w2 := _wav(s)
+	w2.loop_mode = AudioStreamWAV.LOOP_FORWARD; w2.loop_begin = 0; w2.loop_end = n
+	return w2
+
+## the chain biting meat: a wet grinding tear (noise, gurgling at ~35 Hz) over a dropping bog-down thud
+func _make_saw_cut() -> AudioStreamWAV:
+	var n := _n(0.26); var s := PackedFloat32Array(); s.resize(n)
+	var y := 0.0; var y2 := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var w := randf_range(-1.0, 1.0)
+		y += (w - y) * 0.3; y2 += (y - y2) * 0.3
+		var grind := (y - y2) * (0.55 + 0.45 * sin(t * TAU * 35.0)) * 2.6
+		var thud := sin(t * TAU * (130.0 - 160.0 * t)) * exp(-t * 16.0)
+		var env := minf(1.0, t / 0.008) * exp(-t * 7.0)
+		s[i] = clampf((grind * env + thud * 0.7) * 0.85, -1.0, 1.0)
+	return _wav(s)
+
+## 화염병: a thick bottle bursting, a deep "whoomph" as the fuel catches, then a fire bed that crackles and
+## pops for ~5 s and dies down (one sound, the pool's whole life)
+func _make_molotov() -> AudioStreamWAV:
+	var dur := 5.6; var n := _n(dur); var s := PackedFloat32Array(); s.resize(n)
+	var bits := []
+	for k in 22: bits.append([randf_range(0.0, 0.45), randf_range(0.2, 0.6), randf_range(1800.0, 5200.0)])
+	var pops := []
+	for k in 70: pops.append([randf_range(0.35, dur - 0.4), randf_range(0.25, 1.0), randf_range(0.002, 0.012)])
+	var lp := 0.0; var lp2 := 0.0; var hp := 0.0
+	for i in n:
+		var t := float(i) / RATE; var v := 0.0
+		var w := randf_range(-1.0, 1.0)
+		if t < 0.06: v += w * exp(-t * 45.0) * 0.9                                     # the smash
+		for h in bits:
+			var dt: float = t - float(h[0])
+			if dt >= 0.0 and dt < 0.07: v += sin(dt * TAU * float(h[2])) * exp(-dt * 70.0) * float(h[1]) * 0.5
+		lp += (w - lp) * 0.05; lp2 += (lp - lp2) * 0.05; hp += (w - hp) * 0.4
+		var catch_ := clampf((t - 0.05) / 0.12, 0.0, 1.0) * exp(-maxf(0.0, t - 0.17) * 3.0)   # whoomph swell
+		var whoomph := (lp2 * 9.0 + sin(t * TAU * (55.0 + 70.0 * clampf(t / 0.3, 0.0, 1.0))) * 0.6) * catch_
+		var bed := clampf((t - 0.1) / 0.3, 0.0, 1.0) * clampf((dur - t) / 1.2, 0.0, 1.0)
+		var roar := (lp * 2.0 + lp2 * 3.5) * (0.7 + 0.3 * sin(t * TAU * 5.0) * sin(t * TAU * 1.7)) * bed
+		var cr := 0.0
+		for p in pops:
+			var dt2: float = t - float(p[0])
+			if dt2 >= 0.0 and dt2 < 0.03: cr += (w - hp) * exp(-dt2 / float(p[2])) * float(p[1])
+		s[i] = tanh(v + whoomph * 0.9 + roar * 0.9 + cr * 0.9 * bed)
+	return _wav(s)
+
+## 미끼 폭탄 ping: two quick square-ish chirps (low-high), a toy-electronics sound that carries
+func _make_decoy_beep() -> AudioStreamWAV:
+	var n := _n(0.17); var s := PackedFloat32Array(); s.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var f := 1750.0 if t < 0.07 else 2600.0
+		var dt := t if t < 0.07 else t - 0.08
+		var on := 1.0 if (t < 0.065 or (t > 0.08 and t < 0.16)) else 0.0
+		var sq := clampf(sin(dt * TAU * f) * 3.0, -1.0, 1.0)
+		s[i] = sq * on * minf(1.0, dt / 0.003) * exp(-dt * 12.0) * 0.45
+	return _wav(s)
+
+## a big blast: sharp crack, a deep falling body, long rolling rumble with debris rattling down
+func _make_bigboom() -> AudioStreamWAV:
+	var n := _n(1.9); var s := PackedFloat32Array(); s.resize(n)
+	var lp := 0.0; var lp2 := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var w := randf_range(-1.0, 1.0)
+		lp += (w - lp) * 0.06; lp2 += (lp - lp2) * 0.06
+		var crack := w * exp(-t * 40.0)
+		var body := sin(t * TAU * (48.0 - 18.0 * minf(t, 1.0))) * exp(-t * 3.0)
+		var rumble := (lp * 2.0 + lp2 * 4.0) * exp(-t * 1.9)
+		var debris := (w * (1.0 if randf() < 0.01 else 0.0)) * clampf((t - 0.25) / 0.2, 0.0, 1.0) * exp(-t * 2.5)
+		s[i] = tanh((crack * 1.0 + body * 1.0 + rumble * 1.1 + debris * 0.7) * 0.9)     # soft-clipped: loud, not crackly
+	return _wav(s)
+
+## 냉동 수류탄: a pressurised gas blast (hiss), a soft low whump, then ice crystals crackling and tinkling
+## as everything frosts over, with a cold falling shimmer
+func _make_cryo_burst() -> AudioStreamWAV:
+	var n := _n(1.4); var s := PackedFloat32Array(); s.resize(n)
+	var ice := []
+	for k in 60: ice.append([0.04 + pow(randf(), 1.6) * 1.1, randf_range(0.15, 0.6), randf_range(3500.0, 9000.0)])
+	var y := 0.0; var lp := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var w := randf_range(-1.0, 1.0)
+		y += (w - y) * 0.5; var hiss := (w - y) * minf(1.0, t / 0.01) * exp(-t * 5.0) * 1.3
+		lp += (w - lp) * 0.04
+		var whump := (sin(t * TAU * (90.0 - 40.0 * t)) * 0.8 + lp * 3.0) * exp(-t * 14.0)
+		var tk := 0.0
+		for h in ice:
+			var dt: float = t - float(h[0])
+			if dt >= 0.0 and dt < 0.05: tk += sin(dt * TAU * float(h[2])) * exp(-dt * 120.0) * float(h[1])
+		var shim := sin(t * TAU * (2600.0 - 900.0 * minf(t, 1.0)) + 3.0 * sin(t * TAU * 7.0)) * 0.12 * clampf(t / 0.1, 0.0, 1.0) * exp(-t * 2.8)
+		s[i] = clampf(hiss * 0.7 + whump * 0.8 + tk * 0.55 + shim, -1.0, 1.0)
+	return _wav(s)
+
+## 전기 수류탄: a capacitor whine for a blink, the big crack, then a crackling buzz of arcs that flicker on and
+## off and fizzle out
+func _make_shock_burst() -> AudioStreamWAV:
+	var n := _n(1.15); var s := PackedFloat32Array(); s.resize(n)
+	var gate := 1.0; var gt := 0.0; var y := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var w := randf_range(-1.0, 1.0)
+		var whine := sin(t * TAU * (1800.0 + 9000.0 * t)) * 0.25 if t < 0.07 else 0.0
+		var tc := t - 0.07
+		var crack := w * exp(-maxf(tc, 0.0) * 45.0) * (1.0 if tc >= 0.0 else 0.0)
+		gt -= 1.0 / RATE
+		if gt <= 0.0: gt = randf_range(0.008, 0.035); gate = 1.0 if randf() < 0.7 else 0.15   # the arc flickers
+		y += (w - y) * 0.7
+		var f := 100.0 + 25.0 * sin(t * TAU * 13.0)
+		var buzz := (fposmod(t * f, 1.0) * 2.0 - 1.0) * 0.5 + (fposmod(t * f * 3.0, 1.0) * 2.0 - 1.0) * 0.25 + (w - y) * 0.35
+		var snap := w * (1.0 if randf() < 0.004 else 0.0) * 1.5
+		var arc := (buzz * gate + snap) * clampf(tc / 0.02, 0.0, 1.0) * exp(-maxf(tc, 0.0) * 3.2)
+		s[i] = clampf(whine + crack * 1.1 + arc * 0.8, -1.0, 1.0)
 	return _wav(s)
 
 func _make_spin() -> AudioStreamWAV:

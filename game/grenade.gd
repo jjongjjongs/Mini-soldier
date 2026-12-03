@@ -116,7 +116,7 @@ func _physics_process(dt: float) -> void:
 					if not has_meta("fake"):
 						for z in get_tree().get_nodes_in_group("zombie"):
 							if z.has_method("lure") and (z as Node3D).global_position.distance_to(global_position) < 15.0: z.lure(global_position, 0.8)
-					ZFx.decoy_beep(get_tree().current_scene, global_position, 15.0); Sfx.play_at("beep", global_position, 2.0)
+					ZFx.decoy_beep(get_tree().current_scene, global_position, 15.0); Sfx.play_at("decoy_beep", global_position, 2.0)
 			if _t >= 3.4 and not _done: _done = true; _explode()
 			return
 	if _t >= (1.5 if kind in ["cryonade", "shocknade"] else FUSE) and not _done:
@@ -243,12 +243,12 @@ func _special(at: Vector3) -> void:
 			var h := get_world_3d().direct_space_state.intersect_ray(rq)
 			if h: ground = h["position"]
 			ZFx.fire_pool(sc, ground, 3.0, 5.0)
-			Sfx.play_at("glass", ground, -2.0); Sfx.play_at("flame", ground, 0.0)
+			Sfx.play_at("molotov", ground, 2.0)
 			if not fake:
 				var pool := FirePool.new(); pool.radius = 3.0; pool.life = 5.0; pool.by = by
 				sc.add_child(pool); pool.global_position = ground
 		"decoy":
-			ZFx.blast(sc, at, 5.0)
+			ZFx.blast(sc, at, 5.0); Sfx.play_at("bigboom", at, 2.0)
 			if not fake:
 				for z in _in_blast(at, 5.0):
 					z.hit(150, false, by)
@@ -256,13 +256,13 @@ func _special(at: Vector3) -> void:
 					if z.has_method("knock"): z.knock(push.normalized() * 8.0, 0.5)
 				_self_blast(at, 5.0, 60.0)
 		"cryonade":
-			ZFx.frost_burst(sc, at, 4.0); Sfx.play_at("freeze", at, 3.0)
+			ZFx.frost_burst(sc, at, 4.0); Sfx.play_at("cryo_burst", at, 3.0)
 			if not fake:
 				for z in _in_blast(at, 4.0):
 					z.hit(20, false, by)
 					if z.has_method("freeze"): z.freeze(3.0, 2.0)
 		"shocknade":
-			ZFx.shock_burst(sc, at, 5.0); Sfx.play_at("zap", at, 3.0)
+			ZFx.shock_burst(sc, at, 5.0); Sfx.play_at("shock_burst", at, 3.0)
 			var prev := at + Vector3(0, 0.4, 0); var n := 0
 			for z in _in_blast(at, 5.0) if not fake else []:
 				if n >= 8: break
