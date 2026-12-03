@@ -533,6 +533,10 @@ const WEAPONS := {
 	"nailgun":  {"len": 0.27, "kind": "pistol", "grip": [0.17, -0.03], "fp": 1.2},    # 네일건 (sized from the hand)
 	"xbow":     {"len": 0.78, "kind": "long",   "butt": [0.00, -0.05], "grip": [0.31, -0.09], "fore": [0.69, -0.07], "fp": 0.8},   # 폭발 석궁
 	"tesla":    {"len": 0.80, "kind": "long",   "butt": [0.00, -0.01], "grip": [0.21, -0.10], "fore": [0.67, -0.09], "vfore": true, "fp": 0.62},   # 테슬라 건
+	"chainsaw": {"len": 0.86, "kind": "long",   "butt": [0.01, -0.03], "grip": [0.06, -0.01], "fore": [0.40, 0.10], "vfore": true, "fp": 0.8},    # 전기톱 (rear handle + top wrap handle)
+	"minigun":  {"len": 0.95, "kind": "long",   "butt": [0.00, -0.01], "grip": [0.10, -0.11], "fore": [0.32, 0.14], "vfore": true, "fp": 0.75},   # 미니건 (carry handle on top)
+	"cryo":     {"len": 0.76, "kind": "long",   "butt": [0.00, -0.01], "grip": [0.27, -0.13], "fore": [0.67, -0.12], "vfore": true, "fp": 0.8},    # 냉동총
+	"glauncher": {"len": 0.76, "kind": "long",  "butt": [0.00, -0.01], "grip": [0.30, -0.08], "fore": [0.74, -0.07], "vfore": true, "fp": 0.8},   # 유탄발사기
 	# axe: blade turned to lead the swing (model flipped about the haft)
 	"axe":      {"len": 0.82, "kind": "axe",    "grip": [0.10, 0.02], "flip": true, "swing": 0.7, "fp": 1.1, "head": [0.62, 0.80]},
 }
