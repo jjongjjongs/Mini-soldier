@@ -25,13 +25,14 @@ const POSE := {
 	"knife":  {"grip": Vector3(0.17, -0.19, -0.36), "rot": Vector3(10.0, 12.0, -8.0), "sr": Vector3(0.34, -0.46, 0.0), "sl": Vector3(-0.30, -0.8, 0.0)},
 	"axe":    {"grip": Vector3(0.20, -0.30, -0.42), "rot": Vector3.ZERO, "sr": Vector3(0.34, -0.46, 0.0), "sl": Vector3(-0.30, -0.8, 0.0)},
 }
-## axe swing on screen (camera space): s, grip, haft pitch / yaw / roll (deg) - like Soldier.AXE_KEYS
+## axe swing on screen (camera space): s, grip, haft pitch / yaw / roll (deg), elbow pole, forearm twist (deg from
+## neutral, keyed so the fist never flips over mid-swing) - like Soldier.AXE_KEYS
 const AXE_FP := [
-	[0.00, Vector3(0.17, -0.42, -0.60), 40.0, 14.0, -16.0, Vector3(0.6, -1.0, 0.3)],     # ready: fist low right, head up in the top-right corner
-	[0.22, Vector3(0.36, -0.06, -0.42), 128.0, -24.0, 10.0, Vector3(1.0, 0.2, 0.3)],     # wind-up: elbow out, arm cocked up-right, head back
-	[0.36, Vector3(0.04, -0.24, -0.66), 4.0, 30.0, -42.0, Vector3(0.6, -1.0, 0.2)],      # impact: diagonal slash, head through the crosshair
-	[0.56, Vector3(-0.22, -0.50, -0.55), -56.0, 60.0, -48.0, Vector3(0.3, -1.0, 0.4)],   # follow-through out the bottom-left
-	[1.00, Vector3(0.17, -0.42, -0.60), 40.0, 14.0, -16.0, Vector3(0.6, -1.0, 0.3)],
+	[0.00, Vector3(0.19, -0.24, -0.56), 40.0, 14.0, -16.0, Vector3(0.6, -1.0, 0.3), 90.0],     # ready: fist low right (in view), head up in the top-right corner
+	[0.22, Vector3(0.36, -0.06, -0.42), 128.0, -24.0, 10.0, Vector3(1.0, 0.2, 0.3), 85.0],     # wind-up: elbow out, arm cocked up-right, head back
+	[0.36, Vector3(0.04, -0.15, -0.62), 4.0, 30.0, -42.0, Vector3(0.6, -1.0, 0.2), 30.0],      # impact: diagonal slash, head through the crosshair, fist in view
+	[0.56, Vector3(-0.20, -0.30, -0.56), -56.0, 60.0, -48.0, Vector3(0.3, -1.0, 0.4), -10.0],   # follow-through low left (fist still at the edge)
+	[1.00, Vector3(0.19, -0.24, -0.56), 40.0, 14.0, -16.0, Vector3(0.6, -1.0, 0.3), 90.0],
 ]
 
 var player: PlayerBody
@@ -209,7 +210,7 @@ func _process(dt: float) -> void:
 			var want := bas * Vector3.FORWARD
 			var hb: float = _body.hand_back * kk
 			for it in 3:
-				bas = Soldier.straight_grip(rs0, target - (bas * Soldier.AXE_F).normalized() * hb, ua, la, ap[2], want, Soldier.AXE_F)
+				bas = Soldier.straight_grip(rs0, target - (bas * Soldier.AXE_F).normalized() * hb, ua, la, ap[2], want, Soldier.AXE_F, float(ap[3]))
 			_body._axe_pole = _body.transform.basis.inverse() * (ap[2] as Vector3)
 		var sw := 1.0 - kick if kick > 0.0 else 0.0
 		if sw > 0.2 and sw < 0.5:
@@ -252,7 +253,7 @@ static func _axe_fp(s: float) -> Array:
 	var a: Array = AXE_FP[i]; var b: Array = AXE_FP[i + 1]
 	var t := clampf((s - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.001), 0.0, 1.0)
 	t = t * t * (3.0 - 2.0 * t)
-	return [(a[1] as Vector3).lerp(b[1], t), Basis(Vector3.UP, deg_to_rad(lerpf(a[3], b[3], t))) * Basis(Vector3.RIGHT, deg_to_rad(lerpf(a[2], b[2], t))) * Basis(Vector3.BACK, deg_to_rad(lerpf(a[4], b[4], t))), (a[5] as Vector3).lerp(b[5], t)]
+	return [(a[1] as Vector3).lerp(b[1], t), Basis(Vector3.UP, deg_to_rad(lerpf(a[3], b[3], t))) * Basis(Vector3.RIGHT, deg_to_rad(lerpf(a[2], b[2], t))) * Basis(Vector3.BACK, deg_to_rad(lerpf(a[4], b[4], t))), (a[5] as Vector3).lerp(b[5], t), lerpf(a[6], b[6], t)]
 
 func _pose_body(rs: Vector3, ls: Vector3) -> void:
 	if _body == null or _body._tgt == null: return

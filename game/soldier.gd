@@ -539,8 +539,9 @@ const WEAPONS := {
 	"minigun":  {"len": 0.95, "kind": "long",   "butt": [0.00, -0.01], "grip": [0.10, -0.11], "fore": [0.32, 0.14], "vfore": true, "fp": 0.75},   # 미니건 (carry handle on top)
 	"cryo":     {"len": 0.76, "kind": "long",   "butt": [0.00, -0.01], "grip": [0.27, -0.13], "fore": [0.67, -0.12], "vfore": true, "fp": 0.8},    # 냉동총
 	"glauncher": {"len": 0.76, "kind": "long",  "butt": [0.00, -0.01], "grip": [0.30, -0.08], "fore": [0.74, -0.07], "vfore": true, "fp": 0.8},   # 유탄발사기
-	# axe: blade turned to lead the swing (model flipped about the haft)
-	"axe":      {"len": 0.82, "kind": "axe",    "grip": [0.10, 0.02], "flip": true, "swing": 0.7, "fp": 1.1, "head": [0.62, 0.80]},
+	# axe: blade turned to lead the swing (model flipped about the haft); the fist a palm up from the knob so
+	# the end of the haft shows below it (held through the hand, not capped by it)
+	"axe":      {"len": 0.82, "kind": "axe",    "grip": [0.17, 0.02], "flip": true, "swing": 0.7, "fp": 1.1, "head": [0.62, 0.80]},
 }
 const READY_PITCH := 35.0      # low ready: muzzle down (deg)
 # the SWAT mesh is stylised (shoulder->wrist 0.42 m vs ~0.58 m on a real adult), so
@@ -705,7 +706,7 @@ func _pose_weapon() -> void:
 		var hb: int = _tgt.find_bone("Head")
 		var hc: Vector3 = (_bone_s(hb) if hb >= 0 else sh_r + Vector3(-0.15, 0.1, 0)) + Vector3(0, AXE_HEAD_UP, 0)
 		for it in 5:
-			bas = straight_grip(sh_r, gp - (bas * AXE_F).normalized() * hand_back if it > 0 else gp, ua, la, _axe_pole, want, AXE_F)
+			bas = straight_grip(sh_r, gp - (bas * AXE_F).normalized() * hand_back if it > 0 else gp, ua, la, _axe_pole, want, AXE_F, float(p[4]))
 			var g := Transform3D(bas, gp - bas * _anchor("grip"))
 			var L := _len(); var worst := 0.0; var push := Vector3.ZERO
 			for j in 9:                                   # along the haft, grip -> head
@@ -733,11 +734,11 @@ func _pose_weapon() -> void:
 ## haft pitch (0 = level forward, + = head up / back), yaw (+ = toward the left), roll, torso twist (+ = left),
 ## elbow pole (where the elbow points)
 const AXE_KEYS := [
-	[0.00, Vector3(0.02, -0.50, -0.55), 52.0, 8.0, -8.0, 0.0, Vector3(0.6, -1.0, 0.4)],       # ready: fist at the right hip, head up in front
-	[0.22, Vector3(0.42, 0.26, 0.16), 160.0, -25.0, 0.0, -24.0, Vector3(1.0, 0.6, 0.2)],      # wind-up: elbow up and out, fist up beside / behind the right ear, head back over the shoulder
-	[0.36, Vector3(-0.22, -0.40, -0.80), 4.0, 26.0, -38.0, 14.0, Vector3(0.6, -1.0, 0.2)],    # impact: arm extended, diagonal chop at chest height
-	[0.56, Vector3(-0.40, -0.58, -0.55), -18.0, 70.0, -40.0, 24.0, Vector3(0.3, -1.0, 0.5)],  # follow-through low left across the body, head still forward
-	[1.00, Vector3(0.02, -0.50, -0.55), 52.0, 8.0, -8.0, 0.0, Vector3(0.6, -1.0, 0.4)],
+	[0.00, Vector3(0.02, -0.50, -0.55), 52.0, 8.0, -8.0, 0.0, Vector3(0.6, -1.0, 0.4), 25.0],       # ready: fist at the right hip, head up in front
+	[0.22, Vector3(0.42, 0.26, 0.16), 160.0, -25.0, 0.0, -24.0, Vector3(1.0, 0.6, 0.2), 100.0],      # wind-up: elbow up and out, fist up beside / behind the right ear, head back over the shoulder
+	[0.36, Vector3(-0.22, -0.40, -0.80), 4.0, 26.0, -38.0, 14.0, Vector3(0.6, -1.0, 0.2), -10.0],    # impact: arm extended, diagonal chop at chest height
+	[0.56, Vector3(-0.40, -0.58, -0.55), -18.0, 70.0, -40.0, 24.0, Vector3(0.3, -1.0, 0.5), -80.0],  # follow-through low left across the body, head still forward
+	[1.00, Vector3(0.02, -0.50, -0.55), 52.0, 8.0, -8.0, 0.0, Vector3(0.6, -1.0, 0.4), 25.0],
 ]
 const AXE_F := Vector3(0.0, -0.9, -0.42)        # hammer grip, wrist straight: haft ~65 deg off the forearm, head tipped forward (natural ulnar set)
 var _axe_pole := Vector3(0.6, -1.0, 0.4)
@@ -748,7 +749,7 @@ const AXE_HEAD_R := 0.42        # its radius + a little clearance for the blade
 ## a held weapon's basis that keeps the wrist straight: the elbow comes from the two-bone solve (shoulder,
 ## wrist, upper / lower arm lengths, pole); the weapon's own wrist->knuckles direction f_g is laid along the
 ## forearm and the weapon is turned about it so its forward axis lies as close as it can to `fwd`
-static func straight_grip(sh: Vector3, wrist: Vector3, ua: float, la: float, pole: Vector3, fwd: Vector3, f_g: Vector3) -> Basis:
+static func straight_grip(sh: Vector3, wrist: Vector3, ua: float, la: float, pole: Vector3, fwd: Vector3, f_g: Vector3, twist := INF) -> Basis:
 	var to := wrist - sh
 	var d := clampf(to.length(), absf(ua - la) + 0.01, ua + la - 0.005)
 	var n := to.normalized()
@@ -762,6 +763,8 @@ static func straight_grip(sh: Vector3, wrist: Vector3, ua: float, la: float, pol
 	var bw := fwd - fa * fwd.dot(fa)
 	if bw.length() < 0.001: bw = Vector3.UP - fa * Vector3.UP.dot(fa)
 	bw = bw.normalized()
+	if is_finite(twist):          # forearm twist from neutral (thumb away from the elbow), keyed so it never flips
+		bw = (-p - fa * (-p).dot(fa)).normalized().rotated(fa, deg_to_rad(twist))
 	return Basis(fa, bw, fa.cross(bw)) * Basis(ag, bg, ag.cross(bg)).inverse()
 ## blade trail while the swing comes down (third person; first person feeds its own)
 var _trail: SwingTrail
@@ -781,7 +784,7 @@ static func _axe_pose(s: float) -> Array:
 	t = t * t * (3.0 - 2.0 * t)
 	var pos: Vector3 = (a[1] as Vector3).lerp(b[1], t)
 	var pitch := deg_to_rad(lerpf(a[2], b[2], t)); var yaw := deg_to_rad(lerpf(a[3], b[3], t)); var roll := deg_to_rad(lerpf(a[4], b[4], t))
-	return [pos, Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll), lerpf(a[5], b[5], t), (a[6] as Vector3).lerp(b[6], t)]
+	return [pos, Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll), lerpf(a[5], b[5], t), (a[6] as Vector3).lerp(b[6], t), lerpf(a[7], b[7], t)]
 
 func _wrist_of(contact: Vector3, f_g: Vector3, n_g: Vector3, pad: float) -> Vector3:
 	var gb := _gun_s.basis

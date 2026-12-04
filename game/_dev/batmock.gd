@@ -49,14 +49,16 @@ func _run() -> void:
 	# views: the match camera (behind, over the right shoulder), the right side, the front
 	var views := {"back": [Vector3(0.55, 1.75, 2.6), Vector3(0.0, 0.9, -1.0)], "side": [Vector3(3.2, 1.1, -0.3), Vector3(0, 0.75, -0.3)], "front": [Vector3(-0.9, 1.3, -3.0), Vector3(0, 0.8, 0)]}
 	const N := 16
-	for mode in ["A", "B"]:
-		_swap(s, mode == "A")
+	for mode in (["T"] if OS.has_environment("AXETP") else ["A", "B"]):
+		if mode != "T": _swap(s, mode == "A")
+		else: s.two_hand = false; s.set_weapon("axe")
 		for vk in views:
 			var v: Array = views[vk]
 			cam.position = v[0]; cam.look_at(v[1], Vector3.UP)
 			for i in N:
 				var t := float(i) / N
 				if mode == "A": s.bat_s = t
+				elif mode == "T": s._kick = (1.0 - t if t > 0.0 else 0.0) + 1.0 / 30.0 / 0.7 * 2.0
 				else: s._kick = (1.0 - t if t > 0.0 else 0.0) + 1.0 / 30.0 / 0.7 * 2.0
 				s.drive(0.0, true)
 				await process_frame; await process_frame
@@ -65,6 +67,6 @@ func _run() -> void:
 					var pr: Vector3 = (s._bone_s(s._arm["Hand.R"]) + s._bone_s(s._arm["Middle2.R"])) * 0.5
 					var pl: Vector3 = (s._bone_s(s._arm["Hand.L"]) + s._bone_s(s._arm["Middle2.L"])) * 0.5
 					var bt := _bat_pen(s)
-					print("A s=%.2f R-hand %.3f L-hand %.3f bat-in-body %.3f" % [t, pr.distance_to(s._gun_s * s._anchor("fore")), pl.distance_to(s._gun_s * s._anchor("butt")), bt])
+					print("A s=%.2f R-hand %.3f L-hand %.3f bat-in-body %.3f" % [t, pr.distance_to(s._gun_s * (s._bat_grip("R")[0] as Vector3)), pl.distance_to(s._gun_s * (s._bat_grip("L")[0] as Vector3)), bt])
 	print("BATMOCK done")
 	quit()

@@ -28,14 +28,36 @@ static func key_at(s: float) -> Array:
 func _seg_d(p: Vector3, a: Vector3, b: Vector3) -> Vector3:      # p - closest point on segment ab
 	var ab := b - a; var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
 	return p - (a + ab * t)
+## grip on the round handle for one hand, from the arm's own line so the wrist stays straight:
+## knuckles point along the forearm (shoulder -> hand) squared off the handle, palm wrapped round it,
+## index finger and thumb toward the barrel end (both hands, right over left). Returns [contact, f_g, n_g].
+func _bat_grip(side: String) -> Array:
+	var w := _palm_w()
+	var c := _anchor("grip") + Vector3(0, 0, (0.55 * w) if side == "L" else (-0.55 * w))     # one palm-width apart, touching
+	var gb := _gun_s.basis.orthonormalized()
+	var axis := gb * Vector3(0, 0, 1)                         # handle axis, toward the knob
+	var fa := (_gun_s * c) - _bone_s(_arm["UpperArm." + side])
+	var f := (fa - axis * fa.dot(axis)).normalized()
+	if not f.is_finite() or f.length() < 0.5: f = gb * Vector3(0, -1, 0)
+	var n := f.cross(axis) if side == "R" else axis.cross(f)
+	return [c, gb.inverse() * f, gb.inverse() * n]
+## palm width from the skeleton (index -> pinky knuckles), never a per-body constant
+func _palm_w() -> float:
+	var ii := _tgt.find_bone("Index2.R"); var pi := _tgt.find_bone("Pinky2.R")
+	if ii < 0 or pi < 0: return hand_back * 1.6
+	return maxf(_bone_s(ii).distance_to(_bone_s(pi)) * 1.25, hand_back)
+func _grip_both(pad: float, poles: Array, fit: bool) -> void:
+	var gl := _bat_grip("L"); var gr := _bat_grip("R")
+	if fit: _fit_reach([["L", gl[0], gl[1], gl[2], pad], ["R", gr[0], gr[1], gr[2], pad]])
+	gl = _bat_grip("L"); gr = _bat_grip("R")
+	_hand("L", gl[0], gl[1], gl[2], pad, 78.0, poles[0])
+	_hand("R", gr[0], gr[1], gr[2], pad, 78.0, poles[1])
 func _pose_weapon() -> void:
 	if not two_hand: return super._pose_weapon()
 	if fp_gun:                                       # first person: the bat is held where the view model put it
 		_gun_s = fp_gun_xf
 		var pad0 := hand_back * 0.45
-		_fit_reach([["L", _anchor("butt"), Vector3(0, -1, 0), Vector3(1, 0, 0), pad0], ["R", _anchor("fore"), Vector3(0, -1, 0), Vector3(-1, 0, 0), pad0]])
-		_hand("L", _anchor("butt"), Vector3(0, -1, 0), Vector3(1, 0, 0), pad0, 70.0, Vector3(-0.5, -1.0, 0.3))
-		_hand("R", _anchor("fore"), Vector3(0, -1, 0), Vector3(-1, 0, 0), pad0, 70.0, Vector3(0.5, -1.0, 0.3))
+		_grip_both(pad0, [Vector3(-0.5, -1.0, 0.3), Vector3(0.5, -1.0, 0.3)], true)
 		return
 	var k := key_at(bat_s)
 	_turn_bone(_arm["Torso"], float(k[2])); _turn_bone(_arm["Neck"], -float(k[2]) * 0.7)
@@ -48,17 +70,17 @@ func _pose_weapon() -> void:
 	var up := Vector3.UP if absf(fwd.dot(Vector3.UP)) < 0.9 else Vector3.BACK
 	var bas := Basis.looking_at(fwd, up)          # gun -Z = barrel end
 	var pad := hand_back * 0.45
-	var lo := _anchor("butt"); var hi := _anchor("fore")
-	var hands := [["L", lo, Vector3(0, -1, 0), Vector3(1, 0, 0)], ["R", hi, Vector3(0, -1, 0), Vector3(-1, 0, 0)]]
+	var hands := ["L", "R"]
 	var L := _len()
 	worst_pen = 0.0
 	for it in 10:
 		_gun_s = Transform3D(bas, gp - bas * _anchor("grip"))
 		var moved := false
-		for h in hands:                                  # both fists within reach of their shoulders
-			var wv: Vector3 = _wrist_of(h[1], h[2], h[3], pad)
-			var ex: float = (wv - sh[h[0]]).length() - _reach(h[0]) * 0.95
-			if ex > 0.0: gp += (sh[h[0]] - wv).normalized() * (ex + 0.003); moved = true
+		for side in hands:                               # both fists within reach of their shoulders
+			var g: Array = _bat_grip(side)
+			var wv: Vector3 = _wrist_of(g[0], g[1], g[2], pad)
+			var ex: float = (wv - sh[side]).length() - _reach(side) * 0.95
+			if ex > 0.0: gp += (sh[side] - wv).normalized() * (ex + 0.003); moved = true
 		_gun_s = Transform3D(bas, gp - bas * _anchor("grip"))
 		var worst := 0.0; var push := Vector3.ZERO
 		for j in 11:                                     # along the bat (knob -> barrel end) and the fists
@@ -72,5 +94,4 @@ func _pose_weapon() -> void:
 		if worst > 0.0: gp += push * (worst + 0.005); moved = true
 		if not moved: break
 	_gun_s = Transform3D(bas, gp - bas * _anchor("grip"))
-	_hand("L", lo, Vector3(0, -1, 0), Vector3(1, 0, 0), pad, 70.0, Vector3(-0.5, -1.0, 0.2))
-	_hand("R", hi, Vector3(0, -1, 0), Vector3(-1, 0, 0), pad, 70.0, Vector3(0.5, -1.0, 0.2))
+	_grip_both(pad, [Vector3(-0.5, -1.0, 0.2), Vector3(0.5, -1.0, 0.2)], false)

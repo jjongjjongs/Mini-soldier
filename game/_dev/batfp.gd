@@ -50,11 +50,11 @@ func _run() -> void:
 	if OS.has_environment("AXEREF"):                         # reference: the real fire axe in first person (the game's view model)
 		C().loadout = ["m4", "pistol", "axe"]; pl._equip(2, true)
 		for f in 30: pl.invuln_t = 99.0; await process_frame
-		for sv in [0.0, 0.22, 0.36, 0.5]:
+		for sv in [0.0, 0.1, 0.22, 0.3, 0.36, 0.45, 0.56, 0.75]:
 			for f in 2:
 				pl._soldier._kick = 1.0 - sv if sv > 0.0 else 0.0
 				await process_frame
-			root.get_viewport().get_texture().get_image().save_png("/tmp/batfp/axe_%02d.png" % int(sv * 100))
+			root.get_viewport().get_texture().get_image().save_png((OS.get_environment("AXEOUT") if OS.has_environment("AXEOUT") else "/tmp/batfp") + "/axe_%02d.png" % int(sv * 100))
 		quit(); return
 	var vm := cam.get_node_or_null("ViewModel")
 	if vm: vm.visible = false; vm.process_mode = Node.PROCESS_MODE_DISABLED
@@ -110,7 +110,7 @@ func _run() -> void:
 		if i >= 4:                                             # (4 warm-up frames so the arms settle)
 			var hr: Vector3 = (body._bone_s(body._arm["Hand.R"]) + body._bone_s(body._arm["Middle2.R"])) * 0.5
 			var hl: Vector3 = (body._bone_s(body._arm["Hand.L"]) + body._bone_s(body._arm["Middle2.L"])) * 0.5
-			print("FP s=%.2f R-hand %.3f L-hand %.3f" % [t, hr.distance_to(body._gun_s * body._anchor("fore")), hl.distance_to(body._gun_s * body._anchor("butt"))])
+			print("FP s=%.2f R-hand %.3f L-hand %.3f" % [t, hr.distance_to(body._gun_s * (body._bat_grip("R")[0] as Vector3)), hl.distance_to(body._gun_s * (body._bat_grip("L")[0] as Vector3))])
 			root.get_viewport().get_texture().get_image().save_png("/tmp/batfp/%02d.png" % (i - 4))
 	print("BATFP done")
 	quit()
