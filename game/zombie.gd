@@ -50,6 +50,7 @@ var _crust: Node3D
 var lure_pos := Vector3.ZERO         # 미끼 폭탄: walk to this instead of the player while lure_t > 0
 var lure_t := 0.0
 var player: Node3D
+var practice := false               # 훈련장 좀비 표적: stands still, its kills give no missions / points
 var respawn_pts: Array = []      # where a hopelessly stuck zombie is put back (wave spawns)
 var _stuck_t := 0.0
 var _stuck_hits := 0
@@ -346,11 +347,13 @@ func _die() -> void:
 	if mine: FxCos.my_kill(self)
 	_climbing = false
 	if _climb_tw and _climb_tw.is_valid(): _climb_tw.kill()
-	if mine:
+	if practice:
+		Controls.kills += 1
+	elif mine:
 		Controls.kills += 1
 		Missions.add("kill"); if Controls.weapon_id == "knife": Missions.add("knife_kill")
 		if _last_head: Controls.headshots += 1
-	Controls.points += kill_points + (5 if _last_head else 0)       # shared: everyone earns it
+	if not practice: Controls.points += kill_points + (5 if _last_head else 0)       # shared: everyone earns it
 	if Net.game:
 		Net.game.earn(kill_points + (5 if _last_head else 0)); Net.game.credit(_last_by, _last_head, global_position)
 		Net.game.zombie_event(self, "die")

@@ -21,6 +21,12 @@ var _co_t := -1.0
 var _co_best := 0.0
 var _board: Label3D
 var _t := 0.0
+var _keep := {}                     # slot -> the PvP weapon a borrowed zombie weapon replaced
+
+func _exit_tree() -> void:
+	for s in _keep: Controls.loadout[s] = _keep[s]
+	for i in 3:
+		if Weapons.is_zombie(Controls.loadout[i]): Controls.loadout[i] = ["m4", "pistol", "knife"][i]
 
 func _ready() -> void:
 	Controls.sel_map = "range"
@@ -42,6 +48,15 @@ func _target_at(p: Vector3, yaw := 0.0) -> PopupTarget:
 	t.global_position = p; t.rotation_degrees.y = yaw
 	return t
 
+## 좀비 표적: a real zombie that stands still (no target), takes every zombie-weapon effect, gets up again 2 s after it falls
+func _practice_zombie(p: Vector3) -> void:
+	var z := Zombie.new(); z.practice = true; z.hp_scale = 5.0
+	z.position = p; z.rotation_degrees.y = -90.0
+	z.died.connect(func() -> void:
+		await get_tree().create_timer(2.5).timeout
+		if is_inside_tree(): _practice_zombie(p))
+	add_child(z)
+
 func _place() -> void:
 	for p in _info.get("range_targets", []): _target_at(p)
 	var rail: Array = _info.get("rail", [])
@@ -51,6 +66,7 @@ func _place() -> void:
 	var ds: Array = _info.get("dummies", [])
 	for i in ds.size():
 		var d := TrainingDummy.new(); d.mode = i; add_child(d); d.global_position = ds[i]
+	for p in _info.get("zombies", []): _practice_zombie(p)
 	for k in _info.get("kh_targets", []):
 		_kh.append(_target_at(k[0], k[1]))
 	if _info.has("kh_civ"):
@@ -81,26 +97,44 @@ func _process(dt: float) -> void:
 
 # ---- armory: walk up to a weapon on the shelf -> centre button swaps it in
 func _armory() -> void:
-	var best := ""; var bd := 0.75                                   # (shelf slots are 1.45 m apart)
+	var best := ""; var bd := 0.75                                   # (shelf slots are 1.3 - 1.45 m apart)
 	if player and player.alive:
 		for a in _info.get("armory", []):
-			var d := Vector2(player.global_position.x - a["pos"].x, player.global_position.z - a["pos"].z)
-			if absf(d.x) < bd and absf(d.y) < 1.6: bd = absf(d.x); best = a["id"]
+			var d: Vector3 = (player.global_position - a["pos"]) * Vector3(1, 0, 1)
+			var along: Vector3 = a.get("dir", Vector3(1, 0, 0))
+			var u := absf(d.dot(along)); var v := (d - along * d.dot(along)).length()
+			if u < bd and v < 1.6: bd = u; best = a["id"]
 	if best != "" and best in Controls.loadout: best = ""            # already carrying it
 	if best != _swap_id:
 		_swap_id = best
 		_swap_btn.visible = best != ""
 		if best != "":
 			var w := Weapons.get_w(best)
-			_swap_btn.text = "%s로 교체\n%s · %s" % [w["name"], ["주무기", "보조무기", "근접"][int(w["slot"])], w["cls"]]
+			var tag := ""
+			if w.get("zombie", false): tag = " · 좀비 무기" + ("" if Profile.owns("zw_" + best) else " (체험)")
+			_swap_btn.text = "%s%s 교체\n%s · %s%s" % [w["name"], _ro(String(w["name"])), ["주무기", "보조무기", "근접"][int(w["slot"])], w["cls"], tag]
+
+## 로 / 으로: 받침이 있으면 (ㄹ 빼고) 으로; a name ending in a digit / latin letter reads like its Korean sound
+static func _ro(name: String) -> String:
+	var c := name.unicode_at(name.length() - 1) if name.length() > 0 else 0
+	if c >= 0xAC00 and c <= 0xD7A3:
+		var jong := (c - 0xAC00) % 28
+		return "로" if jong == 0 or jong == 8 else "으로"
+	if c >= 48 and c <= 57: return "으로" if char(c) in ["0", "3", "6"] else "로"          # (일 / 칠 / 팔 end in ㄹ: 로)
+	return "로" if char(c).to_upper() in ["A", "E", "I", "O", "U", "Y", "W", "L", "R"] else "으로"
 
 func _do_swap() -> void:
 	if _swap_id == "": return
 	var w := Weapons.get_w(_swap_id)
 	var slot := int(w["slot"])
 	Sfx.play("reload")
-	Controls.loadout[slot] = _swap_id
-	Controls.save_settings()
+	if Weapons.is_zombie(_swap_id):                 # a zombie weapon is only borrowed here: the PvP loadout keeps its gun
+		if not _keep.has(slot) and not Weapons.is_zombie(Controls.loadout[slot]): _keep[slot] = Controls.loadout[slot]
+		Controls.loadout[slot] = _swap_id
+	else:
+		_keep.erase(slot)
+		Controls.loadout[slot] = _swap_id
+		Controls.save_settings()
 	player._ammo[_swap_id] = player._mag_of(_swap_id)
 	player._equip(slot, true)
 	_swap_id = ""; _swap_btn.visible = false

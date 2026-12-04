@@ -158,6 +158,35 @@ func build_training() -> Dictionary:
 		text(Weapons.get_w(guns[i])["name"], Vector3(x, 0.8, 24.55), 30, Color(1, 0.9, 0.6), false, 180, false)
 		arm.append({"id": guns[i], "pos": Vector3(x, 0, 23.6), "pad": Vector3(x, 1.06, 25.1)})
 	out["armory"] = arm
+	# ---------------- zombie armory (east lobby wall): every zombie-mode weapon, facing west; practice zombies in front
+	var zg: Array = Weapons.ORDER_ZOMBIE
+	var zstep := 1.3
+	sbox(Vector3(31.0, 0.5, 18.5), Vector3(1.2, 1.0, zstep * zg.size() + 0.4), tex("crate", Color(0.62, 0.72, 0.52), 0.5))
+	sbox(Vector3(31.0, 1.02, 18.5), Vector3(1.3, 0.06, zstep * zg.size() + 0.6), flat(Color(0.40, 0.48, 0.32), 0.6), 0.0, false)
+	sbox(Vector3(29.0, 0.012, 18.5), Vector3(2.6, 0.02, zstep * zg.size() + 0.4), flat(Color(0.55, 0.85, 0.25)), 0.0, false)
+	sbox(Vector3(29.0, 0.018, 18.5), Vector3(2.2, 0.022, zstep * zg.size()), concrete, 0.0, false)
+	text("좀비 무기 보관대", Vector3(31.65, 2.6, 18.5), 80, Color(0.75, 1.0, 0.55), false, -90)
+	var zarm: Array = []
+	for i in zg.size():
+		var z := 18.5 - zstep * (zg.size() - 1) * 0.5 + i * zstep     # left-to-right when facing the shelf (east)
+		sbox(Vector3(30.9, 1.065, z), Vector3(0.9, 0.03, zstep - 0.12), flat(Color(0.70, 0.71, 0.72), 1.0), 0.0, false)
+		var g: Node3D = (load("res://assets/guns/%s.glb" % zg[i]) as PackedScene).instantiate(); nav.add_child(g)
+		var ab := AABB(); var first := true
+		for mi in g.find_children("*", "MeshInstance3D", true, false):
+			var bx: AABB = (mi as MeshInstance3D).get_aabb(); ab = bx if first else ab.merge(bx); first = false
+			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var want_len: float = 0.55 if int(Weapons.W[zg[i]]["slot"]) != 0 else 1.0
+		g.scale = Vector3.ONE * want_len / maxf(maxf(ab.size.x, ab.size.z), 0.01)
+		g.rotation_degrees = Vector3(90, -90 + 32, 0)
+		g.position = Vector3(30.9, 1.12, z) - g.basis * (ab.get_center() * Vector3(1, 0, 1))
+		Profile.apply_finish(g, "", zg[i])
+		sbox(Vector3(30.38, 0.8, z), Vector3(0.04, 0.3, zstep - 0.12), flat(Color(0.12, 0.13, 0.14)), 0.0, false)
+		text(Weapons.W[zg[i]]["name"], Vector3(30.35, 0.8, z), 26, Color(0.8, 1.0, 0.6), false, -90, false)
+		zarm.append({"id": zg[i], "pos": Vector3(28.7, 0, z), "dir": Vector3(0, 0, 1)})
+	out["armory"] = arm + zarm
+	out["zombies"] = [Vector3(20.5, 0, 13.0), Vector3(19.5, 0, 16.0), Vector3(21.0, 0, 19.0), Vector3(19.5, 0, 22.0), Vector3(20.5, 0, 24.5)]
+	sbox(Vector3(20.3, 0.012, 18.7), Vector3(4.0, 0.02, 14.0), flat(Color(0.30, 0.34, 0.22), 1.0), 0.0, false)
+	text("좀비 표적", Vector3(17.9, 0.05, 18.7), 60, Color(0.75, 1.0, 0.55), true, 90)
 	for k in 3: sbox(Vector3(13.5 + k * 1.1, 1.0, 25.6), Vector3(1.0, 2.0, 0.6), flat(Color(0.26, 0.36, 0.30), 0.5, 0.3))
 	out["board"] = Vector3(-14.5, 0, 25.0)
 	sbox(Vector3(-14.5, 1.9, 25.6), Vector3(5.0, 2.6, 0.2), dark)
