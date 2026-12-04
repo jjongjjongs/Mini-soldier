@@ -91,9 +91,9 @@ const W := {
 	"glauncher": {"name": "유탄발사기", "cls": "특수", "slot": 0, "zombie": true, "lob": true, "dmg": [120, 120], "rpm": 90, "auto": false,
 		"mag": 4, "reload": 3.0, "spread": [0.3, 1.0], "bloom": 0.0, "kick": 2.5, "speed": 0.92, "radius": 3.5, "vel": 22.0,
 		"desc": "포물선으로 날아가 닿으면 폭발. 4발, 반경 3.5m 안 모두 120 피해.", "bars": [10, 2, 6, 6, 6, 1]},
-	"harpoon": {"name": "작살총", "cls": "특수", "slot": 0, "zombie": true, "harpoon": true, "dmg": [160, 160], "rpm": 60, "auto": false,
-		"mag": 1, "reload": 1.6, "spread": [0.3, 1.0], "bloom": 0.0, "kick": 2.0, "speed": 0.95, "pierce": 3, "pin": 2.0, "range": 30.0,
-		"desc": "작살이 좀비 3마리를 꿰뚫고 벽에 박아 2초간 묶음. 한 발씩 장전.", "bars": [10, 1, 9, 5, 5, 0]},
+	"harpoon": {"name": "작살총", "cls": "특수", "slot": 0, "zombie": true, "harpoon": true, "dmg": [110, 110], "rpm": 150, "auto": true,
+		"mag": 6, "reload": 2.2, "spread": [0.4, 1.2], "bloom": 0.25, "kick": 1.4, "speed": 0.95, "pierce": 2, "pin": 1.5, "range": 30.0,
+		"desc": "6연발 작살 탄창. 누르고 있으면 0.4초마다 발사, 작살이 좀비 2마리를 꿰뚫고 1.5초간 묶음.", "bars": [8, 5, 9, 5, 5, 0]},
 	# a heavy two-handed swing, hits land at `hit_at` s into the swing
 	"axe": {"name": "소방 도끼", "cls": "근접", "slot": 2, "melee": true, "zombie": true, "dmg": [90, 90], "back": 90,
 		"interval": 0.8, "range": 2.6, "arc": 50.0, "hits": 2, "hit_at": 0.25, "knock": 4.5, "speed": 1.0, "mag": 0,
@@ -113,7 +113,7 @@ static func get_w(id: String) -> Dictionary:
 const UPG_MAX := 5
 const UPG_COST := [0.3, 0.45, 0.65, 0.9, 1.2]        # x the weapon's price, for levels 1..5
 const UPG := {
-	"harpoon":   {2: {"reload": 1.35}, 3: {"pierce": 4}, 4: {"pin": 3.0}, 5: {"pierce": 5}},
+	"harpoon":   {2: {"reload": 1.8}, 3: {"pierce": 3}, 4: {"mag": 8}, 5: {"pierce": 4, "pin": 2.5}},
 	"axe":       {2: {"interval": 0.72}, 3: {"hits": 3}, 4: {"interval": 0.65}, 5: {"range": 3.0}},
 	"nailgun":   {2: {"reload": 1.7}, 3: {"pierce": 3}, 4: {"mag": 50}, 5: {"mag": 60}},
 	"dbarrel":   {2: {"reload": 1.9}, 3: {"pellets": 12}, 4: {"reload": 1.6}, 5: {"knock": 1.65}},
