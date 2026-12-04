@@ -81,7 +81,7 @@ func _process(dt: float) -> void:
 
 # ---- armory: walk up to a weapon on the shelf -> centre button swaps it in
 func _armory() -> void:
-	var best := ""; var bd := 1.3
+	var best := ""; var bd := 0.75                                   # (shelf slots are 1.45 m apart)
 	if player and player.alive:
 		for a in _info.get("armory", []):
 			var d := Vector2(player.global_position.x - a["pos"].x, player.global_position.z - a["pos"].z)

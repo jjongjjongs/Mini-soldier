@@ -136,22 +136,26 @@ func build_training() -> Dictionary:
 	sbox(Vector3(0, 0.012, 23.2), Vector3(22, 0.02, 2.6), yellow, 0.0, false)
 	sbox(Vector3(0, 0.018, 23.2), Vector3(21.6, 0.022, 2.2), concrete, 0.0, false)
 	text("무기 보관대", Vector3(0, 2.6, 25.65), 80, Color(0.95, 0.95, 0.9), false, 180)
-	var guns := ["m4", "ak", "mp5", "shotgun", "sniper", "rpk", "pistol", "revolver", "knife"]
+	# every PvP weapon, laid at an angle so 15 fit the 22 m shelf (walk up to one -> centre button swaps it in)
+	var guns := ["m4", "ak", "burst", "mp5", "smg", "shotgun", "dmr", "sniper", "rpk", "pistol", "mpistol", "revolver", "hpistol", "knife", "machete"]
 	var arm: Array = []
+	var step := 1.45
 	for i in guns.size():
-		var x := 9.6 - i * 2.4                     # left-to-right when facing the shelf
-		sbox(Vector3(x, 1.065, 25.1), Vector3(2.0, 0.03, 0.9), flat(Color(0.70, 0.71, 0.72), 1.0), 0.0, false)
+		var x := step * (guns.size() - 1) * 0.5 - i * step        # left-to-right when facing the shelf
+		sbox(Vector3(x, 1.065, 25.1), Vector3(step - 0.12, 0.03, 0.9), flat(Color(0.70, 0.71, 0.72), 1.0), 0.0, false)
 		var g: Node3D = (load("res://assets/guns/%s.glb" % guns[i]) as PackedScene).instantiate(); nav.add_child(g)
 		var ab := AABB(); var first := true
 		for mi in g.find_children("*", "MeshInstance3D", true, false):
 			var bx: AABB = (mi as MeshInstance3D).get_aabb(); ab = bx if first else ab.merge(bx); first = false
 			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var want_len: float = 1.45 if guns[i] in ["sniper", "rpk"] else (0.6 if guns[i] in ["pistol", "revolver", "knife"] else 1.15)
-		g.scale = Vector3.ONE * want_len / maxf(maxf(ab.size.x, ab.size.z), 0.01)
-		g.rotation_degrees = Vector3(90, 0, 0); g.position = Vector3(x, 1.12, 25.1)
+		var want_len: float = 1.25 if guns[i] in ["sniper", "rpk", "dmr"] else (0.55 if Weapons.get_w(guns[i])["slot"] != 0 else 1.05)
+		var k := want_len / maxf(maxf(ab.size.x, ab.size.z), 0.01)
+		g.scale = Vector3.ONE * k
+		g.rotation_degrees = Vector3(90, 32, 0)
+		g.position = Vector3(x, 1.12, 25.1) - g.basis * (ab.get_center() * Vector3(1, 0, 1))    # centred on its plate
 		Profile.apply_finish(g, "", guns[i])
-		sbox(Vector3(x, 0.8, 24.58), Vector3(1.4, 0.3, 0.04), flat(Color(0.12, 0.13, 0.14)), 0.0, false)
-		text(Weapons.get_w(guns[i])["name"], Vector3(x, 0.8, 24.55), 36, Color(1, 0.9, 0.6), false, 180, false)
+		sbox(Vector3(x, 0.8, 24.58), Vector3(step - 0.12, 0.3, 0.04), flat(Color(0.12, 0.13, 0.14)), 0.0, false)
+		text(Weapons.get_w(guns[i])["name"], Vector3(x, 0.8, 24.55), 30, Color(1, 0.9, 0.6), false, 180, false)
 		arm.append({"id": guns[i], "pos": Vector3(x, 0, 23.6), "pad": Vector3(x, 1.06, 25.1)})
 	out["armory"] = arm
 	for k in 3: sbox(Vector3(13.5 + k * 1.1, 1.0, 25.6), Vector3(1.0, 2.0, 0.6), flat(Color(0.26, 0.36, 0.30), 0.5, 0.3))
