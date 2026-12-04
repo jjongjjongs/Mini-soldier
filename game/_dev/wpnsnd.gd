@@ -28,10 +28,8 @@ func _initialize() -> void:
 	for id in REL: _save("rel_" + id, S._make_seq(REL[id]))
 	_save("burst_sel", S._make_seq([[0.0, 0.5, 2400.0], [0.06, 0.4, 1800.0]]))
 	_save("machete_swing", S._make_whoosh(0.2, 0.5))        # lighter, quicker than the axe's
-	_save("bat_swing", S._make_whoosh(0.32, 0.6))
 	_save("axe_swing", S.stream("axe_swing")); _save("axe_hit", S.stream("axe_hit"))
 	_save("machete_hit", _machete_hit())
-	_save("bat_hit", _bat_hit())
 	_save("harpoon_fire", _harpoon_fire())
 	_save("harpoon_hit", _harpoon_hit())
 	_save("pin", S._make_seq([[0.0, 0.6, 2600.0], [0.08, 0.5, 1700.0]]))   # pin out + spoon off
@@ -59,17 +57,6 @@ func _machete_hit() -> AudioStreamWAV:
 		var thud := sin(t * TAU * (150.0 - 160.0 * t)) * exp(-t * 30.0)
 		var ring := (sin(t * TAU * 3100.0) + 0.5 * sin(t * TAU * 4700.0)) * exp(-t * 14.0) * 0.12
 		s[i] = tanh((slice + thud * 0.7 + ring) * 1.1)
-	return S._wav(s)
-## 야구방망이: hollow wooden 'tok' (two partials of a struck log) + a meaty low thud + nails' tiny clink
-func _bat_hit() -> AudioStreamWAV:
-	var n := _n(0.35); var s := PackedFloat32Array(); s.resize(n); var y := 0.0
-	for i in n:
-		var t := float(i) / RATE
-		y += (randf_range(-1.0, 1.0) - y) * 0.35
-		var tok := (sin(t * TAU * 410.0) * 0.8 + sin(t * TAU * 1150.0) * 0.35) * exp(-t * 34.0)
-		var thud := sin(t * TAU * (88.0 - 60.0 * t)) * exp(-t * 16.0)
-		var clink := sin(t * TAU * 3600.0) * exp(-t * 40.0) * 0.08
-		s[i] = tanh((tok + thud * 1.0 + y * exp(-t * 50.0) * 0.5 + clink) * 1.1)
 	return S._wav(s)
 ## 작살총: rubber bands snapping forward (low elastic thwack) + the spear hissing out + cable whizzing off the reel
 func _harpoon_fire() -> AudioStreamWAV:

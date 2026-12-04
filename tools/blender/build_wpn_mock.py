@@ -1,6 +1,6 @@
 # 시안 (mockup only): blockouts of the proposed new weapons, in the build_zguns.py style.
 #   blender -b --python build_wpn_mock.py -- [ids...]      -> /tmp/wm/<id>.png (3/4 beauty) + /tmp/wm/<id>.glb
-# ids: dmr burst smg mpistol hpistol machete bat harpoon flash smoke turret claymore
+# ids: dmr burst smg mpistol hpistol machete harpoon flash smoke turret claymore
 # Not exported into the game: these are looks for the owner to choose from.
 import bpy, math, sys, os
 from mathutils import Vector
@@ -8,7 +8,7 @@ IDS = sys.argv[sys.argv.index("--") + 1:]
 SRC = open(os.path.join(os.path.dirname(__file__), "build_zguns.py")).read().split("\nA = {}")[0]
 sys.argv = sys.argv[:sys.argv.index("--") + 1] + ["mock"]
 exec(SRC)
-ALL = ["dmr", "burst", "smg", "mpistol", "hpistol", "machete", "bat", "harpoon", "flash", "smoke", "turret", "claymore"]
+ALL = ["dmr", "burst", "smg", "mpistol", "hpistol", "machete", "harpoon", "flash", "smoke", "turret", "claymore"]
 TAN = mat("M_Tan", (0.72, 0.62, 0.44), 0.6)
 SAND = mat("M_Sand", (0.58, 0.52, 0.38), 0.6)
 GRN = mat("M_Green", (0.30, 0.38, 0.26), 0.6)
@@ -100,18 +100,6 @@ def build(i):
         for k in range(6): ring((-0.13 + k * 0.02, 0, 0.0), 0.0165, 0.002, OLIVE, segs=20)
         cyl((-0.148, 0, 0.0), 0.019, 0.012, BLK, verts=20)
         return {"grip": Vector((-0.08, 0, 0)), "fore": Vector((-0.05, 0, 0)), "butt": Vector((-0.15, 0, 0))}
-    if i == "bat":        # 야구방망이 (+ nails as the zombie-flavoured skin option)
-        cyl((0.12, 0, 0.0), 0.032, 0.34, WOOD, verts=32, r2=0.018)
-        cyl((0.32, 0, 0.0), 0.034, 0.06, WOOD, verts=32)
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.034, segments=24, ring_count=12, location=(0.35, 0, 0)); o = bpy.context.active_object
-        o.scale = (0.35, 1, 1); bpy.ops.object.transform_apply(scale=True); fin(o, WOOD)
-        cyl((-0.12, 0, 0.0), 0.016, 0.16, TAPE, verts=20)
-        cyl((-0.205, 0, 0.0), 0.024, 0.014, WOOD2, verts=24)
-        for k in range(8):
-            th = k * 2.4; x = 0.22 + (k % 4) * 0.035
-            cyl((0, 0, 0), 0.003, 0.05, STEEL, axis="z", verts=8, bev=0)
-            o = OBJS[-1]; o.rotation_euler = (th, 0, 0); o.location = (x, -math.sin(th) * 0.036, math.cos(th) * 0.036)
-        return {"grip": Vector((-0.12, 0, 0)), "fore": Vector((-0.08, 0, 0)), "butt": Vector((-0.21, 0, 0))}
     if i == "harpoon":    # 작살총: spear-gun body, rubber bands, barbed harpoon with a cable reel
         box((0.12, 0, 0.0), (0.42, 0.024, 0.032), OLIVE)
         cyl((0.21, 0, 0.032), 0.006, 0.6, STEEL, verts=16)                             # spear shaft
