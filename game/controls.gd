@@ -33,7 +33,9 @@ var loadout: Array = ["m4", "pistol", "knife"]
 var zloadout: Array = ["m4", "pistol", "knife"]
 var znade := "frag"                # wave survival: the throwable picked in 장비 · 투척 (Grenade.KINDS, bought as "zt_<kind>")
 var pnade := "frag"                # PvP: frag / flash / smoke (free), picked in 장비 · 투척
+var train_nade := ""               # 훈련장: the throwable taken from the table (any kind, not saved)
 func nade_kind() -> String:
+	if train_nade != "" and Grenade.KINDS.has(train_nade): return train_nade
 	if zmode: return znade if znade in Grenade.kinds_for(true) and Grenade.owned(znade) else "frag"
 	return pnade if pnade in Grenade.kinds_for(false) else "frag"
 var zmode := false

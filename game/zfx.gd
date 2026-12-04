@@ -139,11 +139,11 @@ static func fire_pool(parent: Node, pos: Vector3, r: float, t: float) -> Node3D:
 	var fl := FxCos.emitter({"n": int(40 + r * 20), "life": 0.8, "size": 0.7, "mat": FxCos.glow_mat("glow"), "dir": Vector3.UP, "spread": 12.0,
 		"vel": Vector2(0.8, 2.0), "grav": Vector3(0, 1.0, 0), "box": Vector3(r * 0.8, 0.05, r * 0.8), "scale": Vector2(0.6, 1.5), "rot": true,
 		"ramp": FxCos.ramp(FIRE_RAMP)})
-	root.add_child(fl); fl.emitting = true
+	fl.preprocess = fl.lifetime; root.add_child(fl); fl.emitting = true      # (pre-filled: no black clump of unborn particles)
 	var sm := FxCos.emitter({"n": 12, "life": 1.6, "size": 1.0, "mat": FxCos.glow_mat("glow", false), "dir": Vector3.UP, "spread": 15.0,
 		"vel": Vector2(0.8, 1.4), "grav": Vector3(0, 0.6, 0), "box": Vector3(r * 0.6, 0.1, r * 0.6), "scale": Vector2(1.0, 2.2),
 		"ramp": FxCos.ramp([Color(0.2, 0.18, 0.17, 0.0), Color(0.22, 0.2, 0.19, 0.35), Color(0.3, 0.28, 0.27, 0.0)])})
-	root.add_child(sm); sm.position = Vector3(0, 1.0, 0); sm.emitting = true
+	sm.preprocess = sm.lifetime; root.add_child(sm); sm.position = Vector3(0, 1.0, 0); sm.emitting = true
 	var scorch := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2.ONE * r * 2.2; scorch.mesh = q
 	var smat := StandardMaterial3D.new(); smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	smat.albedo_texture = FxCos.tex("glow"); smat.albedo_color = Color(0.05, 0.04, 0.04, 0.8); scorch.material_override = smat
@@ -207,15 +207,16 @@ static func shock_burst(parent: Node, pos: Vector3, r: float) -> void:
 ## a grey wall of smoke: rolls out from the can, holds for `t` s, then thins away
 static func smoke_cloud(parent: Node, pos: Vector3, r: float, t: float) -> void:
 	var root := Node3D.new(); parent.add_child(root); root.global_position = pos
-	var cols := [Color(0.72, 0.73, 0.74, 0.0), Color(0.70, 0.71, 0.72, 0.62), Color(0.66, 0.67, 0.68, 0.6), Color(0.62, 0.63, 0.64, 0.0)]
-	var body := FxCos.emitter({"n": 70, "life": 3.2, "size": 2.6, "mat": FxCos.glow_mat("smoke", false), "dir": Vector3.UP, "spread": 60.0,
+	var cols := [Color(0.72, 0.73, 0.74, 0.0), Color(0.70, 0.71, 0.72, 0.85), Color(0.66, 0.67, 0.68, 0.82), Color(0.62, 0.63, 0.64, 0.0)]
+	var body := FxCos.emitter({"n": 95, "life": 3.2, "size": 2.6, "mat": FxCos.glow_mat("smoke", false), "dir": Vector3.UP, "spread": 60.0,
 		"vel": Vector2(0.2, 0.7), "grav": Vector3(0, 0.08, 0), "box": Vector3(r * 0.7, 0.9, r * 0.7), "scale": Vector2(0.9, 1.5), "rot": true,
 		"curve": FxCos.shrink(0.8, 1.2), "ramp": FxCos.ramp(cols)})
-	root.add_child(body); body.position = Vector3(0, 1.1, 0); body.preprocess = 0.0
+	# (pre-filled: on this renderer particles not born yet show as a black clump at the emitter for one lifetime)
+	body.preprocess = body.lifetime; root.add_child(body); body.position = Vector3(0, 1.1, 0)
 	var low := FxCos.emitter({"n": 30, "life": 2.6, "size": 2.0, "mat": FxCos.glow_mat("smoke", false), "dir": Vector3.UP, "spread": 80.0,
 		"vel": Vector2(0.1, 0.4), "grav": Vector3(0, 0.0, 0), "box": Vector3(r * 0.85, 0.2, r * 0.85), "scale": Vector2(0.9, 1.4), "rot": true,
 		"curve": FxCos.shrink(0.9, 1.1), "ramp": FxCos.ramp(cols)})
-	root.add_child(low); low.position = Vector3(0, 0.35, 0)
+	low.preprocess = low.lifetime; root.add_child(low); low.position = Vector3(0, 0.35, 0)
 	var jet := FxCos.emitter({"n": 16, "life": 0.9, "size": 0.5, "mat": FxCos.glow_mat("smoke", false), "dir": Vector3.UP, "spread": 25.0,
 		"vel": Vector2(2.0, 3.5), "grav": Vector3(0, -1.0, 0), "scale": Vector2(0.8, 1.6), "ramp": FxCos.ramp(cols)})
 	root.add_child(jet); jet.position = Vector3(0, 0.1, 0)

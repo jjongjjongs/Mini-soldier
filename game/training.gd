@@ -21,9 +21,11 @@ var _co_t := -1.0
 var _co_best := 0.0
 var _board: Label3D
 var _t := 0.0
+var _nade_t := 0.0
 var _keep := {}                     # slot -> the PvP weapon a borrowed zombie weapon replaced
 
 func _exit_tree() -> void:
+	Controls.train_nade = ""
 	for s in _keep: Controls.loadout[s] = _keep[s]
 	for i in 3:
 		if Weapons.is_zombie(Controls.loadout[i]): Controls.loadout[i] = ["m4", "pistol", "knife"][i]
@@ -88,6 +90,10 @@ func _process(dt: float) -> void:
 		var r: Array = _info["rail"]
 		_rail_t.global_position = (r[0] as Vector3).lerp(r[1], 0.5 + 0.5 * sin(_t * 0.45))
 	_armory()
+	if Controls.grenades < Controls.NADE_MAX:      # practice: the throwables come back 3 s after the last throw
+		_nade_t += dt
+		if _nade_t > 3.0: Controls.grenades = Controls.NADE_MAX; _nade_t = 0.0
+	else: _nade_t = 0.0
 	_killhouse(dt)
 	_course(dt)
 	if _board:
@@ -104,11 +110,15 @@ func _armory() -> void:
 			var along: Vector3 = a.get("dir", Vector3(1, 0, 0))
 			var u := absf(d.dot(along)); var v := (d - along * d.dot(along)).length()
 			if u < bd and v < 1.6: bd = u; best = a["id"]
-	if best != "" and best in Controls.loadout: best = ""            # already carrying it
+	if best != "" and (best in Controls.loadout or best == "nade:" + Controls.nade_kind()): best = ""   # already carrying it
 	if best != _swap_id:
 		_swap_id = best
 		_swap_btn.visible = best != ""
-		if best != "":
+		if best.begins_with("nade:"):
+			var nk := best.substr(5)
+			var ntag := "" if nk == "frag" or nk in Grenade.PVP_ONLY else (" · 좀비 투척" + ("" if Profile.owns("zt_" + nk) else " (체험)"))
+			_swap_btn.text = "%s%s 교체\n투척 · %d개%s" % [Grenade.kind_name(nk), _ro(Grenade.kind_name(nk)), Controls.NADE_MAX, ntag]
+		elif best != "":
 			var w := Weapons.get_w(best)
 			var tag := ""
 			if w.get("zombie", false): tag = " · 좀비 무기" + ("" if Profile.owns("zw_" + best) else " (체험)")
@@ -125,6 +135,10 @@ static func _ro(name: String) -> String:
 
 func _do_swap() -> void:
 	if _swap_id == "": return
+	if _swap_id.begins_with("nade:"):              # 투척: only for this visit to the range (the 장비 pick is kept)
+		Controls.train_nade = _swap_id.substr(5); Controls.grenades = Controls.NADE_MAX
+		Sfx.play("reload"); _swap_id = ""; _swap_btn.visible = false
+		return
 	var w := Weapons.get_w(_swap_id)
 	var slot := int(w["slot"])
 	Sfx.play("reload")

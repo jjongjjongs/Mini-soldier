@@ -184,9 +184,25 @@ func build_training() -> Dictionary:
 		text(Weapons.W[zg[i]]["name"], Vector3(30.35, 0.8, z), 26, Color(0.8, 1.0, 0.6), false, -90, false)
 		zarm.append({"id": zg[i], "pos": Vector3(28.7, 0, z), "dir": Vector3(0, 0, 1)})
 	out["armory"] = arm + zarm
-	out["zombies"] = [Vector3(20.5, 0, 13.0), Vector3(19.5, 0, 16.0), Vector3(21.0, 0, 19.0), Vector3(19.5, 0, 22.0), Vector3(20.5, 0, 24.5)]
-	sbox(Vector3(20.3, 0.012, 18.7), Vector3(4.0, 0.02, 14.0), flat(Color(0.30, 0.34, 0.22), 1.0), 0.0, false)
-	text("좀비 표적", Vector3(17.9, 0.05, 18.7), 60, Color(0.75, 1.0, 0.55), true, 90)
+	# ---------------- throwables table (south wall, between the lockers and the zombie shelf): every kind
+	var nk: Array = Grenade.KINDS.keys()
+	var nstep := 1.3
+	var nx0 := 22.4
+	sbox(Vector3(nx0, 0.45, 25.6), Vector3(nstep * nk.size() + 0.3, 0.9, 1.0), tex("crate", Color(0.70, 0.58, 0.45), 0.5))
+	sbox(Vector3(nx0, 0.92, 25.6), Vector3(nstep * nk.size() + 0.5, 0.05, 1.1), flat(Color(0.30, 0.31, 0.33), 0.7), 0.0, false)
+	sbox(Vector3(nx0, 0.012, 23.8), Vector3(nstep * nk.size() + 0.3, 0.02, 2.4), flat(Color(0.95, 0.45, 0.15)), 0.0, false)
+	sbox(Vector3(nx0, 0.018, 23.8), Vector3(nstep * nk.size() - 0.1, 0.022, 2.0), concrete, 0.0, false)
+	text("투척 무기", Vector3(nx0, 2.4, 26.35), 70, Color(1.0, 0.75, 0.45), false, 180)
+	for i in nk.size():
+		var x := nx0 + nstep * (nk.size() - 1) * 0.5 - i * nstep
+		var h := Grenade.held(String(nk[i])); nav.add_child(h)
+		h.scale = Vector3.ONE * 1.7; h.position = Vector3(x, 1.12, 25.5); h.rotation_degrees.y = 25.0
+		sbox(Vector3(x, 0.6, 25.08), Vector3(nstep - 0.12, 0.42, 0.04), flat(Color(0.12, 0.13, 0.14)), 0.0, false)
+		text(Grenade.kind_name(String(nk[i])).replace(" ", "\n"), Vector3(x, 0.6, 25.05), 24, Color(1, 0.85, 0.6), false, 180, false)
+		out["armory"].append({"id": "nade:" + String(nk[i]), "pos": Vector3(x, 0, 23.6)})
+	out["zombies"] = [Vector3(20.5, 0, 12.5), Vector3(19.5, 0, 15.0), Vector3(21.0, 0, 17.5), Vector3(19.5, 0, 20.0), Vector3(20.5, 0, 22.0)]
+	sbox(Vector3(20.3, 0.012, 17.1), Vector3(4.0, 0.02, 11.6), flat(Color(0.30, 0.34, 0.22), 1.0), 0.0, false)
+	text("좀비 표적", Vector3(17.9, 0.05, 17.1), 60, Color(0.75, 1.0, 0.55), true, 90)
 	for k in 3: sbox(Vector3(13.5 + k * 1.1, 1.0, 25.6), Vector3(1.0, 2.0, 0.6), flat(Color(0.26, 0.36, 0.30), 0.5, 0.3))
 	out["board"] = Vector3(-14.5, 0, 25.0)
 	sbox(Vector3(-14.5, 1.9, 25.6), Vector3(5.0, 2.6, 0.2), dark)
