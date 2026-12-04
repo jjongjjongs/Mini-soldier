@@ -23,7 +23,7 @@ const KINDS := {
 	"turret":    {"name": "자동 터렛", "price": 1600, "desc": "떨어진 자리에 펼쳐져 20초 동안 15m 안 좀비를 자동 사격 (초당 10발, 12)."},
 	"claymore":  {"name": "클레이모어", "price": 1000, "desc": "던진 방향을 보고 설치. 앞 3m에 좀비가 들어오면 60° 부채꼴 6m 폭발 (150)."},
 	# 대전 (PvP) 전술 투척 - 무료, 장비 · 투척에서 고름
-	"flash":     {"name": "섬광탄", "price": 0, "pvp": true, "desc": "1.5초 뒤 섬광. 보고 있던 적은 최대 3초 눈이 멂 (등지면 짧게). 피해 없음."},
+	"flash":     {"name": "섬광탄", "price": 0, "pvp": true, "desc": "1.5초 뒤 섬광. 보고 있던 적은 최대 3초 눈이 멂 (곁눈질은 짧게, 등지고 있으면 효과 없음). 피해 없음."},
 	"smoke":     {"name": "연막탄", "price": 0, "pvp": true, "desc": "떨어지면 12초 동안 반경 4m 연막. 연막을 사이에 두면 서로 보이지 않음."},
 }
 const PVP_ONLY := ["flash", "smoke"]
@@ -348,7 +348,8 @@ func _flash_all(at: Vector3) -> void:
 		var fwd: Vector3 = -n.global_transform.basis.z
 		if c is PlayerBody: fwd = (c as PlayerBody).look_dir()
 		var facing := fwd.dot((at - eye).normalized())                    # 1 = looking right at it
-		var k := clampf(1.0 - d / 22.0, 0.0, 1.0) * (1.0 if facing > 0.3 else 0.35)
+		if facing < 0.0: continue                                         # back turned (more than 90° away): nothing
+		var k := clampf(1.0 - d / 22.0, 0.0, 1.0) * (1.0 if facing > 0.5 else 0.45)      # out of the corner of the eye: shorter
 		var secs := 0.6 + 2.4 * k
 		if k <= 0.02: continue
 		if c is PlayerBody: Fx.flashbang(secs, k)              # (a PvP opponent's copy blinds this phone too)

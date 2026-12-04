@@ -547,6 +547,22 @@ func _swing() -> void:
 		if not is_instance_valid(self) or not alive or _wid() != wid: return
 		_swing_hit(w))
 
+## melee arcs also reach things with hit() that are in no group: training dummies, paper / steel targets
+func _arc_extras(cands: Array, reach: float, cone: float, fwd: Vector3) -> void:
+	var seen := {}
+	for e in cands: seen[e[1]] = true
+	var q := PhysicsShapeQueryParameters3D.new(); var sh := SphereShape3D.new(); sh.radius = reach + 0.4; q.shape = sh
+	q.transform = Transform3D(Basis.IDENTITY, global_position + Vector3(0, 1.0, 0)); q.exclude = [get_rid()]
+	for r in get_world_3d().direct_space_state.intersect_shape(q, 32):
+		var o = r["collider"]
+		if o == null or seen.has(o) or not o.has_method("hit"): continue
+		if o.is_in_group("zombie") or o.is_in_group("combatant"): continue
+		seen[o] = true
+		var to: Vector3 = (o as Node3D).global_position - global_position; to.y = 0.0
+		var d := to.length()
+		if d > reach + 0.4 or (d > 0.3 and fwd.dot(to / d) < cone): continue
+		cands.append([d, o])
+
 func _swing_hit(w: Dictionary) -> void:
 	var reach := float(w["range"]); var cone := cos(deg_to_rad(float(w["arc"])))
 	var fwd := -global_transform.basis.z; fwd.y = 0.0; fwd = fwd.normalized()
@@ -561,6 +577,7 @@ func _swing_hit(w: Dictionary) -> void:
 		var d := to.length()
 		if d > reach + 0.4 or d < 0.01 or fwd.dot(to / d) < cone: continue
 		cands.append([d, c])
+	_arc_extras(cands, reach, cone, fwd)
 	cands.sort_custom(func(a, b): return a[0] < b[0])
 	var n := 0
 	for e in cands:
@@ -832,6 +849,7 @@ func _saw(w: Dictionary) -> void:
 		var d := to.length()
 		if d > reach + 0.4 or d < 0.01 or fwd.dot(to / d) < cone: continue
 		cands.append([d, c])
+	_arc_extras(cands, reach, cone, fwd)
 	cands.sort_custom(func(a, b): return a[0] < b[0])
 	var n := 0; var sc := get_tree().current_scene
 	for e in cands:
