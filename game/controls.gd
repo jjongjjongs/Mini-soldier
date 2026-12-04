@@ -32,8 +32,10 @@ var loadout: Array = ["m4", "pistol", "knife"]
 ## wave survival keeps its own loadout (it may hold the zombie weapons); `loadout` is the one in use
 var zloadout: Array = ["m4", "pistol", "knife"]
 var znade := "frag"                # wave survival: the throwable picked in 장비 · 투척 (Grenade.KINDS, bought as "zt_<kind>")
+var pnade := "frag"                # PvP: frag / flash / smoke (free), picked in 장비 · 투척
 func nade_kind() -> String:
-	return znade if zmode and (znade == "frag" or Profile.owns("zt_" + znade)) else "frag"
+	if zmode: return znade if znade in Grenade.kinds_for(true) and Grenade.owned(znade) else "frag"
+	return pnade if pnade in Grenade.kinds_for(false) else "frag"
 var zmode := false
 var _pvp_loadout: Array = []
 func set_zmode(on: bool) -> void:
@@ -267,6 +269,8 @@ func _load_best() -> void:
 				if Weapons.ids_for_slot(i, true).has(str(zl[i])): zloadout[i] = str(zl[i])
 		znade = str(data.get("znade", "frag"))
 		if not Grenade.KINDS.has(znade): znade = "frag"
+		pnade = str(data.get("pnade", "frag"))
+		if not Grenade.KINDS.has(pnade): pnade = "frag"
 		weapon_id = str(loadout[0])
 		bot_diff = str(data.get("bot_diff", "reg"))
 		if not ["rook", "reg", "vet", "elite"].has(bot_diff): bot_diff = "reg"
@@ -292,7 +296,7 @@ func _save_best() -> void:
 		"sfx_on": sfx_on, "vibrate_on": vibrate_on, "sniper_hold": sniper_hold,
 		"look_sens": look_sens, "scope_sens": scope_sens, "view_fp": view_fp, "left_handed": left_handed,
 		"hud_layout": hud_layout, "loadout": (_pvp_loadout if zmode and _pvp_loadout.size() == 3 else loadout),
-		"zloadout": (loadout if zmode else zloadout), "znade": znade,
+		"zloadout": (loadout if zmode else zloadout), "znade": znade, "pnade": pnade,
 		"bot_diff": bot_diff, "bot_learn": bot_learn, "sel_map": sel_map, "layout_v": 2, "team_size": team_size, "dm_count": dm_count, "wave_mode": wave_mode,
 	}))
 	f.close()

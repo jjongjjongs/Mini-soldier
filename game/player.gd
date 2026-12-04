@@ -339,6 +339,14 @@ func _physics_process(delta: float) -> void:
 		if _spin < float(w["spin"]): want_fire = false
 	elif _spin > 0.0: _spin = 0.0
 	_saw_tick(delta)
+	if w.has("burst") and not melee:      # 점사: one pull fires `burst` rounds at the gun's rate, then a short pause
+		if _burst_left > 0 and want_fire: want_fire = false
+		if _burst_left > 0 and _fire_cd <= 0.0 and not frozen and _reload_t <= 0.0 and _swap_t <= 0.0:
+			if int(_ammo.get(_wid(), 0)) > 0:
+				_shoot(w); _burst_left -= 1
+				_fire_cd = Weapons.interval(_wid()) if _burst_left > 0 else float(w["burst_gap"])
+			else: _burst_left = 0
+	else: _burst_left = 0
 	if want_fire and not frozen and not nade_aim and _fire_cd <= 0.0 and _reload_t <= 0.0 and _swap_t <= 0.0:
 		if melee:
 			_stab()
@@ -346,6 +354,9 @@ func _physics_process(delta: float) -> void:
 		elif int(_ammo.get(_wid(), 0)) > 0:
 			_shoot(w)
 			_fire_cd = Weapons.interval(_wid())
+			if w.has("burst"):
+				_burst_left = int(w["burst"]) - 1
+				if _burst_left <= 0: _fire_cd = float(w["burst_gap"])
 		else:
 			_start_reload()
 	if unscope_after: Controls.scoped = false
@@ -402,6 +413,10 @@ func _eject_shells() -> void:
 	FxCos.burst(get_tree().current_scene, at, {"n": 2, "life": 0.9, "mesh": cm, "mat": mt, "dir": (Vector3.UP - fwd * 0.6).normalized(), "spread": 18.0,
 		"vel": Vector2(2.2, 3.0), "grav": Vector3(0, -9.8, 0), "scale": Vector2(1, 1), "curve": FxCos.shrink(1.0, 1.0), "spin": 8.0, "expl": 0.8, "delay": 0.25})
 
+## where the player is looking (for the flash bang)
+func look_dir() -> Vector3:
+	return Basis.from_euler(Vector3(deg_to_rad(aim_pitch), deg_to_rad(aim_yaw), 0)) * Vector3.FORWARD
+
 func _shoot(w: Dictionary) -> void:
 	_ammo[_wid()] = int(_ammo[_wid()]) - 1
 	_sync_hud()
@@ -411,6 +426,8 @@ func _shoot(w: Dictionary) -> void:
 		_nail(w); return
 	if w.get("bolt", false):
 		_bolt(w); return
+	if w.get("harpoon", false):
+		_harpoon(w); return
 	if w.get("tesla", false):
 		_tesla(w); return
 	if w.get("cryo", false):
@@ -481,6 +498,7 @@ func _shoot(w: Dictionary) -> void:
 	if w.get("big_flash", false): _big_flash()
 
 # knife: short sweep in front; from behind = 'back' damage (one-shot)
+var _burst_left := 0
 func _stab() -> void:
 	if Weapons.get_w(_wid()).get("saw", false):
 		_saw(Weapons.get_w(_wid())); return
@@ -523,7 +541,7 @@ func _stab() -> void:
 func _swing() -> void:
 	var w := Weapons.get_w(_wid())
 	if _soldier: _soldier.shoot()
-	Sfx.play("axe_swing", -2.0)
+	Sfx.play(String(w.get("snd", "axe")) + "_swing", -2.0)
 	var wid := _wid()
 	get_tree().create_timer(float(w["hit_at"])).timeout.connect(func() -> void:
 		if not is_instance_valid(self) or not alive or _wid() != wid: return
@@ -557,7 +575,7 @@ func _swing_hit(w: Dictionary) -> void:
 		_melee_fx(at, push.normalized())
 		n += 1
 	if n > 0:
-		Fx.hitmarker(); Sfx.play("axe_hit", 1.0); Sfx.play("hit", -6.0); Controls.add_shake(0.35); Controls.vibrate(40)
+		Fx.hitmarker(); Sfx.play(String(w.get("snd", "axe")) + "_hit", 1.0); Sfx.play("hit", -6.0); Controls.add_shake(0.35); Controls.vibrate(40)
 
 ## flamethrower tick (every 0.08 s while held): a burst of fire rolling out of the nozzle, and every
 ## zombie inside the cone (range / half-angle) that the wall does not hide is singed and set alight
@@ -658,6 +676,23 @@ func _bolt(w: Dictionary) -> void:
 	var bd := (aim - mz + Vector3(0, mz.distance_to(aim) * 0.07, 0)).normalized()
 	var b := XbowBolt.fire(get_tree().current_scene, mz + bd * 0.5, bd, self)       # starts past the bow (no giant fletching on screen)
 	b.radius = float(w["radius"]); b.dmg_max = float(w["dmg"][0]); b.dmg_min = float(w["dmg"][1])
+
+## 작살총: the spear leaves the gun along the crosshair (aimed at what the centre ray hits)
+func _harpoon(w: Dictionary) -> void:
+	Sfx.play("harpoon_fire", -1.0)
+	Controls.shots += 1
+	if _soldier: _soldier.shoot()
+	aim_pitch = clampf(aim_pitch + float(w["kick"]), -45.0, 45.0)
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return
+	var fwd := -cam.global_transform.basis.z
+	var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + fwd * float(w["range"])); q.exclude = [get_rid()]
+	q.collision_mask = 1
+	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	var aim: Vector3 = h["position"] if h else cam.global_position + fwd * float(w["range"])
+	var mz: Vector3 = ViewModel.muzzle if (Controls.view_fp and ViewModel.active and scope_k < 0.5) else _muzzle.global_position
+	var hp := Harpoon.fire(get_tree().current_scene, mz, (aim - mz).normalized(), self)
+	hp.dmg = float(w["dmg"][0]); hp.pierce = int(w["pierce"]); hp.pin = float(w["pin"])
 
 ## tesla gun: a bolt from the electrodes to what the crosshair is on (or the zombie nearest the aim line in
 ## a narrow cone); then it jumps to the nearest not-yet-hit zombie within `jump` m, up to `chain` zombies,

@@ -20,11 +20,14 @@ const ITEMS := [
 	{"id": "zw_chainsaw", "cat": "zweapon", "wid": "chainsaw", "name": "전기톱", "price": 1000},
 	{"id": "zw_cryo", "cat": "zweapon", "wid": "cryo", "name": "냉동총", "price": 1500},
 	{"id": "zw_glauncher", "cat": "zweapon", "wid": "glauncher", "name": "유탄발사기", "price": 1800},
+	{"id": "zw_harpoon", "cat": "zweapon", "wid": "harpoon", "name": "작살총", "price": 1400},
 	{"id": "zw_minigun", "cat": "zweapon", "wid": "minigun", "name": "미니건", "price": 2000},
 	{"id": "zt_molotov", "cat": "ztoss", "tid": "molotov", "name": "화염병", "price": 500},
 	{"id": "zt_decoy", "cat": "ztoss", "tid": "decoy", "name": "미끼 폭탄", "price": 700},
 	{"id": "zt_cryonade", "cat": "ztoss", "tid": "cryonade", "name": "냉동 수류탄", "price": 800},
 	{"id": "zt_shocknade", "cat": "ztoss", "tid": "shocknade", "name": "전기 수류탄", "price": 900},
+	{"id": "zt_turret", "cat": "ztoss", "tid": "turret", "name": "자동 터렛", "price": 1600},
+	{"id": "zt_claymore", "cat": "ztoss", "tid": "claymore", "name": "클레이모어", "price": 1000},
 	# body: the soldier model (same skeleton / animations)
 	# the five concept-sheet characters, all built in Blender (tools/blender/build_mini_v3.py -- CLASS)
 	{"id": "body_rookie", "cat": "body", "name": "루키 어썰트", "price": 0},
@@ -117,6 +120,11 @@ const ITEMS := [
 	{"id": "ctr_rpk", "cat": "counter", "wid": "rpk", "name": "LMG-76 카운터", "price": 200, "col": Color(0.06, 0.06, 0.07)},
 	{"id": "ctr_pistol", "cat": "counter", "wid": "pistol", "name": "권총 카운터", "price": 150, "col": Color(0.06, 0.06, 0.07)},
 	{"id": "ctr_revolver", "cat": "counter", "wid": "revolver", "name": "리볼버 카운터", "price": 150, "col": Color(0.06, 0.06, 0.07)},
+	{"id": "ctr_burst", "cat": "counter", "wid": "burst", "name": "BR-3 카운터", "price": 200, "col": Color(0.06, 0.06, 0.07)},
+	{"id": "ctr_smg", "cat": "counter", "wid": "smg", "name": "VX-45 카운터", "price": 200, "col": Color(0.06, 0.06, 0.07)},
+	{"id": "ctr_dmr", "cat": "counter", "wid": "dmr", "name": "DMR-8 카운터", "price": 200, "col": Color(0.06, 0.06, 0.07)},
+	{"id": "ctr_mpistol", "cat": "counter", "wid": "mpistol", "name": "MP-9 카운터", "price": 150, "col": Color(0.06, 0.06, 0.07)},
+	{"id": "ctr_hpistol", "cat": "counter", "wid": "hpistol", "name": "HP-50 카운터", "price": 150, "col": Color(0.06, 0.06, 0.07)},
 	# 점프 궤적: a glowing tail while in the air (CosX.TRAILS)
 	{"id": "trail_none", "cat": "trail", "name": "없음", "price": 0, "col": Color(0.25, 0.27, 0.3)},
 	{"id": "trail_star", "cat": "trail", "name": "별빛 꼬리", "price": 250, "col": Color(0.8, 0.4, 1.0), "col2": Color(0.35, 0.9, 1.0), "pat": 5},

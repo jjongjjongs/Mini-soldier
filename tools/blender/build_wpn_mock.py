@@ -1,10 +1,10 @@
 # 시안 (mockup only): blockouts of the proposed new weapons, in the build_zguns.py style.
 #   blender -b --python build_wpn_mock.py -- [ids...]      -> /tmp/wm/<id>.png (3/4 beauty) + /tmp/wm/<id>.glb
 # ids: dmr burst smg mpistol hpistol machete harpoon flash smoke turret claymore
-# Not exported into the game: these are looks for the owner to choose from.
 import bpy, math, sys, os
 from mathutils import Vector
-IDS = sys.argv[sys.argv.index("--") + 1:]
+EXPORT = "--export" in sys.argv          # ... -- --export [ids]: also write game/assets/guns/<id>.glb (the game's models)
+IDS = [a for a in sys.argv[sys.argv.index("--") + 1:] if a != "--export"]
 SRC = open(os.path.join(os.path.dirname(__file__), "build_zguns.py")).read().split("\nA = {}")[0]
 sys.argv = sys.argv[:sys.argv.index("--") + 1] + ["mock"]
 exec(SRC)
@@ -189,6 +189,7 @@ for i in (IDS or ALL):
     for k, p in A.items(): print("ANCHOR %s %s [%.2f, %.2f]" % (i, k, (p.x - lo.x) / L, (p.z - zc) / L))
     print("LEN %s %.3f tris %d" % (i, L, sum(len(p.vertices) - 2 for p in g.data.polygons)))
     bpy.ops.export_scene.gltf(filepath="/tmp/wm/%s.glb" % i, export_format="GLB", use_selection=True, export_materials="EXPORT")
+    if EXPORT: bpy.ops.export_scene.gltf(filepath=os.path.join(os.path.dirname(__file__), "../../game/assets/guns/%s.glb" % i), export_format="GLB", use_selection=True, export_materials="EXPORT")
     tgt = (lo + hi) / 2; ext = max(hi - lo)
     small = i in ("flash", "smoke", "claymore", "turret")
     d = Vector((0.33, -1.0, 0.3 if not small else 0.55)).normalized()

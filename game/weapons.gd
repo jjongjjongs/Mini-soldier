@@ -7,11 +7,12 @@ class_name Weapons
 ##   kick     : camera recoil per shot (deg, upward)
 ##   speed    : move speed multiplier while held
 ##   scope    : zoom factor (sniper) ; scoped spread = spread_scoped
+##   burst    : rounds per trigger pull (fired at rpm), then `burst_gap` s before the next pull
 
-const ORDER_PRIMARY := ["ak", "m4", "mp5", "shotgun", "sniper", "rpk"]
-const ORDER_SECONDARY := ["pistol", "revolver"]
-const ORDER_MELEE := ["knife"]
-const ORDER_ZOMBIE := ["dbarrel", "flamer", "xbow", "tesla", "minigun", "cryo", "glauncher", "nailgun", "axe", "chainsaw"]       # shop items "zw_<id>", wave survival only
+const ORDER_PRIMARY := ["ak", "m4", "burst", "mp5", "smg", "shotgun", "dmr", "sniper", "rpk"]
+const ORDER_SECONDARY := ["pistol", "mpistol", "revolver", "hpistol"]
+const ORDER_MELEE := ["knife", "machete"]
+const ORDER_ZOMBIE := ["dbarrel", "flamer", "xbow", "harpoon", "tesla", "minigun", "cryo", "glauncher", "nailgun", "axe", "chainsaw"]       # shop items "zw_<id>", wave survival only
 const SLOT_NAMES := ["주무기", "보조", "근접"]
 
 const W := {
@@ -40,9 +41,28 @@ const W := {
 	"revolver": {"name": "리볼버", "cls": "권총", "slot": 1, "dmg": [45, 55], "rpm": 120, "auto": false,
 		"mag": 6, "reload": 2.2, "spread": [0.8, 6.0], "bloom": 2.0, "kick": 1.8, "speed": 1.0,
 		"desc": "6발뿐이지만 한 발이 강함. 머리 맞으면 치명.", "bars": [9, 2, 8, 7, 0, 1]},
+	"burst": {"name": "BR-3", "cls": "점사 소총", "slot": 0, "dmg": [22, 28], "rpm": 900, "auto": false, "burst": 3, "burst_gap": 0.30,
+		"mag": 30, "reload": 2.0, "spread": [0.7, 5.5], "bloom": 0.35, "kick": 0.45, "speed": 0.97,
+		"desc": "한 번 당기면 3발 점사. 정확하고 반동이 작아 중거리에서 강함.", "bars": [7, 6, 8, 4, 4, 6]},
+	"smg": {"name": "VX-45", "cls": "기관단총", "slot": 0, "dmg": [13, 18], "rpm": 1000, "auto": true,
+		"mag": 25, "reload": 1.5, "spread": [1.8, 8.5], "bloom": 0.4, "kick": 0.28, "speed": 1.07,
+		"desc": "아주 빠른 연사, 가장 가벼움. 붙어서 쏘면 순식간, 멀면 흩어짐.", "bars": [3, 10, 4, 2, 0, 5]},
+	"dmr": {"name": "DMR-8", "cls": "지정사수 소총", "slot": 0, "dmg": [45, 55], "rpm": 240, "auto": false,
+		"mag": 15, "reload": 2.4, "spread": [1.5, 7.0], "bloom": 1.2, "kick": 1.6, "speed": 0.92,
+		"scope": 1.8, "spread_scoped": 0.25,
+		"desc": "반자동 정밀 사격. 조준경 1.8배, 머리 한 방. 저격총보다 빠르게 연사.", "bars": [8, 3, 9, 7, 6, 3]},
+	"mpistol": {"name": "MP-9", "cls": "기관권총", "slot": 1, "dmg": [12, 16], "rpm": 900, "auto": true,
+		"mag": 20, "reload": 1.5, "spread": [1.8, 7.0], "bloom": 0.5, "kick": 0.35, "speed": 1.0,
+		"desc": "누르고 있으면 연사되는 권총. 근거리 비상용.", "bars": [3, 9, 4, 3, 0, 4]},
+	"hpistol": {"name": "HP-50", "cls": "대구경 권총", "slot": 1, "dmg": [55, 65], "rpm": 100, "auto": false,
+		"mag": 7, "reload": 2.0, "spread": [1.0, 6.5], "bloom": 2.2, "kick": 2.4, "speed": 0.98,
+		"desc": "7발. 몸통 두 방, 머리 한 방. 반동이 커서 연사가 느림.", "bars": [10, 2, 7, 9, 1, 1]},
 	"knife": {"name": "대검", "cls": "근접", "slot": 2, "melee": true, "dmg": [50, 50], "back": 100,
 		"interval": 0.6, "range": 1.8, "speed": 1.10, "mag": 0,
 		"desc": "탄약 없음. 앞에서 찌르면 50, 뒤에서 찌르면 한 방.", "bars": [5, 6, 0, 0, 0, 0]},
+	"machete": {"name": "마체테", "cls": "근접", "slot": 2, "melee": true, "dmg": [55, 55], "back": 55, "snd": "machete",
+		"interval": 0.55, "range": 2.1, "arc": 45.0, "hits": 2, "hit_at": 0.16, "knock": 2.0, "speed": 1.06, "mag": 0,
+		"desc": "한 손으로 빠르게 베어 앞의 2명까지. 두 번 베면 쓰러짐. 사거리 2.1m.", "bars": [7, 6, 0, 0, 0, 0]},
 	# zombie-mode weapons (shop)
 	"dbarrel": {"name": "더블 배럴", "cls": "산탄총", "slot": 0, "zombie": true, "dmg": [14, 14], "pellets": 10, "rpm": 260, "auto": false,
 		"mag": 2, "reload": 2.2, "spread": [5.0, 7.5], "bloom": 1.0, "kick": 4.5, "speed": 0.95, "knock": 1.1, "big_flash": true,
@@ -71,6 +91,9 @@ const W := {
 	"glauncher": {"name": "유탄발사기", "cls": "특수", "slot": 0, "zombie": true, "lob": true, "dmg": [120, 120], "rpm": 90, "auto": false,
 		"mag": 4, "reload": 3.0, "spread": [0.3, 1.0], "bloom": 0.0, "kick": 2.5, "speed": 0.92, "radius": 3.5, "vel": 22.0,
 		"desc": "포물선으로 날아가 닿으면 폭발. 4발, 반경 3.5m 안 모두 120 피해.", "bars": [10, 2, 6, 6, 6, 1]},
+	"harpoon": {"name": "작살총", "cls": "특수", "slot": 0, "zombie": true, "harpoon": true, "dmg": [160, 160], "rpm": 60, "auto": false,
+		"mag": 1, "reload": 1.6, "spread": [0.3, 1.0], "bloom": 0.0, "kick": 2.0, "speed": 0.95, "pierce": 3, "pin": 2.0, "range": 30.0,
+		"desc": "작살이 좀비 3마리를 꿰뚫고 벽에 박아 2초간 묶음. 한 발씩 장전.", "bars": [10, 1, 9, 5, 5, 0]},
 	# a heavy two-handed swing, hits land at `hit_at` s into the swing
 	"axe": {"name": "소방 도끼", "cls": "근접", "slot": 2, "melee": true, "zombie": true, "dmg": [90, 90], "back": 90,
 		"interval": 0.8, "range": 2.6, "arc": 50.0, "hits": 2, "hit_at": 0.25, "knock": 4.5, "speed": 1.0, "mag": 0,
@@ -90,6 +113,7 @@ static func get_w(id: String) -> Dictionary:
 const UPG_MAX := 5
 const UPG_COST := [0.3, 0.45, 0.65, 0.9, 1.2]        # x the weapon's price, for levels 1..5
 const UPG := {
+	"harpoon":   {2: {"reload": 1.35}, 3: {"pierce": 4}, 4: {"pin": 3.0}, 5: {"pierce": 5}},
 	"axe":       {2: {"interval": 0.72}, 3: {"hits": 3}, 4: {"interval": 0.65}, 5: {"range": 3.0}},
 	"nailgun":   {2: {"reload": 1.7}, 3: {"pierce": 3}, 4: {"mag": 50}, 5: {"mag": 60}},
 	"dbarrel":   {2: {"reload": 1.9}, 3: {"pellets": 12}, 4: {"reload": 1.6}, 5: {"knock": 1.65}},
@@ -125,7 +149,7 @@ static func _rk(v, k: float):
 const UPG_LABEL := {"interval": ["휘두르기", "%.2f초"], "hits": ["한 번에", "%d마리"], "range": ["사거리", "%.1fm"], "reload": ["재장전", "%.1f초"],
 	"pierce": ["관통", "%d마리"], "mag": ["탄창", "%d"], "pellets": ["펠릿", "%d개"], "knock": ["넉백", "%.2f"], "speed": ["이동 속도", "%d%%"],
 	"slow": ["갈린 좀비 감속", "%.0f초"], "radius": ["폭발 반경", "%.1fm"], "freeze": ["얼리는 시간", "%.1f초"], "frozen_mult": ["언 좀비 피해", "x%.0f"],
-	"spin": ["총열 회전", "%.1f초"], "chain": ["연쇄", "%d마리"], "stun": ["감전", "%.1f초"], "burn": ["화상", "%s"]}
+	"spin": ["총열 회전", "%.1f초"], "pin": ["묶어두기", "%.1f초"], "chain": ["연쇄", "%d마리"], "stun": ["감전", "%.1f초"], "burn": ["화상", "%s"]}
 static func _fmt(key: String, v) -> String:
 	if key == "burn": return "%.0f초 · 초당 %.0f" % [float(v[0]), float(v[1])]
 	if key == "speed": return UPG_LABEL[key][1] % int(round(float(v) * 100.0))

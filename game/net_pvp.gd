@@ -129,7 +129,7 @@ func on_player_event(sender: int, kind: String, a: Array) -> void:
 		"died":
 			if Net.is_host() and puppets.has(sender):
 				scene._on_died(node_of(int(a[0])), puppets[sender])
-		"nade": NetFx.play_world(scene, ["nade", a[0], a[1]])
+		"nade": NetFx.play_world(scene, ["nade", a[0], a[1], a[2] if a.size() > 2 else "frag"])
 
 ## host: credit a kill to a phone's player
 func credit(attacker: Node) -> void:

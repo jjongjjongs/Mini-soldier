@@ -529,6 +529,12 @@ const WEAPONS := {
 	"pistol":   {"len": 0.20, "kind": "pistol", "grip": [0.17, -0.07], "fp": 1.3},
 	"revolver": {"len": 0.26, "kind": "pistol", "grip": [0.13, -0.09], "fp": 1.2},
 	"knife":    {"len": 0.30, "kind": "knife",  "grip": [0.17, 0.0]},
+	"burst":    {"len": 0.72, "kind": "long",   "butt": [0.00, 0.01],  "grip": [0.39, -0.11], "fore": [0.74, -0.03], "fp": 0.85},   # BR-3
+	"smg":      {"len": 0.60, "kind": "long",   "butt": [0.00, 0.09],  "grip": [0.34, -0.05], "fore": [0.78, -0.03], "vfore": true, "fp": 0.9},   # VX-45
+	"dmr":      {"len": 0.98, "kind": "long",   "butt": [0.00, 0.00],  "grip": [0.28, -0.07], "fore": [0.63, -0.01], "fp": 0.8},    # DMR-8
+	"mpistol":  {"len": 0.24, "kind": "pistol", "grip": [0.16, 0.07], "fp": 1.25},    # MP-9
+	"hpistol":  {"len": 0.27, "kind": "pistol", "grip": [0.16, -0.13], "fp": 1.2},    # HP-50
+	"machete":  {"len": 0.62, "kind": "axe",    "grip": [0.12, -0.01], "swing": 0.45, "fp": 1.1, "head": [0.45, 0.98]},   # 마체테 (the axe's one-hand swing)
 	# zombie mode (shop)
 	"dbarrel":  {"len": 0.80, "kind": "long",   "butt": [0.01, -0.03], "grip": [0.36, -0.04], "fore": [0.68, -0.03], "fp": 0.85, "break": true},   # 더블 배럴
 	"flamer":   {"len": 0.82, "kind": "long",   "butt": [0.00, 0.04], "grip": [0.18, -0.06], "fore": [0.79, -0.05], "vfore": true, "fp": 0.72},    # 화염방사기
@@ -538,6 +544,7 @@ const WEAPONS := {
 	"chainsaw": {"len": 1.3, "kind": "long",   "butt": [0.01, -0.03], "grip": [0.06, -0.01], "fore": [0.40, 0.10], "vfore": true, "fp": 0.85, "hip": [0.26, 0.10], "fpg": [0.21, -0.25, -0.24], "fpr": [12.0, 24.0, -12.0]},    # 전기톱 (rear handle + top wrap handle)
 	"minigun":  {"len": 0.95, "kind": "long",   "butt": [0.00, -0.01], "grip": [0.10, -0.11], "fore": [0.32, 0.14], "vfore": true, "fp": 0.75},   # 미니건 (carry handle on top)
 	"cryo":     {"len": 0.76, "kind": "long",   "butt": [0.00, -0.01], "grip": [0.27, -0.13], "fore": [0.67, -0.12], "vfore": true, "fp": 0.8},    # 냉동총
+	"harpoon":  {"len": 0.86, "kind": "long",   "butt": [0.00, 0.03],  "grip": [0.17, -0.04], "fore": [0.53, 0.02], "fp": 0.8},    # 작살총
 	"glauncher": {"len": 0.76, "kind": "long",  "butt": [0.00, -0.01], "grip": [0.30, -0.08], "fore": [0.74, -0.07], "vfore": true, "fp": 0.8},   # 유탄발사기
 	# axe: blade turned to lead the swing (model flipped about the haft); the fist a palm up from the knob so
 	# the end of the haft shows below it (held through the hand, not capped by it)

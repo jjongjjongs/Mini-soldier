@@ -88,7 +88,7 @@ func _build_right() -> void:
 	tabs.position = Vector2(x0, 80)
 	tabs.add_theme_constant_override("separation", 8)
 	add_child(tabs)
-	for i in (4 if Controls.zmode else 3):         # 좀비 모드: 투척 tab (frag or one bought throwable)
+	for i in 4:                                    # 투척 tab: 좀비 = frag or a bought throwable, 대전 = frag / 섬광 / 연막
 		var b := Button.new(); b.text = ["주무기", "보조무기", "근접무기", "투척"][i]
 		b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(150, 50)
 		b.add_theme_font_size_override("font_size", 22)
@@ -119,7 +119,10 @@ func _build_right() -> void:
 	_equip_btn.add_theme_font_size_override("font_size", 26)
 	_equip_btn.pressed.connect(func() -> void:
 		Sfx.play("ui")
-		if _tab == 3: Controls.znade = _pick.substr(5); Controls.save_settings()
+		if _tab == 3:
+			if Controls.zmode: Controls.znade = _pick.substr(5)
+			else: Controls.pnade = _pick.substr(5)
+			Controls.save_settings()
 		else: Controls.set_loadout(_tab, _pick)
 		_refresh())
 	add_child(_equip_btn)
@@ -194,24 +197,25 @@ func _refresh() -> void:
 
 ## 투척 tab: the frag + every bought throwable; locked ones say where to get them
 func _nade_cards() -> void:
-	_cards.columns = 3
+	var ks := Grenade.kinds_for(Controls.zmode)
+	_cards.columns = 4 if ks.size() > 6 else 3
 	var cur := Controls.nade_kind()
-	for k in Grenade.KINDS:
-		var own: bool = k == "frag" or Profile.owns("zt_" + k)
+	for k in ks:
+		var own: bool = Grenade.owned(k)
 		var b := Button.new(); b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(226, 82)
+		b.custom_minimum_size = Vector2(167, 82) if ks.size() > 6 else Vector2(226, 82)
 		var sel: bool = "nade:" + k == _pick
 		var st := _sb(Color(0.16, 0.11, 0.05) if sel else PANEL, ACCENT if sel else LINE, 2 if sel else 1, 10)
 		for kk in ["normal", "hover", "pressed", "disabled"]: b.add_theme_stylebox_override(kk, st)
-		b.text = "%s\n%s" % [Grenade.kind_name(k), "장착 중" if k == cur else ("기본" if k == "frag" else ("좀비 전용 투척" if own else "상점 ◆ %d" % int(Grenade.KINDS[k]["price"])))]
-		b.add_theme_font_size_override("font_size", 22)
+		b.text = "%s\n%s" % [Grenade.kind_name(k), "장착 중" if k == cur else ("기본" if k == "frag" else ("대전 전술 투척" if k in Grenade.PVP_ONLY else "좀비 전용 투척") if own else ( "상점 ◆ %d" % int(Grenade.KINDS[k]["price"])))]
+		b.add_theme_font_size_override("font_size", 19 if ks.size() > 6 else 22)
 		b.add_theme_color_override("font_color", FG if own else DIM)
 		b.add_theme_color_override("font_hover_color", FG if own else DIM)
 		var kid: String = k
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _pick = "nade:" + kid; _refresh())
 		_cards.add_child(b)
 	var pk := _pick.substr(5)
-	var own_p: bool = pk == "frag" or Profile.owns("zt_" + pk)
+	var own_p: bool = Grenade.owned(pk)
 	_desc_lbl.text = String(Grenade.KINDS[pk]["desc"]) + ("" if own_p else "\n상점 · 좀비 투척에서 구매")
 	for c in _cmp.get_children(): c.queue_free()
 	var eq_now := pk == cur

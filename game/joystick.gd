@@ -237,7 +237,7 @@ func _draw() -> void:
 		_draw_btn(L["jump"]["c"], float(L["jump"]["r"]), "점프", _active("jump"), Color(0.55, 0.85, 1.0), 36)
 		_draw_btn(L["crouch"]["c"], float(L["crouch"]["r"]), "서기" if Controls.crouched else "앉기", Controls.crouched or _active("crouch"), Color(0.56, 0.76, 1.0), 28)
 		return
-	_draw_btn(L["fire"]["c"], float(L["fire"]["r"]), "찌르기" if melee else "사격", _active("fire"), Color(1.0, 0.36, 0.22))
+	_draw_btn(L["fire"]["c"], float(L["fire"]["r"]), ("찌르기" if Controls.weapon_id == "knife" else "베기") if melee else "사격", _active("fire"), Color(1.0, 0.36, 0.22))
 	_draw_btn(L["jump"]["c"], float(L["jump"]["r"]), "점프", _active("jump"), Color(0.8, 0.85, 0.9))
 	_draw_btn(L["reload"]["c"], float(L["reload"]["r"]), "장전", _active("reload"),
 		Color(0.45, 0.48, 0.52) if melee else Color(0.8, 0.85, 0.9))
@@ -256,7 +256,7 @@ func _draw() -> void:
 	var has := Controls.grenades > 0
 	var nc := Color(1.0, 0.55, 0.2) if has else Color(0.5, 0.52, 0.55)
 	var nk := Controls.nade_kind()
-	_draw_btn(L["nade"]["c"], float(L["nade"]["r"]), String({"molotov": "화염병", "decoy": "미끼", "cryonade": "냉동탄", "shocknade": "전기탄"}.get(nk, "수류탄")), Controls.nade_aiming, nc, 24)
+	_draw_btn(L["nade"]["c"], float(L["nade"]["r"]), String({"molotov": "화염병", "decoy": "미끼", "cryonade": "냉동탄", "shocknade": "전기탄", "flash": "섬광탄", "smoke": "연막탄", "turret": "터렛", "claymore": "클레이모어"}.get(nk, "수류탄")), Controls.nade_aiming, nc, 24)
 	var bc: Vector2 = L["nade"]["c"] + Vector2(float(L["nade"]["r"]) * 0.72, float(L["nade"]["r"]) * 0.72)
 	draw_circle(bc, 19.0, Color(0.05, 0.06, 0.08, 0.95))
 	draw_arc(bc, 19.0, 0.0, TAU, 24, nc, 2.0, true)

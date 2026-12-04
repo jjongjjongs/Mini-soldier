@@ -18,7 +18,7 @@ const BURST_COOL := 0.9
 const KNIFE_IN := 2.6       # pull the knife when the target is this close
 const KNIFE_OUT := 4.2      # back to the gun beyond this
 # engagement range per primary [combat, min]: shotgun bots rush, snipers keep away
-const RANGE := {"shotgun": [9.0, 2.0], "mp5": [12.0, 3.0], "sniper": [30.0, 12.0], "rpk": [20.0, 6.0]}
+const RANGE := {"shotgun": [9.0, 2.0], "mp5": [12.0, 3.0], "smg": [11.0, 3.0], "sniper": [30.0, 12.0], "dmr": [24.0, 8.0], "rpk": [20.0, 6.0]}
 const MAX_HP := 100.0
 
 const INVULN := 2.0
@@ -119,8 +119,17 @@ func _enemy(c: Node) -> bool:
 	if c == self or not _alive_of(c): return false
 	return not (team != -1 and "team" in c and c.team == team)
 
+## 섬광탄: no sightings and no aimed fire for `s` seconds; what it saw is blurred (it keeps the last spot)
+var _blind_t := 0.0
+func blind(s: float) -> void:
+	_blind_t = maxf(_blind_t, s)
+	for e in _mem.values(): e["vis"] = false
+	_target = null
+
 func _sees(c: Node3D) -> bool:
+	if _blind_t > 0.0: return false
 	var from := global_position + Vector3(0, 1.6 * Soldier.WORLD, 0)
+	if Grenade.smoke_blocks(from, c.global_position + Vector3(0, 1.0, 0)): return false
 	var q := PhysicsRayQueryParameters3D.create(from, c.global_position + Vector3(0, _aim_h(c) + 0.25 * _aim_h(c) / 1.1, 0))
 	q.exclude = [self]; q.collision_mask = 1   # (see / shoot through chain-link fences)
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
@@ -537,6 +546,7 @@ func _physics_process(delta: float) -> void:
 	_warmup = maxf(0.0, _warmup - delta)
 
 	_hit_t += delta
+	if _blind_t > 0.0: _blind_t -= delta
 	if not MapIntel.ready and not MapIntel.points.is_empty(): MapIntel.finalize(get_world_3d(), global_position)
 	_perc_cd -= delta
 	if _perc_cd <= 0.0:
@@ -902,10 +912,11 @@ func _los_cached() -> bool:
 	return _los_v
 
 func _has_los() -> bool:
-	if _target == null:
+	if _target == null or _blind_t > 0.0:
 		return false
 	var from := global_position + Vector3(0, 1.4 * Soldier.WORLD, 0)
 	var to := _target.global_position + Vector3(0, _aim_h(_target) + 0.2 * _aim_h(_target) / 1.1, 0)
+	if Grenade.smoke_blocks(from, to): return false
 	var q := PhysicsRayQueryParameters3D.create(from, to)
 	q.exclude = [self]; q.collision_mask = 1   # (see / shoot through chain-link fences)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
@@ -927,7 +938,7 @@ func _try_fire(delta: float) -> void:
 	if not _has_los() or _aim_off() > deg_to_rad(10.0):
 		return
 	var w := Weapons.get_w(wid)
-	var auto := bool(w.get("auto", false))
+	var auto := bool(w.get("auto", false)) or w.has("burst")     # (a burst gun's rounds come at its full rate)
 	if _burst > 0:
 		if _shot_cd <= 0.0:
 			_fire_one(w)
@@ -937,8 +948,9 @@ func _try_fire(delta: float) -> void:
 	elif _burst_cd <= 0.0:
 		var far := _target != null and global_position.distance_to(_target.global_position) > 15.0
 		_burst = (int(D("burst_far")) if far else randi_range(int(D("burst_lo")), int(D("burst_hi")))) if auto else randi_range(1, 3)
+		if w.has("burst"): _burst = int(w["burst"])
 		_burst_n = 0
-		_burst_cd = BURST_COOL + (0.6 if wid == "sniper" else 0.0)
+		_burst_cd = BURST_COOL + (0.6 if wid == "sniper" else (0.3 if wid == "dmr" else 0.0))
 
 func _try_stab(delta: float, dist: float) -> void:
 	_shot_cd -= delta
@@ -963,7 +975,7 @@ func _fire_one(w: Dictionary) -> void:
 	var head_aim := randf() < D("head") or (D("head") > 0.3 and _burst_n == 0)   # elite opens at the head
 	var aim := (_target.global_position + Vector3(0, _aim_h(_target) * (1.0 + (0.41 if head_aim else 0.0)), 0)) - from
 	var base := aim.normalized()
-	var acc := D("spread") * (0.45 if wid == "sniper" else 1.0) * (1.0 + D("climb") * _burst_n) + (float(w["spread"][0]) if w.has("pellets") else 0.0)
+	var acc := D("spread") * (0.45 if wid == "sniper" else (0.6 if wid == "dmr" else 1.0)) * (1.0 + D("climb") * _burst_n) + (float(w["spread"][0]) if w.has("pellets") else 0.0)
 	var s := deg_to_rad(acc)
 	for p in int(w.get("pellets", 1)):
 		var dir := base.rotated(Vector3.UP, randf_range(-s, s))

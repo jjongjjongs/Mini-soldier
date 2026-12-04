@@ -1,7 +1,7 @@
 extends SceneTree
 ## fire axe swing review, the real game path: first person in a zombie match on the bridge (the game's own view
 ## model) -> /tmp/axeref/fp_<s*100>.png, then third person on the rig from behind / the side / the front ->
-## /tmp/axeref/tp_<view>_<nn>.png.   args: body (default: the equipped one)
+## /tmp/axeref/tp_<view>_<nn>.png.   args: body (default: the equipped one) [weapon: axe / machete]
 func _initialize() -> void: _run()
 func C(): return root.get_node("Controls")
 func _run() -> void:
@@ -19,7 +19,7 @@ func _run() -> void:
 	for z in sc.get_tree().get_nodes_in_group("zombie"): z.queue_free()
 	pl.set_physics_process(false)
 	pl.global_position = Vector3(-2, 0.25, 17); pl.aim_yaw = 0.0; pl.aim_pitch = -3.0; pl.rotation.y = 0.0
-	C().loadout = ["m4", "pistol", "axe"]; pl._equip(2, true)
+	C().loadout = ["m4", "pistol", args[1] if args.size() > 1 else "axe"]; pl._equip(2, true)
 	for f in 30: pl.invuln_t = 99.0; await process_frame
 	for sv in [0.0, 0.1, 0.22, 0.3, 0.36, 0.45, 0.56, 0.75]:
 		for f in 2:
@@ -37,7 +37,7 @@ func _run() -> void:
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.9, 0.9, 0.9); e.ambient_light_energy = 0.6; we.environment = e; w.add_child(we)
 	var cam := Camera3D.new(); w.add_child(cam); cam.fov = 40
 	var s := Soldier.new(); s.body = args[0] if args.size() > 0 else Profile.equipped("body").substr(5); w.add_child(s); s.setup(Color(0.22, 0.36, 0.72))
-	s.scale = Vector3.ONE * Soldier.WORLD; s.set_weapon("axe")
+	s.scale = Vector3.ONE * Soldier.WORLD; s.set_weapon(args[1] if args.size() > 1 else "axe")
 	for f in 10: s.drive(0.0, true); await process_frame
 	cam.current = true
 	var views := {"back": [Vector3(0.55, 1.75, 2.6), Vector3(0.0, 0.9, -1.0)], "side": [Vector3(3.2, 1.1, -0.3), Vector3(0, 0.75, -0.3)], "front": [Vector3(-0.9, 1.3, -3.0), Vector3(0, 0.8, 0)]}

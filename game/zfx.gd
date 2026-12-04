@@ -202,3 +202,24 @@ static func shock_burst(parent: Node, pos: Vector3, r: float) -> void:
 		bolt(parent, pos + Vector3(0, 0.15, 0), pos + Vector3(cos(a), 0.05, sin(a)) * randf_range(1.0, r * 0.6), 0.03, 0.2)
 	FxCos.burst(parent, pos + Vector3(0, 0.3, 0), {"n": 24, "life": 0.35, "size": 0.08, "spread": 180.0, "vel": Vector2(3.0, 8.0),
 		"grav": Vector3(0, -6, 0), "ramp": FxCos.ramp([Color(1, 1, 1, 1), Color(0.5, 0.75, 1.0, 1), Color(0.3, 0.5, 1.0, 0.0)])})
+
+# ------------------------------------------------------------------ 연막탄 (PvP)
+## a grey wall of smoke: rolls out from the can, holds for `t` s, then thins away
+static func smoke_cloud(parent: Node, pos: Vector3, r: float, t: float) -> void:
+	var root := Node3D.new(); parent.add_child(root); root.global_position = pos
+	var cols := [Color(0.72, 0.73, 0.74, 0.0), Color(0.70, 0.71, 0.72, 0.62), Color(0.66, 0.67, 0.68, 0.6), Color(0.62, 0.63, 0.64, 0.0)]
+	var body := FxCos.emitter({"n": 70, "life": 3.2, "size": 2.6, "mat": FxCos.glow_mat("smoke", false), "dir": Vector3.UP, "spread": 60.0,
+		"vel": Vector2(0.2, 0.7), "grav": Vector3(0, 0.08, 0), "box": Vector3(r * 0.7, 0.9, r * 0.7), "scale": Vector2(0.9, 1.5), "rot": true,
+		"curve": FxCos.shrink(0.8, 1.2), "ramp": FxCos.ramp(cols)})
+	root.add_child(body); body.position = Vector3(0, 1.1, 0); body.preprocess = 0.0
+	var low := FxCos.emitter({"n": 30, "life": 2.6, "size": 2.0, "mat": FxCos.glow_mat("smoke", false), "dir": Vector3.UP, "spread": 80.0,
+		"vel": Vector2(0.1, 0.4), "grav": Vector3(0, 0.0, 0), "box": Vector3(r * 0.85, 0.2, r * 0.85), "scale": Vector2(0.9, 1.4), "rot": true,
+		"curve": FxCos.shrink(0.9, 1.1), "ramp": FxCos.ramp(cols)})
+	root.add_child(low); low.position = Vector3(0, 0.35, 0)
+	var jet := FxCos.emitter({"n": 16, "life": 0.9, "size": 0.5, "mat": FxCos.glow_mat("smoke", false), "dir": Vector3.UP, "spread": 25.0,
+		"vel": Vector2(2.0, 3.5), "grav": Vector3(0, -1.0, 0), "scale": Vector2(0.8, 1.6), "ramp": FxCos.ramp(cols)})
+	root.add_child(jet); jet.position = Vector3(0, 0.1, 0)
+	var tw := root.create_tween()
+	tw.tween_interval(1.5); tw.tween_callback(func() -> void: jet.emitting = false)
+	tw.tween_interval(maxf(0.0, t - 1.5)); tw.tween_callback(func() -> void: body.emitting = false; low.emitting = false)
+	tw.tween_interval(3.5); tw.tween_callback(root.queue_free)

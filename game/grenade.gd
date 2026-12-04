@@ -20,10 +20,37 @@ const KINDS := {
 	"decoy":     {"name": "미끼 폭탄", "price": 700, "desc": "3초 동안 삑삑거리며 15m 안 좀비를 끌어모은 뒤 반경 5m 대폭발 (150)."},
 	"cryonade":  {"name": "냉동 수류탄", "price": 800, "desc": "1.5초 뒤 냉기 폭발. 반경 4m 좀비를 3초간 얼림 (언 좀비 2배 피해)."},
 	"shocknade": {"name": "전기 수류탄", "price": 900, "desc": "1.5초 뒤 방전. 주변 좀비 최대 8마리에 번개 연쇄 (40), 1.5초 감전."},
+	"turret":    {"name": "자동 터렛", "price": 1600, "desc": "떨어진 자리에 펼쳐져 20초 동안 15m 안 좀비를 자동 사격 (초당 10발, 12)."},
+	"claymore":  {"name": "클레이모어", "price": 1000, "desc": "던진 방향을 보고 설치. 앞 3m에 좀비가 들어오면 60° 부채꼴 6m 폭발 (150)."},
+	# 대전 (PvP) 전술 투척 - 무료, 장비 · 투척에서 고름
+	"flash":     {"name": "섬광탄", "price": 0, "pvp": true, "desc": "1.5초 뒤 섬광. 보고 있던 적은 최대 3초 눈이 멂 (등지면 짧게). 피해 없음."},
+	"smoke":     {"name": "연막탄", "price": 0, "pvp": true, "desc": "떨어지면 12초 동안 반경 4m 연막. 연막을 사이에 두면 서로 보이지 않음."},
 }
+const PVP_ONLY := ["flash", "smoke"]
 static func kind_name(k: String) -> String: return String(KINDS.get(k, KINDS["frag"])["name"])
+## the throwables this mode lists: zombie mode = frag + the bought ones, PvP = frag + flash + smoke
+static func kinds_for(zm: bool) -> Array:
+	var out := []
+	for k in KINDS:
+		if k == "frag" or (k in PVP_ONLY) != zm: out.append(k)
+	return out
+static func owned(k: String) -> bool: return k == "frag" or k in PVP_ONLY or Profile.owns("zt_" + k)
+
+## live smoke clouds [centre, radius, until] - bots and players can't see through them
+static var smokes: Array = []
+static func smoke_blocks(a: Vector3, b: Vector3) -> bool:
+	var now := Time.get_ticks_msec() / 1000.0
+	for i in range(smokes.size() - 1, -1, -1):
+		var e: Array = smokes[i]
+		if now > float(e[2]): smokes.remove_at(i); continue
+		var c: Vector3 = e[0]; var r: float = e[1]
+		var ab := b - a; var L2 := ab.length_squared()
+		var t := clampf((c - a).dot(ab) / maxf(L2, 0.0001), 0.0, 1.0)
+		if (a + ab * t).distance_to(c) < r: return true
+	return false
 
 var kind := "frag"
+var _throw_dir := Vector3.ZERO
 var thrower: Node = null
 var dmg_k := 1.0                 # boss grenades hit softer
 var team := -1
@@ -38,6 +65,7 @@ static func spawn(parent: Node, origin: Vector3, vel: Vector3, by: Node, k := "f
 	parent.add_child(g)
 	g.global_position = origin
 	g.linear_velocity = vel
+	g._throw_dir = vel
 	g.angular_velocity = Vector3(randf_range(-8, 8), randf_range(-8, 8), randf_range(-8, 8))
 	if by is PhysicsBody3D:
 		g.add_collision_exception_with(by)
@@ -54,12 +82,12 @@ func _ready() -> void:
 	var col := CollisionShape3D.new()
 	var sh := SphereShape3D.new(); sh.radius = 0.09
 	col.shape = sh; add_child(col)
-	if kind == "decoy":                   # lands and stays put (a beacon that rolls off a ledge lures nobody)
+	if kind in ["decoy", "smoke", "turret", "claymore"]:   # lands and stays put (a beacon that rolls off a ledge lures nobody)
 		pm.bounce = 0.08; pm.friction = 1.0
 		contact_monitor = true; max_contacts_reported = 2
 		body_entered.connect(func(_b: Node) -> void: linear_damp = 6.0; angular_damp = 8.0)
 	var vis := Grenade.held(kind); vis.scale *= 1.5   # readable in flight
-	add_child(vis)
+	add_child(vis); _vis = vis
 	if kind == "molotov":                 # a lit rag; the bottle breaks on the first thing it touches
 		contact_monitor = true; max_contacts_reported = 2
 		body_entered.connect(func(_b: Node) -> void: if not _done and _t > 0.05: _done = true; _explode())
@@ -102,9 +130,15 @@ static func mesh() -> Node3D:
 	return root
 
 var _beep_t := 0.0
+var _vis: Node3D
+var _still := 0.0
 func _physics_process(dt: float) -> void:
 	_t += dt
 	match kind:
+		"smoke", "turret", "claymore":    # go off once they come to rest (or 3 s at most)
+			_still = _still + dt if linear_velocity.length() < 0.6 else 0.0
+			if not _done and (_still > 0.25 or _t > 3.0): _done = true; _explode()
+			return
 		"molotov":
 			if _t >= 4.0 and not _done: _done = true; _explode()
 			return
@@ -119,14 +153,16 @@ func _physics_process(dt: float) -> void:
 					ZFx.decoy_beep(get_tree().current_scene, global_position, 15.0); Sfx.play_at("decoy_beep", global_position, 2.0)
 			if _t >= 3.4 and not _done: _done = true; _explode()
 			return
-	if _t >= (1.5 if kind in ["cryonade", "shocknade"] else FUSE) and not _done:
+	if _t >= (1.5 if kind in ["cryonade", "shocknade", "flash"] else FUSE) and not _done:
 		_done = true
 		_explode()
 
 func _explode() -> void:
 	var at := global_position + Vector3(0, 0.15, 0)
 	if kind != "frag":
-		_special(at); queue_free(); return
+		_special(at)
+		if kind in ["turret", "claymore"]: return        # it becomes the device (freed by itself)
+		queue_free(); return
 	if has_meta("fake"):
 		_fx(at); queue_free(); return
 	if thrower is BossBase and Net.game:
@@ -271,12 +307,60 @@ func _special(at: Vector3) -> void:
 				z.hit(40, false, by)
 				if z.has_method("stun"): z.stun(1.5)
 				n += 1
+		"flash":
+			FxCos.flash(sc, at, Color(1, 1, 0.95), 16.0, 14.0, 0.25); Sfx.play_at("flash_bang", at, 3.0)
+			_flash_all(at)
+			return
+		"smoke":
+			var gr := _ground(at)
+			ZFx.smoke_cloud(sc, gr, 4.0, 12.0); Sfx.play_at("smoke_hiss", gr, 1.0)
+			smokes.append([gr + Vector3(0, 1.2, 0), 4.0, Time.get_ticks_msec() / 1000.0 + 12.5])
+			return
+		"turret", "claymore":
+			_deploy(at)
+			return
 	var p: Node3D = null
 	for nd in get_tree().get_nodes_in_group("combatant"):
 		if nd is PlayerBody: p = nd
 	if p:
 		var near := clampf(1.0 - p.global_position.distance_to(at) / 18.0, 0.0, 1.0)
 		if near > 0.0: Controls.add_shake(0.5 * near); Controls.vibrate(int(40 + 100 * near))
+
+func _ground(at: Vector3) -> Vector3:
+	var rq := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.3, 0), at + Vector3(0, -3, 0)); rq.collision_mask = 1; rq.exclude = [get_rid()]
+	var h := get_world_3d().direct_space_state.intersect_ray(rq)
+	return h["position"] if h else at
+
+## 섬광탄: everyone (not teammates, except the thrower) who can see the burst is blinded; facing it = longest
+func _flash_all(at: Vector3) -> void:
+	var space := get_world_3d().direct_space_state
+	for c in get_tree().get_nodes_in_group("combatant"):
+		var n := c as Node3D
+		if n == null or not is_instance_valid(n): continue
+		if c != thrower and team != -1 and "team" in c and int(c.team) == team: continue
+		var eye := n.global_position + Vector3(0, 1.5 * Soldier.WORLD, 0)
+		var d := eye.distance_to(at)
+		if d > 22.0: continue
+		var rq := PhysicsRayQueryParameters3D.create(at, eye); rq.collision_mask = 1; rq.exclude = [get_rid()]
+		var h := space.intersect_ray(rq)
+		if h and h["collider"] != c: continue
+		if smoke_blocks(at, eye): continue
+		var fwd: Vector3 = -n.global_transform.basis.z
+		if c is PlayerBody: fwd = (c as PlayerBody).look_dir()
+		var facing := fwd.dot((at - eye).normalized())                    # 1 = looking right at it
+		var k := clampf(1.0 - d / 22.0, 0.0, 1.0) * (1.0 if facing > 0.3 else 0.35)
+		var secs := 0.6 + 2.4 * k
+		if k <= 0.02: continue
+		if c is PlayerBody: Fx.flashbang(secs, k)              # (a PvP opponent's copy blinds this phone too)
+		elif c.has_method("blind"): c.blind(secs)
+
+## turret / claymore: the device takes over this spot, then the throwable is gone
+func _deploy(at: Vector3) -> void:
+	var gr := _ground(at)
+	var dv := Deployable.new(); dv.kind = kind; dv.by = null if has_meta("fake") else thrower; dv.fake = has_meta("fake")
+	dv.face = Vector3(_throw_dir.x, 0, _throw_dir.z).normalized() if _throw_dir.length() > 0.1 else Vector3.FORWARD
+	get_tree().current_scene.add_child(dv); dv.global_position = gr
+	queue_free()
 
 ## the decoy's blast also catches the thrower standing too close (half, like the frag)
 func _self_blast(at: Vector3, r: float, dmg: float) -> void:
