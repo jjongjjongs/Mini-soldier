@@ -696,17 +696,16 @@ func _pose_weapon() -> void:
 		# left across the body, back to ready; the free hand stays up as a guard
 		var p := _axe_pose(1.0 - _kick if _kick > 0.0 else 0.0)
 		var gp: Vector3 = sh_r + (p[0] as Vector3) * reach + Vector3(0, 0, pocket_off.z)
-		# straight wrist: the hand continues the forearm (elbow from the same two-bone solve the arm will
-		# use); the key only says where the haft should point, turned about the forearm
-		_axe_pole = p[3]
+		# the hand continues the forearm (elbow from the same two-bone solve the arm will use), forearm neutral,
+		# the haft in the swing plane; the key gives the wrist cock (+ = cocked back, - = snapped through)
+		_axe_pole = axe_pole(gp - sh_r, AXE_A)
 		var ua := sh_r.distance_to(_bone_s(_arm["LowerArm.R"])); var la := _bone_s(_arm["LowerArm.R"]).distance_to(_bone_s(_arm["Hand.R"]))
-		var want := (p[1] as Basis) * Vector3.FORWARD
 		var bas := Basis.IDENTITY
 		# the axe is not a solid: keep the whole haft and head out of the (big) head by moving the fist away
 		var hb: int = _tgt.find_bone("Head")
 		var hc: Vector3 = (_bone_s(hb) if hb >= 0 else sh_r + Vector3(-0.15, 0.1, 0)) + Vector3(0, AXE_HEAD_UP, 0)
 		for it in 5:
-			bas = straight_grip(sh_r, gp - (bas * AXE_F).normalized() * hand_back if it > 0 else gp, ua, la, _axe_pole, want, AXE_F, float(p[4]))
+			bas = straight_grip(sh_r, gp - (bas * AXE_F).normalized() * hand_back if it > 0 else gp, ua, la, _axe_pole, Vector3.FORWARD, AXE_F, 0.0, float(p[3]))
 			var g := Transform3D(bas, gp - bas * _anchor("grip"))
 			var L := _len(); var worst := 0.0; var push := Vector3.ZERO
 			for j in 9:                                   # along the haft, grip -> head
@@ -731,15 +730,21 @@ func _pose_weapon() -> void:
 	_place_hands(kind, sh_l)
 
 ## one-handed axe swing keys: s (0..1 of the swing), right-hand offset from the right shoulder in arm lengths,
-## haft pitch (0 = level forward, + = head up / back), yaw (+ = toward the left), roll, torso twist (+ = left),
-## elbow pole (where the elbow points)
+## torso twist (+ = left), wrist cock (deg)
 const AXE_KEYS := [
-	[0.00, Vector3(0.02, -0.50, -0.55), 52.0, 8.0, -8.0, 0.0, Vector3(0.6, -1.0, 0.4), 25.0],       # ready: fist at the right hip, head up in front
-	[0.22, Vector3(0.42, 0.26, 0.16), 160.0, -25.0, 0.0, -24.0, Vector3(1.0, 0.6, 0.2), 100.0],      # wind-up: elbow up and out, fist up beside / behind the right ear, head back over the shoulder
-	[0.36, Vector3(-0.22, -0.40, -0.80), 4.0, 26.0, -38.0, 14.0, Vector3(0.6, -1.0, 0.2), -10.0],    # impact: arm extended, diagonal chop at chest height
-	[0.56, Vector3(-0.40, -0.58, -0.55), -18.0, 70.0, -40.0, 24.0, Vector3(0.3, -1.0, 0.5), -80.0],  # follow-through low left across the body, head still forward
-	[1.00, Vector3(0.02, -0.50, -0.55), 52.0, 8.0, -8.0, 0.0, Vector3(0.6, -1.0, 0.4), 25.0],
+	[0.00, Vector3(0.02, -0.50, -0.55), 0.0, 10.0],      # ready: fist at the right hip, head up in front
+	[0.22, Vector3(0.42, 0.26, 0.16), -24.0, 25.0],      # wind-up: fist up by the right shoulder, wrist cocked, head back over it
+	[0.36, Vector3(-0.22, -0.40, -0.80), 14.0, -15.0],   # impact: arm out, wrist snapped, diagonal chop at chest height
+	[0.56, Vector3(-0.40, -0.58, -0.55), 24.0, -25.0],   # follow-through low left across the body
+	[1.00, Vector3(0.02, -0.50, -0.55), 0.0, 10.0],
 ]
+## the swing plane's axis: the chop runs diagonally from up-right to down-left (about 33 deg off vertical,
+## the hammering "dart-thrower" path). The forearm stays neutral (thumb on top of the swing, never turned
+## over); the elbow points away from the thumb within that plane and only the wrist cocks / snaps.
+const AXE_A := Vector3(-0.835, 0.55, 0.0)
+## elbow direction for a fist at `u` (shoulder -> fist) in a swing about `axis`: opposite the thumb
+static func axe_pole(u: Vector3, axis: Vector3) -> Vector3:
+	return -(u.normalized().cross(axis.normalized()))
 const AXE_F := Vector3(0.0, -0.9, -0.42)        # hammer grip, wrist straight: haft ~65 deg off the forearm, head tipped forward (natural ulnar set)
 var _axe_pole := Vector3(0.6, -1.0, 0.4)
 var _axe_last := Basis()
@@ -749,7 +754,7 @@ const AXE_HEAD_R := 0.42        # its radius + a little clearance for the blade
 ## a held weapon's basis that keeps the wrist straight: the elbow comes from the two-bone solve (shoulder,
 ## wrist, upper / lower arm lengths, pole); the weapon's own wrist->knuckles direction f_g is laid along the
 ## forearm and the weapon is turned about it so its forward axis lies as close as it can to `fwd`
-static func straight_grip(sh: Vector3, wrist: Vector3, ua: float, la: float, pole: Vector3, fwd: Vector3, f_g: Vector3, twist := INF) -> Basis:
+static func straight_grip(sh: Vector3, wrist: Vector3, ua: float, la: float, pole: Vector3, fwd: Vector3, f_g: Vector3, twist := INF, cock := 0.0) -> Basis:
 	var to := wrist - sh
 	var d := clampf(to.length(), absf(ua - la) + 0.01, ua + la - 0.005)
 	var n := to.normalized()
@@ -765,7 +770,8 @@ static func straight_grip(sh: Vector3, wrist: Vector3, ua: float, la: float, pol
 	bw = bw.normalized()
 	if is_finite(twist):          # forearm twist from neutral (thumb away from the elbow), keyed so it never flips
 		bw = (-p - fa * (-p).dot(fa)).normalized().rotated(fa, deg_to_rad(twist))
-	return Basis(fa, bw, fa.cross(bw)) * Basis(ag, bg, ag.cross(bg)).inverse()
+	# wrist cock: radial (+) / ulnar (-) deviation turns the hand and haft in the hand's plane
+	return Basis(fa.cross(bw).normalized(), deg_to_rad(cock)) * Basis(fa, bw, fa.cross(bw)) * Basis(ag, bg, ag.cross(bg)).inverse()
 ## blade trail while the swing comes down (third person; first person feeds its own)
 var _trail: SwingTrail
 func _trail_feed(s: float) -> void:
@@ -782,9 +788,7 @@ static func _axe_pose(s: float) -> Array:
 	var a: Array = AXE_KEYS[i]; var b: Array = AXE_KEYS[i + 1]
 	var t := clampf((s - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.001), 0.0, 1.0)
 	t = t * t * (3.0 - 2.0 * t)
-	var pos: Vector3 = (a[1] as Vector3).lerp(b[1], t)
-	var pitch := deg_to_rad(lerpf(a[2], b[2], t)); var yaw := deg_to_rad(lerpf(a[3], b[3], t)); var roll := deg_to_rad(lerpf(a[4], b[4], t))
-	return [pos, Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll), lerpf(a[5], b[5], t), (a[6] as Vector3).lerp(b[6], t), lerpf(a[7], b[7], t)]
+	return [(a[1] as Vector3).lerp(b[1], t), 0.0, lerpf(a[2], b[2], t), lerpf(a[3], b[3], t)]   # [fist, -, torso twist, wrist cock]
 
 func _wrist_of(contact: Vector3, f_g: Vector3, n_g: Vector3, pad: float) -> Vector3:
 	var gb := _gun_s.basis

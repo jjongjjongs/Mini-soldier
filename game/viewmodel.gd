@@ -25,20 +25,23 @@ const POSE := {
 	"knife":  {"grip": Vector3(0.17, -0.19, -0.36), "rot": Vector3(10.0, 12.0, -8.0), "sr": Vector3(0.34, -0.46, 0.0), "sl": Vector3(-0.30, -0.8, 0.0)},
 	"axe":    {"grip": Vector3(0.20, -0.30, -0.42), "rot": Vector3.ZERO, "sr": Vector3(0.34, -0.46, 0.0), "sl": Vector3(-0.30, -0.8, 0.0)},
 }
-## axe swing on screen (camera space): s, grip, haft pitch / yaw / roll (deg), elbow pole, forearm twist (deg from
-## neutral, keyed so the fist never flips over mid-swing) - like Soldier.AXE_KEYS
+## axe swing on screen: s, fist (camera space, in arm lengths), wrist cock (deg, + = cocked back). The right
+## shoulder stays put below / beside the eye (AXE_SH) and the arm swings from it in the diagonal plane of
+## Soldier.AXE_A: forearm neutral, thumb on top of the swing - the grip never turns over (as in third person)
+const AXE_SH := Vector3(0.40, -0.95, -1.25)       # in front of / below the eye: the view model's arm is short next to the axe
 const AXE_FP := [
-	[0.00, Vector3(0.19, -0.24, -0.56), 40.0, 14.0, -16.0, Vector3(0.6, -1.0, 0.3), 90.0],     # ready: fist low right (in view), head up in the top-right corner
-	[0.22, Vector3(0.36, -0.06, -0.42), 128.0, -24.0, 10.0, Vector3(1.0, 0.2, 0.3), 85.0],     # wind-up: elbow out, arm cocked up-right, head back
-	[0.36, Vector3(0.04, -0.15, -0.62), 4.0, 30.0, -42.0, Vector3(0.6, -1.0, 0.2), 30.0],      # impact: diagonal slash, head through the crosshair, fist in view
-	[0.56, Vector3(-0.20, -0.30, -0.56), -56.0, 60.0, -48.0, Vector3(0.3, -1.0, 0.4), -10.0],   # follow-through low left (fist still at the edge)
-	[1.00, Vector3(0.19, -0.24, -0.56), 40.0, 14.0, -16.0, Vector3(0.6, -1.0, 0.3), 90.0],
+	[0.00, Vector3(0.63, -0.80, -1.87), 10.0],     # ready: fist low right, head up in the top-right
+	[0.22, Vector3(0.68, -0.12, -1.40), -45.0],    # wind-up: fist up right, head standing up into the top-right corner (a real cock would aim the haft at the eye)
+	[0.36, Vector3(0.15, -0.55, -1.95), -15.0],    # impact: arm out, wrist snapped, head through the crosshair
+	[0.56, Vector3(-0.35, -0.95, -1.75), -25.0],   # follow-through low left
+	[1.00, Vector3(0.63, -0.80, -1.87), 10.0],
 ]
 
 var player: PlayerBody
 var _wid := ""
 var _kind := "long"
 var _len := 0.8
+var _axe_sh := Vector3.ZERO
 var _wdef := {}
 var _holder: Node3D
 var _gun: Node3D
@@ -200,18 +203,22 @@ func _process(dt: float) -> void:
 	var target: Vector3 = grip + bob + rec + Vector3(-0.02 * _push - 0.07 * brk * _reload_k, -(0.10 - 0.17 * brk) * _reload_k - 0.30 * _raise - 0.05 * _push, 0.08 * _push + 0.05 * brk * _reload_k)
 	if _kind == "axe":                     # the swing owns the pose (lowering for swaps / grenades still applies)
 		var ap := _axe_fp(1.0 - kick if kick > 0.0 else 0.0)
-		target = (ap[0] as Vector3) + bob + Vector3(0, -0.30 * _raise, 0)
-		bas = Basis(Vector3.RIGHT, deg_to_rad(-40.0 * _raise)) * (ap[1] as Basis)
-		if _body and _body._tgt:                 # straight wrist: hand along the forearm (as in third person)
+		var dn := bob + Vector3(0, -0.30 * _raise, 0)
+		if _body and _body._tgt:
 			var kk := _len / maxf(_body._len(), 0.001)
+			var rr: float = _body._reach("R") * kk
 			var sh_m: Vector3 = _body._bone_s(_body._arm["UpperArm.R"]); var el_m: Vector3 = _body._bone_s(_body._arm["LowerArm.R"])
 			var ua: float = sh_m.distance_to(el_m) * kk; var la: float = el_m.distance_to(_body._bone_s(_body._arm["Hand.R"])) * kk
-			var rs0: Vector3 = target + Vector3(0.10, -0.30, 0.95).normalized() * (ua + la) * 0.92
-			var want := bas * Vector3.FORWARD
+			_axe_sh = AXE_SH * rr + dn
+			target = (ap[0] as Vector3) * rr + dn
+			var pole := Soldier.axe_pole(target - _axe_sh, Soldier.AXE_A)
 			var hb: float = _body.hand_back * kk
+			bas = Basis()
 			for it in 3:
-				bas = Soldier.straight_grip(rs0, target - (bas * Soldier.AXE_F).normalized() * hb, ua, la, ap[2], want, Soldier.AXE_F, float(ap[3]))
-			_body._axe_pole = _body.transform.basis.inverse() * (ap[2] as Vector3)
+				bas = Soldier.straight_grip(_axe_sh, target - (bas * Soldier.AXE_F).normalized() * hb if it > 0 else target, ua, la, pole, Vector3.FORWARD, Soldier.AXE_F, 0.0, float(ap[1]))
+			_body._axe_pole = _body.transform.basis.inverse() * pole
+		else:
+			target = (ap[0] as Vector3) * 0.3 + dn; bas = Basis(Vector3.RIGHT, 0.7)
 		var sw := 1.0 - kick if kick > 0.0 else 0.0
 		if sw > 0.2 and sw < 0.5:
 			if _trail == null: _trail = SwingTrail.new(false); add_child(_trail); _trail.life = 0.12
@@ -238,7 +245,7 @@ func _process(dt: float) -> void:
 		var kk := _len / maxf(_body._len(), 0.001) if _body and _body._tgt else 1.0
 		var rr: float = _body._reach("R") * kk if _body and _body._tgt else 0.18
 		var sw: float = _body._bone_s(_body._arm["UpperArm.R"]).distance_to(_body._bone_s(_body._arm["UpperArm.L"])) * kk if _body and _body._tgt else 0.24
-		rs = hr + ((Vector3(0.10, -0.30, 0.95).normalized() * rr * 0.92) if _kind == "axe" else bas * (Vector3(0.10, -0.30, 0.95).normalized() * rr * 0.92))   # axe: shoulder fixed in camera space (the wrist solve used it)
+		rs = _axe_sh if _kind == "axe" and _body and _body._tgt else hr + bas * (Vector3(0.10, -0.30, 0.95).normalized() * rr * 0.92)   # axe: the shoulder the swing was solved from
 		ls = rs + Vector3(-sw, 0.0, 0.0 if _kind == "pistol" else 0.04)
 	_pose_body(rs, ls)
 	_hand_l.visible = false; _arm_l.visible = false; _hand_r.visible = false; _arm_r.visible = false
@@ -253,7 +260,7 @@ static func _axe_fp(s: float) -> Array:
 	var a: Array = AXE_FP[i]; var b: Array = AXE_FP[i + 1]
 	var t := clampf((s - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.001), 0.0, 1.0)
 	t = t * t * (3.0 - 2.0 * t)
-	return [(a[1] as Vector3).lerp(b[1], t), Basis(Vector3.UP, deg_to_rad(lerpf(a[3], b[3], t))) * Basis(Vector3.RIGHT, deg_to_rad(lerpf(a[2], b[2], t))) * Basis(Vector3.BACK, deg_to_rad(lerpf(a[4], b[4], t))), (a[5] as Vector3).lerp(b[5], t), lerpf(a[6], b[6], t)]
+	return [(a[1] as Vector3).lerp(b[1], t), lerpf(a[2], b[2], t)]
 
 func _pose_body(rs: Vector3, ls: Vector3) -> void:
 	if _body == null or _body._tgt == null: return

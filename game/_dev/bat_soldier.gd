@@ -30,7 +30,7 @@ func _seg_d(p: Vector3, a: Vector3, b: Vector3) -> Vector3:      # p - closest p
 	return p - (a + ab * t)
 ## grip on the round handle for one hand, from the arm's own line so the wrist stays straight:
 ## knuckles point along the forearm (shoulder -> hand) squared off the handle, palm wrapped round it,
-## index finger and thumb toward the barrel end (both hands, right over left). Returns [contact, f_g, n_g].
+## index finger and thumb toward the barrel end (both hands, right over left; knuckles lined up). Returns [contact, f_g, n_g].
 func _bat_grip(side: String) -> Array:
 	var w := _palm_w()
 	var c := _anchor("grip") + Vector3(0, 0, (0.55 * w) if side == "L" else (-0.55 * w))     # one palm-width apart, touching
@@ -39,7 +39,7 @@ func _bat_grip(side: String) -> Array:
 	var fa := (_gun_s * c) - _bone_s(_arm["UpperArm." + side])
 	var f := (fa - axis * fa.dot(axis)).normalized()
 	if not f.is_finite() or f.length() < 0.5: f = gb * Vector3(0, -1, 0)
-	var n := f.cross(axis) if side == "R" else axis.cross(f)
+	var n := axis.cross(f)       # both thumbs toward the barrel: top (right) hand palm up, bottom (left) palm down at contact
 	return [c, gb.inverse() * f, gb.inverse() * n]
 ## palm width from the skeleton (index -> pinky knuckles), never a per-body constant
 func _palm_w() -> float:
