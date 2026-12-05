@@ -131,8 +131,8 @@ func _sees(c: Node3D) -> bool:
 	var from := global_position + Vector3(0, 1.6 * Soldier.WORLD, 0)
 	if Grenade.smoke_blocks(from, c.global_position + Vector3(0, 1.0, 0)): return false
 	var q := PhysicsRayQueryParameters3D.create(from, c.global_position + Vector3(0, _aim_h(c) + 0.25 * _aim_h(c) / 1.1, 0))
-	q.exclude = [self]; q.collision_mask = 1   # (see / shoot through chain-link fences)
-	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	q.exclude = [get_rid()]; q.collision_mask = 1   # (see / shoot through chain-link fences)
+	var h := Allies.ray(get_world_3d().direct_space_state, q, self)   # (its own teammates don't hide an enemy)
 	return h.is_empty() or h.collider == c
 
 func _perceive() -> void:
@@ -918,8 +918,8 @@ func _has_los() -> bool:
 	var to := _target.global_position + Vector3(0, _aim_h(_target) + 0.2 * _aim_h(_target) / 1.1, 0)
 	if Grenade.smoke_blocks(from, to): return false
 	var q := PhysicsRayQueryParameters3D.create(from, to)
-	q.exclude = [self]; q.collision_mask = 1   # (see / shoot through chain-link fences)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	q.exclude = [get_rid()]; q.collision_mask = 1   # (see / shoot through chain-link fences)
+	var hit := Allies.ray(get_world_3d().direct_space_state, q, self)   # a teammate in the way doesn't hide the enemy
 	return hit.is_empty() or hit.collider == _target
 
 func _try_fire(delta: float) -> void:
@@ -982,8 +982,8 @@ func _fire_one(w: Dictionary) -> void:
 		dir = dir.rotated(global_transform.basis.x, randf_range(-s, s))
 		var to := from + dir * 120.0
 		var q := PhysicsRayQueryParameters3D.create(from, to)
-		q.exclude = [self]; q.collision_mask = 1   # (see / shoot through chain-link fences)
-		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		q.exclude = [get_rid()]; q.collision_mask = 1   # (see / shoot through chain-link fences)
+		var hit := Allies.ray(get_world_3d().direct_space_state, q, self)   # through teammates
 		var end := to
 		if hit:
 			end = hit.position

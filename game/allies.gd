@@ -18,6 +18,18 @@ static func allied(a: Node, b: Node) -> bool:
 	var ta = a.get("team"); var tb = b.get("team")
 	return ta != null and tb != null and int(ta) >= 0 and int(ta) == int(tb)
 
+## intersect_ray that flies on through `me`'s own side (a teammate between you and the enemy doesn't soak the shot / block sight)
+static func ray(space: PhysicsDirectSpaceState3D, q: PhysicsRayQueryParameters3D, me: Node) -> Dictionary:
+	for i in 8:
+		var h := space.intersect_ray(q)
+		if h.is_empty(): return h
+		var c = h.collider
+		if c is CharacterBody3D and c != me and allied(me, c):
+			var ex: Array[RID] = q.exclude; ex.append((c as CollisionObject3D).get_rid()); q.exclude = ex
+			continue
+		return h
+	return {}
+
 ## (re)apply the exceptions between every allied pair (cheap: a dozen bodies; teams can change between rounds)
 static func refresh(tree: SceneTree) -> void:
 	var bs := _bodies(tree)

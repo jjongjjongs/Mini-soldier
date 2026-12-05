@@ -390,7 +390,7 @@ func _keep_aim(to_scope: bool) -> void:
 	var q := PhysicsRayQueryParameters3D.create(from, to)
 	q.collision_mask = 1   # not the invisible zone walls (layer 2)
 	q.exclude = [get_rid()]
-	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	var h := Allies.ray(get_world_3d().direct_space_state, q, self)
 	var t: Vector3 = h["position"] if h else to
 	CamRig.match_aim(self, t, 1.0 if to_scope else 0.0)
 
@@ -461,8 +461,8 @@ func _shoot(w: Dictionary) -> void:
 		var to := from + dir * 200.0
 		var q := PhysicsRayQueryParameters3D.create(from, to)
 		q.collision_mask = 1   # not the invisible zone walls (layer 2)
-		q.exclude = [self]
-		var hit := space.intersect_ray(q)
+		q.exclude = [get_rid()]
+		var hit := Allies.ray(space, q, self)   # through teammates
 		var end := to
 		if hit:
 			end = hit.position

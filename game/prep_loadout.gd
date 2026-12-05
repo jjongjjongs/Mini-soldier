@@ -45,7 +45,8 @@ func _ready() -> void:
 	_panel = PanelContainer.new()
 	_panel.add_theme_stylebox_override("panel", _sb(Color(0.06, 0.08, 0.10, 0.94), Color(0.18, 0.22, 0.26), 1, 16, 10))
 	_panel.anchor_left = 0.5; _panel.anchor_right = 0.5; _panel.anchor_top = 1.0; _panel.anchor_bottom = 1.0
-	_panel.offset_left = -545; _panel.offset_right = 545; _panel.offset_top = -350; _panel.offset_bottom = -18
+	_panel.offset_left = 0; _panel.offset_right = 0; _panel.offset_top = -18; _panel.offset_bottom = -18
+	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH; _panel.grow_vertical = Control.GROW_DIRECTION_BEGIN   # sized by its cards, centred
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_panel)
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); _panel.add_child(v)
@@ -63,13 +64,23 @@ func _ready() -> void:
 	_bar.add_theme_stylebox_override("background", _sb(Color(0.04, 0.06, 0.08), LINE, 1, 4, 0))
 	_bar.add_theme_stylebox_override("fill", _sb(ACCENT, ACCENT, 0, 4, 0))
 	v.add_child(_bar)
+	# 주무기: 5 per row (9 built-in + 조립 guns -> rows; past 2 rows it scrolls) · 보조 + 근접 share the row below
 	for rowset in [[["주무기", 0]], [["보조", 1], ["근접", 2]]]:
 		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8)
 		for row in rowset:
 			var l := _lbl(row[0], 18, MUTED); l.custom_minimum_size = Vector2(70, 0)
 			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			h.add_child(l)
-			for id in Weapons.ids_for_slot(int(row[1])): h.add_child(_card(id, int(row[1])))
+			var ids: Array = Weapons.ids_for_slot(int(row[1]))
+			var g := GridContainer.new(); g.columns = mini(5, ids.size()) if int(row[1]) == 0 else ids.size()
+			g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8)
+			for id in ids: g.add_child(_card(id, int(row[1])))
+			var rows := ceili(float(ids.size()) / float(g.columns))
+			if rows > 2:
+				var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+				sc.custom_minimum_size = Vector2(g.columns * 158 + 12, 2 * 100); sc.add_child(g); h.add_child(sc)
+			else:
+				h.add_child(g)
 		v.add_child(h)
 	v.add_child(_lbl("고른 무기는 바로 적용 · 탄창은 가득 찬 상태 · 출격 장비에도 저장", 14, MUTED))
 	_chip = Button.new(); _chip.focus_mode = Control.FOCUS_NONE
