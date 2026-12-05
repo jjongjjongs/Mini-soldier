@@ -90,7 +90,7 @@ func _turret(dt: float) -> void:
 	var dir := (aim - muzzle).normalized()
 	dir = (dir + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.03).normalized()
 	var q := PhysicsRayQueryParameters3D.create(muzzle, muzzle + dir * (T_RANGE + 2.0)); q.collision_mask = 1; q.hit_from_inside = true
-	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	var h := _ray(get_world_3d().direct_space_state, q)
 	var end: Vector3 = h["position"] if h else muzzle + dir * T_RANGE
 	var sc := get_tree().current_scene
 	ZFx.minigun_shot(sc, muzzle, end, fwd.cross(Vector3.UP).normalized())
@@ -100,6 +100,13 @@ func _turret(dt: float) -> void:
 		if c is Node3D and c.has_method("hit") and c.is_in_group("zombie"):
 			c.hit(int(T_DMG * Controls.dmg_mult), false, by)
 			if c.has_method("bleed_at"): c.bleed_at(end)
+
+## through the owner's side (a survivor standing in front of the turret / claymore isn't in the way)
+func _ray(space: PhysicsDirectSpaceState3D, q: PhysicsRayQueryParameters3D) -> Dictionary:
+	if not is_instance_valid(by): return space.intersect_ray(q)
+	if by is CollisionObject3D:
+		var ex: Array[RID] = q.exclude; ex.append((by as CollisionObject3D).get_rid()); q.exclude = ex   # the owner too
+	return Allies.ray(space, q, by)
 
 func _alive(z: Node3D) -> bool:
 	return z != null and is_instance_valid(z) and z.is_inside_tree() and not ("hp" in z and int(z.hp) <= 0)
@@ -114,7 +121,7 @@ func _nearest(eye: Vector3) -> Node3D:
 		var d := eye.distance_to(c)
 		if d >= bd: continue
 		var q := PhysicsRayQueryParameters3D.create(eye, c); q.collision_mask = 1; q.hit_from_inside = true
-		var h := space.intersect_ray(q)
+		var h := _ray(space, q)
 		if h and h["collider"] != z: continue
 		bd = d; best = n
 	return best
@@ -157,7 +164,7 @@ func _boom() -> void:
 			var flat := Vector3(to.x, 0, to.z)
 			if d > 1.0 and fwd.angle_to(flat.normalized()) > deg_to_rad(C_CONE): continue
 			var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.35, 0), c); q.collision_mask = 1; q.hit_from_inside = true   # (the spray rises: a kerb doesn't stop it)
-			var h := space.intersect_ray(q)
+			var h := _ray(space, q)
 			if h and h["collider"] != z: continue
 			n.hit(int(C_DMG * lerpf(1.0, 0.6, d / C_R) * Controls.dmg_mult), false, by)
 			if n.has_method("knock"): n.knock(flat.normalized() * 7.0, 0.5)

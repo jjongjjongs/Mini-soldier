@@ -118,7 +118,7 @@ func _nearest_zombie() -> Node3D:
 		if d >= bd: continue
 		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.5, 0), (z as Node3D).global_position + Vector3(0, 1.2, 0))
 		q.collision_mask = 1; q.exclude = [get_rid(), (z as CollisionObject3D).get_rid()]
-		if not sp.intersect_ray(q).is_empty(): continue
+		if not Allies.ray(sp, q, self).is_empty(): continue   # (a teammate in the way doesn't hide it)
 		bd = d; best = z
 	return best
 
@@ -146,7 +146,7 @@ func _fight(dt: float) -> void:
 	var dir := (aim - from).normalized().rotated(Vector3.UP, randf_range(-s, s))
 	dir = dir.rotated(global_transform.basis.x, randf_range(-s, s))
 	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 60.0); q.collision_mask = 1; q.exclude = [get_rid()]
-	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	var h := Allies.ray(get_world_3d().direct_space_state, q, self)   # through the players in front of it
 	var end := from + dir * 60.0
 	if not h.is_empty():
 		end = h.position
