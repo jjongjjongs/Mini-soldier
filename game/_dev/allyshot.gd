@@ -56,6 +56,27 @@ func _run() -> void:
 	await process_frame
 	print("FP shot: enemy hp ", hp0, " -> ", foe.hp)
 	await _shot("fp")
+	# harpoon through the teammate
+	foe.hp = 500; foe.invuln_t = 0.0
+	var eye: Vector3 = o + Vector3(0, 1.1, 0)
+	Harpoon.fire(sc, eye + fwd * 0.6, (foe.global_position + Vector3(0, 1.0, 0) - eye - fwd * 0.6).normalized(), pl)
+	for i in 30: await physics_frame
+	print("HARPOON through teammate: enemy hp 500 -> ", foe.hp, " alive ", foe.alive, "  mate hp ", mate.hp)
+	# grenade thrown flat at the enemy, the teammate in its path
+	foe.hp = 100; foe.invuln_t = 0.0
+	var g := Grenade.spawn(sc, eye + fwd * 0.6, fwd * 14.0 + Vector3(0, 1.0, 0), pl, "frag")
+	var max_d := 0.0
+	for i in 20:
+		await physics_frame
+		if is_instance_valid(g): max_d = maxf(max_d, (g.global_position - o).dot(fwd))
+	print("GRENADE flew ", snappedf(max_d, 0.1), " m along the line (teammate at 3 m, enemy at 7 m)")
+	var last := Vector3.ZERO
+	for i in 200:
+		await physics_frame
+		if not is_instance_valid(g): break
+		last = g.global_position
+	print("GRENADE went off ", snappedf(last.distance_to(foe.global_position), 0.1), " m from the enemy, ", snappedf(last.distance_to(mate.global_position), 0.1), " m from the teammate")
+	print("GRENADE blast: enemy hp 100 -> ", foe.hp, "  mate hp ", mate.hp)
 	# the teammate (red bot) sees an enemy standing behind another red: put me out of the way
 	C.view_fp = false
 	pl.global_position = o + Vector3(6, 0, 0)

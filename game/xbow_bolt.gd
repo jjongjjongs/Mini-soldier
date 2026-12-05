@@ -63,7 +63,7 @@ func _physics_process(dt: float) -> void:
 	var to := global_position + vel * dt
 	var q := PhysicsRayQueryParameters3D.create(global_position, to); q.exclude = _ex
 	q.collision_mask = 1   # not the invisible zone walls (layer 2)
-	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	var h := Allies.ray(get_world_3d().direct_space_state, q, by) if is_instance_valid(by) else get_world_3d().direct_space_state.intersect_ray(q)   # through teammates
 	if h and lob:
 		global_position = (h["position"] as Vector3) + (h["normal"] as Vector3) * 0.1
 		_explode(); return

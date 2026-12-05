@@ -30,6 +30,23 @@ static func ray(space: PhysicsDirectSpaceState3D, q: PhysicsRayQueryParameters3D
 		return h
 	return {}
 
+## a projectile / blast from `me` flies on through this body (one of `me`'s own side)
+static func passes(me: Node, c) -> bool:
+	return me != null and is_instance_valid(me) and c is CharacterBody3D and c != me and allied(me, c)
+
+## a thrown / fired physics body (grenade) doesn't bounce off `me`'s teammates
+static func ignore_by(body: PhysicsBody3D, me: Node) -> void:
+	if me == null or not is_instance_valid(me) or not body.is_inside_tree(): return
+	for b in _bodies(body.get_tree()):
+		if passes(me, b): body.add_collision_exception_with(b)
+
+## RIDs of `me` and its teammates (a throw preview / ray that ignores them)
+static func own_side(me: CollisionObject3D) -> Array[RID]:
+	var out: Array[RID] = [me.get_rid()]
+	for b in _bodies(me.get_tree()):
+		if passes(me, b): out.append((b as CollisionObject3D).get_rid())
+	return out
+
 ## (re)apply the exceptions between every allied pair (cheap: a dozen bodies; teams can change between rounds)
 static func refresh(tree: SceneTree) -> void:
 	var bs := _bodies(tree)

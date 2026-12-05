@@ -69,6 +69,7 @@ static func spawn(parent: Node, origin: Vector3, vel: Vector3, by: Node, k := "f
 	g.angular_velocity = Vector3(randf_range(-8, 8), randf_range(-8, 8), randf_range(-8, 8))
 	if by is PhysicsBody3D:
 		g.add_collision_exception_with(by)
+	Allies.ignore_by(g, by)              # flies through the thrower's teammates
 	return g
 
 func _ready() -> void:
@@ -195,7 +196,7 @@ func _explode() -> void:
 		var ray := PhysicsRayQueryParameters3D.create(at, center)
 		ray.collision_mask = 1   # not the invisible zone walls (layer 2)
 		ray.exclude = [get_rid()]
-		var h := space.intersect_ray(ray)
+		var h := Allies.ray(space, ray, thrower) if is_instance_valid(thrower) else space.intersect_ray(ray)   # (a teammate is no cover for the enemy)
 		if h and h["collider"] != c:
 			continue
 		var dmg := lerpf(DMG_MAX, DMG_MIN, clampf(d / RADIUS, 0.0, 1.0))

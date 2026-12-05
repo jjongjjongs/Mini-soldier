@@ -297,7 +297,7 @@ func _physics_process(delta: float) -> void:
 	if nade_aim:
 		if _soldier: _soldier.nade_kind = Controls.nade_kind()
 		var ov: Array = _throw_origin_vel()
-		var sim := Grenade.simulate(get_world_3d().direct_space_state, ov[0], ov[1], [get_rid()])
+		var sim := Grenade.simulate(get_world_3d().direct_space_state, ov[0], ov[1], Allies.own_side(self))
 		_aim.show_path(sim["points"], sim["hit"], sim["landed"], Controls.nade_over_cancel)
 		_soldier.windup(true)
 	else:
@@ -649,7 +649,7 @@ func _nail(w: Dictionary) -> void:
 	while true:
 		var q := PhysicsRayQueryParameters3D.create(from, from + dir * 60.0); q.exclude = ex
 		q.collision_mask = 1   # not the invisible zone walls (layer 2)
-		var h := space.intersect_ray(q)
+		var h := Allies.ray(space, q, self)   # through teammates
 		if h.is_empty(): break
 		var col = h.collider
 		if col and col.has_method("hit") and left > 0:
@@ -687,7 +687,7 @@ func _bolt(w: Dictionary) -> void:
 	var fwd := -cam.global_transform.basis.z
 	var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + fwd * 80.0); q.exclude = [get_rid()]
 	q.collision_mask = 1   # not the invisible zone walls (layer 2)
-	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	var h := Allies.ray(get_world_3d().direct_space_state, q, self)
 	var aim: Vector3 = h["position"] if h else cam.global_position + fwd * 80.0
 	var mz: Vector3 = ViewModel.muzzle if (Controls.view_fp and ViewModel.active and scope_k < 0.5) else _muzzle.global_position
 	var bd := (aim - mz + Vector3(0, mz.distance_to(aim) * 0.07, 0)).normalized()
@@ -705,7 +705,7 @@ func _harpoon(w: Dictionary) -> void:
 	var fwd := -cam.global_transform.basis.z
 	var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + fwd * float(w["range"])); q.exclude = [get_rid()]
 	q.collision_mask = 1
-	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	var h := Allies.ray(get_world_3d().direct_space_state, q, self)
 	var aim: Vector3 = h["position"] if h else cam.global_position + fwd * float(w["range"])
 	var mz: Vector3 = ViewModel.muzzle if (Controls.view_fp and ViewModel.active and scope_k < 0.5) else _muzzle.global_position
 	var hp := Harpoon.fire(get_tree().current_scene, mz, (aim - mz).normalized(), self)

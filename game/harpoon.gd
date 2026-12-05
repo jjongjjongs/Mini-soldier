@@ -56,6 +56,8 @@ func _physics_process(dt: float) -> void:
 		var h := space.intersect_ray(q)
 		if h.is_empty(): break
 		var col = h["collider"]
+		if Allies.passes(by, col):                       # through the shooter's teammates
+			_ex.append((col as CollisionObject3D).get_rid()); continue
 		if col is Node3D and col.has_method("hit") and not _hit.has(col) and col != by:
 			_hit[col] = true
 			col.hit(int(dmg * Controls.dmg_mult), false, by)
