@@ -26,18 +26,42 @@ func _run() -> void:
 	var d: Dictionary = Workshop.get_item(me.ws_id)["data"]
 	var C = root.get_node("Controls")
 	# 개인전 spawns on the warehouse floor and in the yard, as a maker would place them (unit 1.0 coordinates)
-	for sp in [[-38.2, 2.5, -18.9], [25.2, 2.5, -14.9], [-14.4, 2.5, 24.2], [-61.4, 2.5, 3.2], [53.3, 0.5, 34.9], [50.8, 0.5, 23.4]]:
-		d["objs"].append(["sp_ffa", sp[0], sp[1], sp[2], 0.0, 1.0, "", 0])
+	var tdm := OS.get_environment("MODE") == "tdm"
+	# (all on the warehouse floor: the yard below the dock has no way back up - a maker would not spawn a team there)
+	for sp in ([[-38.2, 2.5, -18.9], [-61.4, 2.5, 3.2], [25.2, 2.5, -14.9], [16.8, 2.5, 22.5]] if tdm else [[-38.2, 2.5, -18.9], [25.2, 2.5, -14.9], [-14.4, 2.5, 24.2], [-61.4, 2.5, 3.2], [53.3, 0.5, 34.9], [50.8, 0.5, 23.4]]):
+		var k := "sp_ffa"
+		if tdm: k = "sp_red" if sp[0] < 0 else "sp_blue"
+		d["objs"].append([k, sp[0], sp[1], sp[2], 0.0, 1.0, "", 0])
 	Workshop.save_item("map", "창고 시험", d, me.ws_id)
 	var wid: String = me.ws_id
 	me.queue_free(); hub.queue_free()
 	C.sel_map = wid; C.reset(); C.view_fp = false; C.bot_diff = "reg"
-	MapEditor.test_bots = 5
-	change_scene_to_file("res://Deathmatch.tscn")
+	MapEditor.test_bots = 5; C.team_size = 4
+	change_scene_to_file("res://TeamDeathmatch.tscn" if tdm else "res://Deathmatch.tscn")
 	for i in 60: await process_frame
 	var sc = current_scene; var pl = sc.player
 	pl.set_physics_process(false); pl.global_position = Vector3(0, -300, 0); pl.visible = false
 	var bots: Array = sc._bots
+	if OS.has_environment("LOOK"):        # look at given spots: "x,y,z,tx,tz;..." -> screenshots + what blocks a walk toward t
+		pl.set_physics_process(true); pl.visible = true
+		for b in bots: b.set_physics_process(false); b.global_position = Vector3(0, -300, 0)
+		var i := 0
+		for spec in OS.get_environment("LOOK").split(";"):
+			var v := spec.split_floats(",")
+			var at := Vector3(v[0], v[1] + 0.1, v[2]); var tgt := Vector3(v[3], at.y, v[4])
+			pl.global_position = at; pl.velocity = Vector3.ZERO; pl.face(tgt)
+			for fr in 20: await physics_frame
+			var kc := KinematicCollision3D.new(); var dir := (tgt - at).normalized() * 0.5
+			var blk: bool = pl.test_move(pl.global_transform, dir, kc)
+			print("LOOK %s -> %s blocked %s %s n %s at %s" % [at, tgt, blk, (kc.get_collider() as Node).get_parent().name if blk else "", kc.get_normal().snapped(Vector3.ONE * 0.01) if blk else Vector3.ZERO, kc.get_position().snapped(Vector3.ONE * 0.01) if blk else Vector3.ZERO])
+			var C2 = root.get_node("Controls"); C2.move = Vector2(0, -1)
+			for fr in 60: await physics_frame
+			C2.move = Vector2.ZERO
+			print("   walked to ", pl.global_position.snapped(Vector3.ONE * 0.1))
+			pl.global_position = at; pl.face(tgt)
+			for fr in 10: await process_frame
+			root.get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOTDIR").path_join("look%d.png" % i)); i += 1
+		quit(); return
 	# spread over the navmesh (they still fight when they meet: those seconds are left out)
 	var nmap: RID = pl.get_world_3d().navigation_map
 	var reg := NavigationServer3D.map_get_regions(nmap)
@@ -78,6 +102,15 @@ func _run() -> void:
 	var secs := int(OS.get_environment("SECS")) if OS.has_environment("SECS") else 60
 	for step in secs * 4:
 		for i in 15: await physics_frame
+		if OS.has_environment("SHOTDIR") and step in [100, 200, 300]:      # a look over a bot's shoulder (real match)
+			var al: Array = bots.filter(func(o): return o.alive)
+			if not al.is_empty():
+				var o = al[step / 100 % al.size()]
+				var fw: Vector3 = -(o.global_transform.basis.z as Vector3); fw.y = 0.0
+				pl.visible = true; pl.global_position = o.global_position - fw.normalized() * 3.5; pl.face(o.global_position + fw * 6.0)
+				for i in 4: await process_frame
+				root.get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOTDIR").path_join("wh_tdm_%d.png" % step))
+				pl.global_position = Vector3(0, -300, 0); pl.visible = false
 		for b in bots:
 			if not b.alive: tally["dead"] += 0.25; hist.erase(b); prevdir.erase(b); continue
 			if b._engaged(): tally["fight"] += 0.25; hist.erase(b); prevdir.erase(b); continue
@@ -93,6 +126,8 @@ func _run() -> void:
 				walk += 0.25
 				if prevdir.has(b) and (prevdir[b] as Vector2).dot(v.normalized()) < -0.3:
 					flips += 1
+					if OS.has_environment("FLIPDBG") and flips % 20 == 1:
+						print("  flip %s v %s goal %s next %s side %.2f tries %d route %d near %s" % [p.snapped(Vector3.ONE * 0.1), v.snapped(Vector2.ONE * 0.1), b._goal.snapped(Vector3.ONE * 0.1), b._agent.get_next_path_position().snapped(Vector3.ONE * 0.1), b._side_t, b._tries, b.route_i, bots.filter(func(o): return o != b and o.alive and (o.global_position as Vector3).distance_to(p) < 1.2).size()])
 					var fk := "%d,%d,%d" % [int(p.x / 3), int(p.y / 2), int(p.z / 3)]
 					flip_at[fk] = int(flip_at.get(fk, 0)) + 1
 				prevdir[b] = v.normalized()
@@ -103,7 +138,11 @@ func _run() -> void:
 			if goal != Vector3.INF and Vector2(goal.x - p.x, goal.z - p.z).length() > 2.5 and (h[0] as Vector3).distance_to(p) < 1.5 and h.size() == 32:
 				still += 0.25
 				var key := "%d,%d,%d" % [int(p.x / 3), int(p.y / 2), int(p.z / 3)]
-				if not stuck.has(key): stuck[key] = [p.snapped(Vector3.ONE * 0.1), "goal", goal.snapped(Vector3.ONE * 0.1), "next", b._agent.get_next_path_position().snapped(Vector3.ONE * 0.1), "fin", b._agent.is_navigation_finished(), "reach", b._agent.is_target_reachable()]
+				var by := ""
+				for ci in b.get_slide_collision_count():
+					var cc = b.get_slide_collision(ci).get_collider()
+					if cc is CharacterBody3D: by = "BOT " + str(cc.name)
+				if not stuck.has(key): stuck[key] = [by, "route", b.route_i, p.snapped(Vector3.ONE * 0.1), "goal", goal.snapped(Vector3.ONE * 0.1), "next", b._agent.get_next_path_position().snapped(Vector3.ONE * 0.1), "fin", b._agent.is_navigation_finished(), "reach", b._agent.is_target_reachable()]
 	print("WALK %.0f s  STILL(8s+) %.0f s  FLIPS %d  TELEPORTS %d" % [walk, still, flips, tele])
 	print("TALLY ", tally)
 	var fl := flip_at.keys(); fl.sort_custom(func(a, b): return flip_at[a] > flip_at[b])

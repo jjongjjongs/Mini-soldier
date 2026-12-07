@@ -94,7 +94,7 @@ func _build() -> void:
 		if far and starts.size() < 8: starts.append(q)
 	if starts.is_empty(): starts.append(Vector3.ZERO)
 	var kept := []
-	var rej := {"unreach": 0, "walk": 0}
+	var rej := {"unreach": 0, "walk": 0, "trap": 0}
 	for it in 4:
 		var added := 0
 		var seen := 0
@@ -106,6 +106,7 @@ func _build() -> void:
 			if not _reachable(map, starts, c["a"]): rej["unreach"] += 1; continue
 			var direct := _plen(map, c["a"], c["b"])
 			if direct < ENTER_COST + 4.0: rej["walk"] += 1; continue        # a fine walking way already: no jump here
+			if c["kind"] == "down" and not _back(map, starts, c["b"]): rej["trap"] += 1; continue   # down into a pit with no way back up
 			if _near_kept(kept, c): continue
 			add_link(holder, c["a"], c["b"], c["kind"])
 			kept.append(c); added += 1; count[c["kind"]] += 1
@@ -174,4 +175,12 @@ func _reachable(map: RID, starts: Array, p: Vector3) -> bool:
 	for s in starts:
 		var pth := NavigationServer3D.map_get_path(map, s, p, true, 1 | LAYER)
 		if not pth.is_empty() and pth[pth.size() - 1].distance_to(p) < 0.8: return true
+	return false
+
+## from p, can one walk (or take links already made) back to a spawn?
+func _back(map: RID, starts: Array, p: Vector3) -> bool:
+	for st in starts:
+		var t: Vector3 = NavigationServer3D.map_get_closest_point(map, st)
+		var pth := NavigationServer3D.map_get_path(map, p, t, true, 1 | LAYER)
+		if not pth.is_empty() and pth[pth.size() - 1].distance_to(t) < 0.8: return true
 	return false

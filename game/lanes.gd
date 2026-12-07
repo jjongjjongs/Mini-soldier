@@ -48,10 +48,22 @@ func _ready() -> void:
 		print("LANES %s: %d (%s m) in %d ms" % [key, found.size(), ", ".join(found.map(func(w): return str(roundi(_len(w))))), Time.get_ticks_msec() - t0])
 		await get_tree().physics_frame
 
+static var _mid_of := {}         # mid point -> the spawns it was made from (for find's second try)
 static func mid(a: Array) -> Vector3:
 	var s := Vector3.ZERO
 	for p in a: s += p
-	return s / maxf(a.size(), 1)
+	s /= maxf(a.size(), 1)
+	_mid_of[s] = a
+	return s
+
+## the spawn nearest the middle of them: where a route starts if the middle itself is no good (spawns far apart:
+## the middle can be inside a container stack or off the floor - an imported map - and no route is found at all)
+static func _real(p: Vector3) -> Vector3:
+	var a: Array = _mid_of.get(p, [])
+	var best := p; var bd := INF
+	for q in a:
+		if (q as Vector3).distance_to(p) < bd: bd = (q as Vector3).distance_to(p); best = q
+	return best
 
 ## the lane (of `key`) whose route passes closest to p, and how close
 static func dist_to(key: String, i: int, p: Vector3) -> float:
@@ -107,8 +119,12 @@ static func _side(r: PackedVector3Array, from: Vector3, to: Vector3) -> float:
 
 static func find(map: RID, from: Vector3, to: Vector3, spots: Array) -> Array:
 	lanes.clear()
+	var from0 := from; var to0 := to
 	from = NavigationServer3D.map_get_closest_point(map, from); to = NavigationServer3D.map_get_closest_point(map, to)
 	var main := _even(_route(map, [from, to]), 2.0)
+	if main.size() < 2 and (_mid_of.has(from0) or _mid_of.has(to0)):        # second try: from real spawns
+		from = NavigationServer3D.map_get_closest_point(map, _real(from0)); to = NavigationServer3D.map_get_closest_point(map, _real(to0))
+		main = _even(_route(map, [from, to]), 2.0)
 	if main.size() < 2: return lanes
 	var Lmain := from.distance_to(to)
 	Lmain = maxf(Lmain, _len(main))

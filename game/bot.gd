@@ -175,6 +175,18 @@ func _pick_target() -> Node3D:
 
 ## nothing in sight: go where we last saw / heard someone, else roam the map
 var _unreach_t := 0.0
+## a walkable way from here to p (or to right next to it)
+func _can_reach(p: Vector3) -> bool:
+	var map := get_world_3d().navigation_map
+	var t := NavigationServer3D.map_get_closest_point(map, p)
+	var pth := NavigationServer3D.map_get_path(map, global_position, t, true, _agent.navigation_layers)
+	return not pth.is_empty() and pth[pth.size() - 1].distance_to(t) < 1.0
+var _bad: Array = []            # [spot, msec]: goals it found it cannot get to from where it is (for 25 s)
+func _is_bad(p: Vector3) -> bool:
+	var now := Time.get_ticks_msec()
+	for e in _bad:
+		if now - int(e[1]) < 25000 and (e[0] as Vector3).distance_to(p) < 2.5: return true
+	return false
 ## how far apart in height a spot and this bot are, both measured on the navmesh (its points float ~0.3-0.5 m over
 ## the floor, so a foot height against a navmesh point reads as a step that is not there)
 func _level_gap(p: Vector3) -> float:
@@ -220,10 +232,12 @@ func _wander(delta: float) -> void:
 	_move_to(dest, tf)
 	# its path ends here but the spot is still far (on a roof / a shelf top the navmesh cannot reach - imported maps):
 	# give it up for another one, instead of pacing back and forth under it
-	if _agent.is_navigation_finished() and not _agent.is_target_reachable():
+	if not _agent.is_target_reachable() and (_agent.is_navigation_finished() or global_position.distance_to(_agent.get_final_position()) < 2.5):
 		_unreach_t += delta
 		if _unreach_t > 0.6:
 			_unreach_t = 0.0
+			_bad.append([dest, Time.get_ticks_msec()])
+			if _bad.size() > 24: _bad.pop_front()
 			if _via != Vector3.INF: _via = Vector3.INF
 			else:
 				if _goal_mem != -1: _mem.erase(_goal_mem)
@@ -306,19 +320,38 @@ func _roam_point() -> Vector3:
 	if team != -1 and route_i < 0 and Lanes.sets.has("team"): _pick_lane()           # (routes just came in)
 	if team != -1 and route_i >= 0:
 		var wp: PackedVector3Array = (Lanes.sets["team"] as Array)[route_i]
-		var near := 0; var nd := INF
+		var near := -1; var nd := INF
 		for i in wp.size():
 			var d := wp[i].distance_to(global_position)
-			if d < nd: nd = d; near = i
-		if nd > 12.0: return wp[near]                                               # off the route: back onto it
-		var nx := near + _rdir * 2
-		if nx < 0 or nx >= wp.size():                                               # at an end: turn round
-			_rdir = -_rdir; nx = clampi(near + _rdir * 2, 0, wp.size() - 1)
-		return wp[nx]
-	if team == -1 and not Lanes.spots.is_empty():                                  # free-for-all: anywhere on the map
+			if d < nd and not _is_bad(wp[i]): nd = d; near = i
+		if near >= 0 and not _can_reach(wp[near]):                                  # (fell off the route's level: a yard below a dock)
+			for i in wp.size(): if not _can_reach(wp[i]): _bad.append([wp[i], Time.get_ticks_msec()])
+			near = -1; nd = INF
+			for i in wp.size():
+				var d := wp[i].distance_to(global_position)
+				if d < nd and not _is_bad(wp[i]): nd = d; near = i
+		if near >= 0:
+			if nd > 12.0: return wp[near]                                           # off the route: back onto it
+			# the next point along, toward its end (turn round there) - past points it cannot get to from here
+			# (dropped down into a yard: the route goes on up on the dock)
+			for k in range(2, wp.size() * 2):
+				var nx := near + _rdir * k
+				if nx < 0 or nx >= wp.size():
+					_rdir = -_rdir; continue
+				if not _is_bad(wp[nx]): return wp[nx]
+		# none of the route can be got to from here: anywhere else it can reach, till it is back on the route
+		for tries in 12:
+			var src: Array = Lanes.spots if not Lanes.spots.is_empty() else roam_pts
+			if src.is_empty(): break
+			var p: Vector3 = src[randi() % src.size()]
+			if p.distance_to(global_position) > 8.0 and not _is_bad(p) and _can_reach(p): return p
+		return global_position
+	# free-for-all - or teams on a map where no route was found (an imported map): anywhere on the map it can get to
+	var no_routes: bool = Lanes.sets.has("team") and (Lanes.sets["team"] as Array).is_empty()
+	if (team == -1 or no_routes) and not Lanes.spots.is_empty():
 		for tries in 10:
 			var p: Vector3 = Lanes.spots[randi() % Lanes.spots.size()]
-			if p.distance_to(global_position) > 15.0: return p
+			if p.distance_to(global_position) > 15.0 and not _is_bad(p) and (team == -1 or _can_reach(p)): return p
 	if roam_pts.is_empty(): return global_position
 	var mine: Array = []
 	for q in roam_pts:
@@ -679,13 +712,28 @@ var _side_dir := Vector3.ZERO
 var _wedge_t := 0.0
 var _wedge_from := Vector3.ZERO
 var _tries := 0
+var _wedge_left := -1.0
+var _wedge_goal := Vector3.INF
+## metres of its current path still to walk (-1: no path)
+func _path_left() -> float:
+	var path := _agent.get_current_navigation_path()
+	var i := _agent.get_current_navigation_path_index()
+	if path.is_empty() or i >= path.size(): return -1.0
+	var L := global_position.distance_to(path[i])
+	for k in range(i + 1, path.size()): L += path[k - 1].distance_to(path[k])
+	return L
 func _unstick(delta: float, dest := Vector3.INF) -> void:
 	_wedge_t += delta
 	if _wedge_t > 2.0:                                # progress check over a longer window: closer to where it is going?
 		var goal: Vector3 = dest if dest != Vector3.INF else objective
 		var gain := 99.0
+		var left := _path_left()
 		if goal != Vector3.INF: gain = Vector2(goal.x - _wedge_from.x, goal.z - _wedge_from.z).length() - Vector2(goal.x - global_position.x, goal.z - global_position.z).length()
-		else: goal = global_position - transform.basis.z * 3.0
+		# along the same path, a detour that first leads away from the goal is still progress (a new path since:
+		# the straight measure above stands)
+		if left >= 0.0 and _wedge_left >= 0.0 and _wedge_left - left > -1.0 and _wedge_goal == _agent.target_position:
+			gain = maxf(gain, _wedge_left - left)
+		if goal == Vector3.INF: goal = global_position - transform.basis.z * 3.0
 		if (gain < 1.6 or global_position.distance_to(_wedge_from) < 1.2) and absf(global_position.y - _wedge_from.y) < 0.8:
 			_tries += 1
 			if _tries == 1:
@@ -711,7 +759,7 @@ func _unstick(delta: float, dest := Vector3.INF) -> void:
 				_tries = 0
 		else:
 			_tries = 0
-		_wedge_t = 0.0; _wedge_from = global_position
+		_wedge_t = 0.0; _wedge_from = global_position; _wedge_left = _path_left(); _wedge_goal = _agent.target_position
 	if _side_t > 0.0:
 		_side_t -= delta
 		velocity.x = _side_dir.x * _speed(); velocity.z = _side_dir.z * _speed()
