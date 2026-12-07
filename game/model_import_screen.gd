@@ -124,7 +124,8 @@ func _open(f: Dictionary) -> void:
 	if not r.get("ok", false):
 		_list(); WorkshopScreen.toast(self, String(r.get("err", "불러오지 못했어요"))); return
 	_src = f; _res = r
-	_set = {"height": 0.0, "unit": 1.0, "rx": 0, "ry": 0, "col": "box", "floor": true, "light": false}
+	_set = {"height": 0.0, "unit": 1.0, "rx": 0, "ry": 0, "col": "box", "floor": true, "light": false, "clip": "wall"}
+	ModelLib.apply_clips(r["node"], "wall")
 	var raw := ModelLib.aabb(r["node"])
 	_raw_big = maxf(raw.size.x, maxf(raw.size.y, raw.size.z))          # (never resized on its own: a map can be 100 m tall)
 	_setup()
@@ -233,9 +234,9 @@ func _panel() -> void:
 	# 단위: glTF is metres, but files made in centimetres / millimetres / inches come in 100x too big or too small
 	var hu := _row()
 	var ul := WorkshopScreen.label("단위", 15, MUTED); ul.custom_minimum_size = Vector2(40, 0); hu.add_child(ul)
-	for u in [[0.01, "÷100"], [0.1, "÷10"], [1.0, "원본(m)"], [10.0, "×10"], [100.0, "×100"]]:
+	for u in [[0.01, "÷100"], [0.1, "÷10"], [0.5, "÷2"], [1.0, "원본(m)"], [10.0, "×10"], [100.0, "×100"]]:
 		var uv: float = u[0]
-		_btn(hu, u[1], is_equal_approx(float(_set["unit"]), uv) and float(_set["height"]) == 0.0, 54 if uv != 1.0 else 70, func() -> void: _set["unit"] = uv; _set["height"] = 0.0; _apply(); _panel(); _frame(), 14)
+		_btn(hu, u[1], is_equal_approx(float(_set["unit"]), uv) and float(_set["height"]) == 0.0, 46 if uv != 1.0 else 66, func() -> void: _set["unit"] = uv; _set["height"] = 0.0; _apply(); _panel(); _frame(), 14)
 	var big := _raw_big * float(_set["unit"])
 	if float(_set["height"]) == 0.0 and (big > 300.0 or big < 0.3):
 		_right.add_child(WorkshopScreen.label(("너무 커요: 센티미터로 만든 파일이면 ÷100" if big > 300.0 else "너무 작아요: 다른 단위로 만든 파일이면 ×10 / ×100"), 14, WARN))
@@ -251,6 +252,12 @@ func _panel() -> void:
 		_btn(h3, c[1], String(_set["col"]) == cv, 118, func() -> void: _set["col"] = cv; _panel())
 	var cn := {"box": "상자로: 가볍고 확실 (작은 소품·차량)", "shape": "모양대로: 건물처럼 안에 들어갈 때 (무거움)", "deco": "장식만: 통과 (풀·작은 장식)"}
 	_right.add_child(WorkshopScreen.label(cn[String(_set["col"])], 14, MUTED))
+	if int(_res.get("clips", 0)) > 0:             # a game map's collision-only boxes
+		var hc := _row()
+		var cl := WorkshopScreen.label("투명 벽 %d개" % int(_res["clips"]), 15, MUTED); cl.custom_minimum_size = Vector2(86, 0); hc.add_child(cl)
+		for c in [["wall", "안 보이게 막기"], ["off", "없애기"], ["show", "보이게"]]:
+			var cv: String = c[0]
+			_btn(hc, c[1], String(_set["clip"]) == cv, 92 if cv == "wall" else 80, func() -> void: _set["clip"] = cv; _clip_preview(); _panel(), 14)
 	var t := int(_res.get("tris", 0))
 	var heavy := t > ModelLib.HEAVY_TRIS
 	var h4 := _row()
@@ -266,6 +273,11 @@ func _panel() -> void:
 	var asmap := _btn(h5, "맵으로 쓰기", true, 146, _as_map, 20); asmap.custom_minimum_size.y = 58
 	_right.add_child(WorkshopScreen.label("맵으로 쓰기: 이 모델 그대로 새 맵 → 스폰·폭탄 구역만 정해요", 13, ACCENT))
 
+## the preview follows the 투명 벽 choice ("off" only hides here: the file keeps them until it is saved)
+func _clip_preview() -> void:
+	for mi in ModelLib.meshes(_res["node"]):
+		if ModelLib.is_clip(mi): (mi as Node3D).visible = String(_set["clip"]) == "show"
+
 func _toggle_light() -> void:
 	_set["light"] = not bool(_set["light"])
 	_busy = WorkshopScreen.label("처리 중…", 20, ACCENT); _busy.position = Vector2(300, 300); _body.add_child(_busy)
@@ -274,7 +286,7 @@ func _toggle_light() -> void:
 	if bool(_set["light"]): ModelLib.lighten(old, 0.35)
 	else:
 		var r := ModelLib.load_source(String(_src["path"]), String(_src.get("pkg", "")))
-		if r.get("ok", false): old.get_parent().remove_child(old); old.queue_free(); _res["node"] = r["node"]; _pivot.add_child(r["node"])
+		if r.get("ok", false): old.get_parent().remove_child(old); old.queue_free(); _res["node"] = r["node"]; _pivot.add_child(r["node"]); _clip_preview()
 	_res["tris"] = ModelLib.tris(_res["node"])
 	_busy.queue_free(); _panel()
 

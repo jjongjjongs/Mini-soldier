@@ -115,7 +115,51 @@ static func load_source(path: String, pkg := "") -> Dictionary:
 	var ntex := st.get_textures().size()
 	if pkg != "": ntex = maxi(ntex, UnityPkg.apply_mats(n3, pkg, src))      # the package's Unity materials
 	if meshes(n3).is_empty(): n3.free(); return {"ok": false, "err": "모델 안에 메시가 없어요"}
-	return {"ok": true, "node": n3, "tris": tris(n3), "tex": ntex, "mid": mid}
+	var dups := drop_dups(n3)
+	var clips := mark_clips(n3)
+	return {"ok": true, "node": n3, "tris": tris(n3), "tex": ntex, "mid": mid, "dups": dups, "clips": clips}
+
+## the same object twice in one file (same mesh size / place within 5 cm - e.g. a game's render mesh + its collider
+## copy): keep one -> how many dropped
+static func drop_dups(root: Node3D) -> int:
+	var seen := {}; var drop := []
+	for mi in meshes(root):
+		var b: AABB = _rel(mi as Node3D, root) * (mi as MeshInstance3D).mesh.get_aabb()
+		var k := "%d|%d|%s|%s" % [tris(mi), (mi as MeshInstance3D).mesh.get_surface_count(), (b.position / 0.05).round(), (b.size / 0.05).round()]
+		if seen.has(k): drop.append(mi)
+		else: seen[k] = true
+	for mi in drop: (mi as Node).get_parent().remove_child(mi); (mi as Node).free()
+	return drop.size()
+
+## invisible walls: collision-only boxes a game kept in the scene (Unity's untextured "Default-…" material, or a name
+## like collider / clip / blocker / UCX_). Only when most of the model is textured (a plain grey model stays as it is).
+## Marked by a "__msclip" name suffix (kept in the saved .glb); the import setting "clip" decides: wall / off / show.
+const CLIP_SUFFIX := "__msclip"
+static func mark_clips(root: Node3D) -> int:
+	var all := meshes(root)
+	var textured := 0; var cands := []
+	var rx := RegEx.create_from_string("(?i)(collid|collision|^clip|_clip|blocker|invisible|^ucx_|-col$|_col$|trigger)")
+	for mi in all:
+		var m: Mesh = (mi as MeshInstance3D).mesh
+		var tex := false; var deflt := true
+		for s in m.get_surface_count():
+			var mt := m.surface_get_material(s)
+			if mt is BaseMaterial3D and (mt as BaseMaterial3D).albedo_texture: tex = true
+			if mt == null or not String(mt.resource_name).to_lower().begins_with("default"): deflt = false
+		if tex: textured += 1
+		elif (deflt and tris(mi) <= 48) or rx.search(String((mi as Node).name)): cands.append(mi)
+	if cands.is_empty() or textured < (all.size() - cands.size()) / 2: return 0
+	for mi in cands: (mi as Node).name = String((mi as Node).name) + CLIP_SUFFIX
+	return cands.size()
+
+## the import setting for the marked walls: "wall" (hidden, still blocks) / "off" (gone) / "show"
+static func apply_clips(root: Node, mode: String) -> void:
+	for mi in meshes(root):
+		if not String((mi as Node).name).contains(CLIP_SUFFIX): continue
+		if mode == "off": (mi as Node).get_parent().remove_child(mi); (mi as Node).free()
+		else: (mi as Node3D).visible = mode == "show"
+
+static func is_clip(n: Node) -> bool: return String(n.name).contains(CLIP_SUFFIX)
 
 ## ImporterMeshInstance3D -> MeshInstance3D (same name, place, skin)
 static func _bake_importer(n: Node) -> void:
@@ -253,6 +297,8 @@ static func add(res: Dictionary, name: String, s: Dictionary, card: Image) -> St
 	DirAccess.make_dir_recursive_absolute(dir())
 	var mid: String = res["mid"]
 	var node: Node3D = res["node"]
+	if String(s.get("clip", "wall")) == "off": apply_clips(node, "off")          # 투명 벽 없애기: not saved at all
+	for mi in meshes(node): if is_clip(mi): (mi as Node3D).visible = true       # (saved visible; hidden again when placed)
 	var doc := GLTFDocument.new(); var st := GLTFState.new()
 	doc.append_from_scene(node, st)
 	doc.write_to_filesystem(st, dir() + mid + ".glb")
@@ -319,6 +365,7 @@ static func instance(mid: String) -> Node3D:
 		if doc.append_from_file(dir() + mid + ".glb", st) != OK: return root
 		_scenes[mid] = _as3d(doc.generate_scene(st))
 	var model: Node3D = (_scenes[mid] as Node3D).duplicate()
+	apply_clips(model, String((m.get("set", {}) as Dictionary).get("clip", "wall")))
 	var r: Array = m.get("raw", [0, 0, 0, 1, 1, 1])
 	model.transform = fit(AABB(Vector3(r[0], r[1], r[2]), Vector3(r[3], r[4], r[5])), m.get("set", {}))
 	root.add_child(model)
