@@ -456,9 +456,13 @@ func _shoot(w: Dictionary) -> void:
 	var any_hit := false
 	var last_end := from + fwd * 200.0
 	var shoved := {}                     # zombie -> pellets that landed (knock-back scales with them)
-	for p in int(w.get("pellets", 1)):
-		var dir := fwd.rotated(cam.global_transform.basis.x, randf_range(-s, s))
-		dir = dir.rotated(cam.global_transform.basis.y, randf_range(-s, s))
+	var npel := int(w.get("pellets", 1))
+	for p in npel:
+		var ox := randf_range(-s, s); var oy := randf_range(-s, s)
+		if npel > 1:                     # shotgun: a round pattern (the square's corners only threw pellets wide)
+			var r := s * sqrt(randf()); var an := randf() * TAU; ox = r * cos(an); oy = r * sin(an)
+		var dir := fwd.rotated(cam.global_transform.basis.x, ox)
+		dir = dir.rotated(cam.global_transform.basis.y, oy)
 		var to := from + dir * 200.0
 		var q := PhysicsRayQueryParameters3D.create(from, to)
 		q.collision_mask = 1   # not the invisible zone walls (layer 2)

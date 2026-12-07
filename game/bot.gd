@@ -1136,9 +1136,13 @@ func _fire_one(w: Dictionary) -> void:
 	var base := aim.normalized()
 	var acc := D("spread") * (0.45 if wid == "sniper" else (0.6 if wid == "dmr" else 1.0)) * (1.0 + D("climb") * _burst_n) + (float(w["spread"][0]) if w.has("pellets") else 0.0)
 	var s := deg_to_rad(acc)
-	for p in int(w.get("pellets", 1)):
-		var dir := base.rotated(Vector3.UP, randf_range(-s, s))
-		dir = dir.rotated(global_transform.basis.x, randf_range(-s, s))
+	var npel := int(w.get("pellets", 1))
+	for p in npel:
+		var ox := randf_range(-s, s); var oy := randf_range(-s, s)
+		if npel > 1:                     # shotgun: round pattern, like the player's
+			var r := s * sqrt(randf()); var an := randf() * TAU; ox = r * cos(an); oy = r * sin(an)
+		var dir := base.rotated(Vector3.UP, ox)
+		dir = dir.rotated(global_transform.basis.x, oy)
 		var to := from + dir * 120.0
 		var q := PhysicsRayQueryParameters3D.create(from, to)
 		q.exclude = [get_rid()]; q.collision_mask = 1   # (see / shoot through chain-link fences)
