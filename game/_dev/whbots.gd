@@ -171,7 +171,8 @@ func _run() -> void:
 	var hist := {}; var stuck := {}; var flips := 0; var walk := 0.0; var still := 0.0; var tele := 0
 	var prevdir := {}; var prevpos := {}; var tally := {"dead": 0.0, "fight": 0.0, "nogoal": 0.0, "stand": 0.0, "walk": 0.0, "air": 0.0}
 	var flip_at := {}
-	var trace := {}                   # STUCKDBG: a bot that stands still, step by step (4 s)
+	var trace := {}
+	var fprev := {}; var fflip_at := {}; var fmode_prev := {}                   # STUCKDBG: a bot that stands still, step by step (4 s)
 	var secs := int(OS.get_environment("SECS")) if OS.has_environment("SECS") else 60
 	for step in secs * 4:
 		for i in 15: await physics_frame
@@ -201,6 +202,15 @@ func _run() -> void:
 					if OS.has_environment("FIGHTDBG") and int(tally["fight_stuck"] * 4) % 12 == 1:
 						print("  fight-stuck %s cover %s peek %s tgt %s" % [b.global_position.snapped(Vector3.ONE * 0.1), b._cover.snapped(Vector3.ONE * 0.1), b._peek.snapped(Vector3.ONE * 0.1), (b._target.global_position as Vector3).snapped(Vector3.ONE * 0.1) if b._target else "-"])
 				prevpos[b] = b.global_position
+				# turning back and forth in a fight (strafe flips): counted on their own, by place
+				var fv := Vector2(b.velocity.x, b.velocity.z)
+				if fv.length() > 0.5:
+					if fprev.has(b) and (fprev[b] as Vector2).dot(fv.normalized()) < -0.3:
+						tally["fight_flips"] = int(tally.get("fight_flips", 0)) + 1
+						tally["ff_" + String(b.fmode) + "<-" + String(fmode_prev.get(b, ""))] = int(tally.get("ff_" + String(b.fmode) + "<-" + String(fmode_prev.get(b, "")), 0)) + 1
+						var fk2 := "%d,%d,%d" % [int(b.global_position.x / 3), int(b.global_position.y / 2), int(b.global_position.z / 3)]
+						fflip_at[fk2] = int(fflip_at.get(fk2, 0)) + 1
+					fprev[b] = fv.normalized(); fmode_prev[b] = b.fmode
 				hist.erase(b); prevdir.erase(b); continue
 			if not b.is_on_floor(): tally["air"] += 0.25
 			if b._goal == Vector3.INF: tally["nogoal"] += 0.25
@@ -243,6 +253,8 @@ func _run() -> void:
 	print("TALLY ", tally)
 	var fl := flip_at.keys(); fl.sort_custom(func(a, b): return flip_at[a] > flip_at[b])
 	print("FLIP spots (cell 3x2x3 m): ", fl.slice(0, 10).map(func(k): return "%s x%d" % [k, flip_at[k]]))
+	var ffl := fflip_at.keys(); ffl.sort_custom(func(a, b): return fflip_at[a] > fflip_at[b])
+	print("FIGHT FLIP spots: ", ffl.slice(0, 10).map(func(k): return "%s x%d" % [k, fflip_at[k]]))
 	print("STUCK spots %d" % stuck.size())
 	for k in stuck: print("  ", stuck[k])
 	Workshop.remove(wid)

@@ -408,6 +408,8 @@ var _hits_here := 0
 var _retreat_t := 0.0
 var _retreated := false
 var _strafe := 1.0
+var _push_t := 0.0                                 # pushed out of a peek spot to get a line: hold there a while
+var fmode := ""                                     # (which fight move ran last: for the tests)
 var _hit_t := 99.0
 var _steps := Footsteps.new()
 var _strafe_t := 0.0
@@ -464,31 +466,36 @@ func _fight(delta: float, to: Vector3, dist: float) -> void:
 	var duck := lvl >= 2 and (_reload_t > 0.0 or (hp < D("hide_hp") and _hit_t < 1.2) or (mag < D("hide_ammo") and not los and _reload_t <= 0.0))
 	if duck:
 		if _reload_t <= 0.0 and mag < 1.0 and (mag < D("hide_ammo") or int(_ammo.get(wid, 0)) <= 0): _reload_t = float(Weapons.get_w(wid)["reload"])
-		_go(_cover, delta)
+		_go(_cover, delta); fmode = "duck"
 		if _reload_t > 0.0:
 			_reload_t -= delta
 			if _reload_t <= 0.0: _ammo[wid] = int(Weapons.get_w(wid)["mag"])
 		return
 	var spot := _peek if (lvl >= 2 and _peek != Vector3.INF) else _cover
 	if lvl == 1 and not los: spot = global_position          # plain cover user: no view -> push in
-	if not los and global_position.distance_to(spot) < 0.8:
-		_move_to(_target.global_position, to)              # no shot from here: close in
+	# no shot from the spot: close in - and once pushed out, stay where the shot is (going back to the spot lost the
+	# line again, then out, then back: turning on the spot between containers)
+	if _push_t > 0.0: _push_t -= delta
+	if not los and (global_position.distance_to(spot) < 0.8 or _push_t > 0.0):
+		_move_to(_target.global_position, to); fmode = "peek_push"; _push_t = 2.0
+	elif los and _push_t > 0.0:
+		velocity.x = 0.0; velocity.z = 0.0; fmode = "peek_hold"; _push_t = maxf(_push_t, 1.0)
 	else:
-		_go(spot, delta)
+		_go(spot, delta); fmode = "peek_go"
 	_face_target(delta)
 	_try_fire(delta)
 
 func _open_fight(delta: float, to: Vector3, dist: float, walk_and_shoot: bool) -> void:
 	if dist > _combat() or not _los_cached():
-		_move_to(_target.global_position, to)      # out of range or blocked by walls: path in
+		_move_to(_target.global_position, to); fmode = "open_in"      # out of range or blocked by walls: path in
 	elif dist < _min_d():
-		var away := -to.normalized()
+		var away := -to.normalized(); fmode = "open_back"
 		velocity.x = away.x * _speed(); velocity.z = away.z * _speed()
 	elif walk_and_shoot:                           # rookies keep drifting sideways while they shoot
-		var side := Vector3(-to.z, 0, to.x).normalized() * _strafe
+		var side := Vector3(-to.z, 0, to.x).normalized() * _strafe; fmode = "strafe"
 		velocity.x = side.x * _speed() * 0.6; velocity.z = side.z * _speed() * 0.6
 	else:
-		velocity.x = 0.0; velocity.z = 0.0
+		velocity.x = 0.0; velocity.z = 0.0; fmode = "open_hold"
 	_face_target(delta)
 	_try_fire(delta)
 
@@ -599,7 +606,7 @@ func respawn_at(pos: Vector3) -> void:
 	_mem.clear(); _goal = Vector3.INF; _goal_mem = -1; _via = Vector3.INF
 	_wedge_t = 0.0; _wedge_from = pos; _wedge_left = -1.0; _tries = 0     # (the stuck check starts over from here)
 	_pick_lane()
-	_cover = Vector3.INF; _peek = Vector3.INF; _cover_for = null; _retreated = false; _retreat_t = 0.0; _hits_here = 0
+	_cover = Vector3.INF; _peek = Vector3.INF; _cover_for = null; _retreated = false; _retreat_t = 0.0; _hits_here = 0; _push_t = 0.0
 	_burst = 0
 	_jump = {}
 	_warmup = 0.4
