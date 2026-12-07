@@ -67,12 +67,50 @@ func _run() -> void:
 	var reg := NavigationServer3D.map_get_regions(nmap)
 	var home: Vector3 = NavigationServer3D.map_get_closest_point(nmap, bots[0].global_position)
 	if OS.has_environment("CONN"):          # how much of the navmesh is joined together: islands by size
-		for climb in [0.25, 0.5]:
-			if climb != 0.25:
-				var nr: NavigationRegion3D = sc.find_children("*", "NavigationRegion3D", true, false)[0]
-				nr.navigation_mesh.agent_max_climb = climb; nr.bake_navigation_mesh(false)
-				for i in 30: await physics_frame
-				reg = NavigationServer3D.map_get_regions(nmap)
+		var nr: NavigationRegion3D = sc.find_children("*", "NavigationRegion3D", true, false)[0]
+		var sp3: PhysicsDirectSpaceState3D = pl.get_world_3d().direct_space_state
+		var floor := []                   # walkable floor samples: a 2 m grid, hit from above, room for a body
+		var bx := AABB(Vector3(-80, -5, -50), Vector3(160, 30, 100))
+		for gx in range(int(bx.position.x), int(bx.end.x), 2):
+			for gz in range(int(bx.position.z), int(bx.end.z), 2):
+				var top := 30.0
+				for layer in 6:            # every surface down the column (the roof first, the floor under it ...)
+					var rq := PhysicsRayQueryParameters3D.create(Vector3(gx, top, gz), Vector3(gx, -10, gz)); rq.collision_mask = 1
+					var h := sp3.intersect_ray(rq)
+					if h.is_empty(): break
+					top = (h["position"] as Vector3).y - 0.05
+					if (h["normal"] as Vector3).y < 0.8: continue
+					var q := PhysicsShapeQueryParameters3D.new(); var cs := CapsuleShape3D.new(); cs.radius = 0.3; cs.height = 1.5; q.shape = cs
+					q.transform = Transform3D(Basis(), (h["position"] as Vector3) + Vector3(0, 0.85, 0))
+					if sp3.intersect_shape(q, 1).is_empty(): floor.append(h["position"])
+		for spec in (OS.get_environment("NAVV") if OS.has_environment("NAVV") else "0.5,0.25").split(";"):
+			var v := spec.split_floats(",")
+			print("regions ", sc.find_children("*", "NavigationRegion3D", true, false).size(), " polys before ", nr.navigation_mesh.get_polygon_count())
+			nr.navigation_mesh.agent_radius = v[0]; nr.navigation_mesh.agent_max_climb = v[1]; nr.bake_navigation_mesh(false)
+			print("  polys after ", nr.navigation_mesh.get_polygon_count(), " baking ", nr.is_baking())
+			for i in 30: await physics_frame
+			reg = NavigationServer3D.map_get_regions(nmap)
+			var cov := 0; var main_cov := 0
+			var img := Image.create(320, 200, false, Image.FORMAT_RGB8); img.fill(Color(0.1, 0.1, 0.1))
+			for fl in floor:
+				var px := int((fl.x + 80) * 2); var pz := int((fl.z + 50) * 2)
+				var shade := 1.0 if fl.y > 1.5 and fl.y < 3.5 else 0.0
+				if shade > 0.0: img.fill_rect(Rect2i(px, pz, 4, 4), Color(0.8, 0.1, 0.1))
+				var c := NavigationServer3D.map_get_closest_point(nmap, fl)
+				if Vector2(c.x - fl.x, c.z - fl.z).length() < 0.8 and absf(c.y - fl.y) < 0.8:
+					cov += 1
+					var pth := NavigationServer3D.map_get_path(nmap, NavigationServer3D.map_get_closest_point(nmap, Vector3(-38.2, 2.5, -18.9)), c, true)
+					if shade > 0.0: img.fill_rect(Rect2i(px, pz, 4, 4), Color(0.9, 0.8, 0.1))
+					if pth.size() and pth[pth.size() - 1].distance_to(c) < 0.6: main_cov += 1; if shade > 0.0: img.fill_rect(Rect2i(px, pz, 4, 4), Color(0.1, 0.9, 0.2))
+			var climb: float = v[1]
+			if OS.has_environment("SHOTDIR"): img.resize(960, 600, Image.INTERPOLATE_NEAREST); img.save_png(OS.get_environment("SHOTDIR").path_join("navcov_%s.png" % spec.replace(",", "_")))
+			var sps := [Vector3(-38.2, 2.5, -18.9), Vector3(-61.4, 2.5, 3.2), Vector3(25.2, 2.5, -14.9), Vector3(16.8, 2.5, 22.5), Vector3(-14.4, 2.5, 24.2), Vector3(53.3, 0.5, 34.9)]
+			var linked := 0
+			for a in sps:
+				var ca := NavigationServer3D.map_get_closest_point(nmap, a); var cb := NavigationServer3D.map_get_closest_point(nmap, sps[0])
+				var path := NavigationServer3D.map_get_path(nmap, cb, ca, true)
+				if path.size() and path[path.size() - 1].distance_to(ca) < 0.6: linked += 1
+			print("NAVV radius %.2f climb %.2f floor covered %d / %d (joined to spawn %d)  spawns joined %d / %d" % [v[0], v[1], cov, floor.size(), main_cov, linked, sps.size()])
 			var pts := []
 			for i in 160: pts.append(NavigationServer3D.region_get_random_point(reg[0], 1, false))
 			var comp := []; var reps := []

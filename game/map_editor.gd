@@ -294,6 +294,7 @@ func _set_cap(c: float) -> void:
 	for n in _nodes:
 		if is_instance_valid(n):
 			for g in (n as Node).find_children("*", "GeometryInstance3D", true, false): (g as GeometryInstance3D).transparency = 0.0 if c == INF else 0.55
+	_draw_nav()
 	_panel_right(); _hint_text()
 
 func _floor_row() -> void:
@@ -829,6 +830,7 @@ func _pan(rel: Vector2) -> void:
 
 # ---------------------------------------------------------------- edits
 func _push_undo() -> void:
+	hide_nav()                                       # (the map changed: the route colours are out of date)
 	_undo.append(JSON.stringify(_d)); _redo.clear()
 	if _undo.size() > 60: _undo.pop_front()
 
@@ -1456,12 +1458,23 @@ func check() -> Dictionary:
 		if is_instance_valid(_check_lbl): _check_lbl.text = "스폰을 2곳 이상 놓으면 점검할 수 있어요"
 		return {"ok": false, "bad": []}
 	var nm := NavigationMesh.new()
-	nm.cell_size = 0.25; nm.cell_height = 0.25; nm.agent_radius = 0.5; nm.agent_height = 1.8; nm.agent_max_climb = 0.5; nm.agent_max_slope = 40.0
+	# (the same numbers as the match bakes with: MapDowntown._bake_colliders - a step it lets bots up, this lets too)
+	nm.cell_size = 0.25; nm.cell_height = 0.25; nm.agent_radius = 0.5; nm.agent_height = 1.8; nm.agent_max_climb = 0.25; nm.agent_max_slope = 40.0
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	_objs_root.navigation_mesh = nm
 	_objs_root.bake_navigation_mesh(false)
 	var map := _objs_root.get_navigation_map()
 	NavigationServer3D.map_force_update(map)
+	if pts.size() > 0:
+		show_nav(map, pts.map(func(x): return x[1]))
+		# a roof over the spawns hides the colours: look at the spawns' floor (the roof turns see-through)
+		if _cap == INF and markers_only:
+			if _floors.is_empty(): _floors = _find_floors()
+			var hi := -INF
+			for x in pts: hi = maxf(hi, (x[1] as Vector3).y)
+			var fl := INF
+			for f in _floors: if float(f[0]) <= hi + 0.5: fl = float(f[0])
+			if fl != INF and _floors.size() >= 2 and fl < float(_floors[-1][0]): _set_cap(fl + 1.2)
 	var bad := []
 	for i in pts.size():
 		for j in range(i + 1, pts.size()):
@@ -1483,7 +1496,75 @@ func check() -> Dictionary:
 		else:
 			_check_lbl.text = "● 길이 막힘: " + ", ".join(bad.slice(0, 4)) + ("…" if bad.size() > 4 else "") + "\n  벽 사이를 1m 이상 띄우거나 경사로를 놓아 주세요"
 			_check_lbl.add_theme_color_override("font_color", BAD)
+		if nav_area > 0.0:
+			_check_lbl.text += "\n● 맵 위 색 (봇이 보는 길): 초록 = 스폰에서 걸어갈 수 있는 바닥 (%d m²), 주황 = 끊겨서 못 가는 곳 (%d m² · 상자 위, 다른 높이 마당 등), 색 없음 = 못 디디는 곳 (좁은 틈·높은 턱). 층 고르기로 위층도 볼 수 있어요. 맵을 고치면 색이 지워져요" % [roundi(nav_joined), roundi(nav_area - nav_joined)]
 	return {"ok": bad.is_empty(), "bad": bad}
+
+## 길 보기: the navmesh the bots walk on, laid over the map - green where it joins a spawn, orange where it is
+## a cut-off piece (a shelf top, a floor the stairs do not reach); no colour = bots never go there
+var _nav_view: MeshInstance3D
+var _nav_polys := []                                 # [centre height, joined, corner points] - redrawn per 층 고르기
+var nav_joined := 0.0                                # (floor area joined to a spawn / all of it under the chosen floor: label + tests)
+var nav_area := 0.0
+func show_nav(map: RID, spawns: Array) -> void:
+	hide_nav()
+	var nm := _objs_root.navigation_mesh
+	if nm == null or nm.get_polygon_count() == 0: return
+	var xf := _objs_root.global_transform
+	var vs := nm.get_vertices()
+	var starts := []
+	for p in spawns: starts.append(NavigationServer3D.map_get_closest_point(map, p))
+	for i in nm.get_polygon_count():
+		var poly := nm.get_polygon(i)
+		var cs := PackedVector3Array()
+		var cen := Vector3.ZERO
+		for k in poly: cs.append(xf * vs[k]); cen += xf * vs[k]
+		cen /= float(poly.size())
+		var c := NavigationServer3D.map_get_closest_point(map, cen)
+		var ok := false
+		for a in starts:
+			var path := NavigationServer3D.map_get_path(map, a, c, true)
+			if path.size() > 0 and path[path.size() - 1].distance_to(c) < 0.6: ok = true; break
+		_nav_polys.append([cen.y, ok, cs])
+	_draw_nav()
+
+## the colours for what is at or under the chosen floor (모든 층: a roof's colour would hide the floor under it,
+## so then only what stands no higher than the highest spawn + a storey)
+func _draw_nav() -> void:
+	if is_instance_valid(_nav_view): _nav_view.queue_free()
+	_nav_view = null
+	if _nav_polys.is_empty(): return
+	var top := _cap
+	if top == INF:
+		top = -INF
+		for o in _d["objs"]: if MapKit.is_marker(String(o[0])): top = maxf(top, float(o[2]) + 2.5)
+		if top == -INF: top = INF
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	nav_joined = 0.0; nav_area = 0.0
+	var n := 0
+	for e in _nav_polys:
+		if float(e[0]) > top: continue
+		var cs: PackedVector3Array = e[2]
+		var area := 0.0
+		for k in range(1, cs.size() - 1): area += (cs[k] - cs[0]).cross(cs[k + 1] - cs[0]).length() * 0.5
+		nav_area += area
+		if e[1]: nav_joined += area
+		st.set_color(Color(0.2, 0.95, 0.35, 0.45) if e[1] else Color(1.0, 0.5, 0.1, 0.65))
+		for k in range(1, cs.size() - 1):
+			for q in [cs[0], cs[k + 1], cs[k]]: st.add_vertex(q + Vector3(0, 0.06, 0))
+		n += 1
+	if n == 0: return
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.render_priority = 1; mat.no_depth_test = true     # (seen through roofs / walls - an imported model's ceiling sheet too: only the chosen floor and below are drawn)
+	_nav_view = MeshInstance3D.new(); _nav_view.mesh = st.commit(); _nav_view.material_override = mat
+	_nav_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_world.add_child(_nav_view)
+
+func hide_nav() -> void:
+	if is_instance_valid(_nav_view): _nav_view.queue_free()
+	_nav_view = null; _nav_polys.clear()
 
 ## 좀비 길 확인: every 좀비 출현 must reach a 생존자 시작 on foot (stairs, ramps, ladders count) by the wave it starts -
 ## the 구역 바리케이드 opening by then are taken away for that test, the later ones stay shut
