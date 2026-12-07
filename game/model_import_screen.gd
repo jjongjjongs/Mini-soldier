@@ -59,7 +59,7 @@ func _list() -> void:
 	var l0 := WorkshopScreen.label("파일 넣는 곳", 20, FG); l0.position = Vector2(18, y); left.add_child(l0)
 	var pth := WorkshopScreen.panel(Vector2(18, 48), Vector2(354, 56)); left.add_child(pth)
 	var pl := WorkshopScreen.label("내 파일 › Download › MiniSoldier", 17, ACCENT); pl.position = Vector2(12, 14); pth.add_child(pl)
-	var info := WorkshopScreen.label("PC·메일·메신저로 받은 파일을 이 폴더에\n옮겨 두면 여기 목록에 나와요.\n\n되는 형식:  .glb   .gltf(+텍스처)   .zip\n안 되는 형식:  .usdz  (대화로 변환 요청)\n\n용량 제한 없음 · 아주 무거운 모델은\n불러올 때 '가볍게 줄이기'를 고를 수 있어요", 16, MUTED)
+	var info := WorkshopScreen.label("PC·메일·메신저로 받은 파일을 이 폴더에\n옮겨 두면 여기 목록에 나와요.\n\n되는 형식:  .glb  .gltf  .fbx  .zip\n           .unitypackage (유니티 패키지)\n안 되는 형식:  .usdz  (대화로 변환 요청)\n\n용량 제한 없음 · 아주 무거운 모델은\n불러올 때 '가볍게 줄이기'를 고를 수 있어요", 16, MUTED)
 	info.position = Vector2(18, 120); left.add_child(info)
 	var rf := WorkshopScreen.button("↻ 새로 고침", false, 18); rf.position = Vector2(18, 470); rf.size = Vector2(170, 50); left.add_child(rf)
 	rf.pressed.connect(func() -> void: Sfx.play("ui"); _list())
@@ -76,25 +76,40 @@ func _list() -> void:
 	var sc := ScrollContainer.new(); WorkshopScreen.fill(sc, 14, 46, 14, 14); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; mid.add_child(sc)
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 10); vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(vb)
 	if files.is_empty():
-		var e := WorkshopScreen.label("아직 파일이 없어요.\n폰의 Download › MiniSoldier 폴더에 .glb / .gltf / .zip 을 넣고\n↻ 새로 고침을 눌러 주세요.", 17, MUTED)
+		var e := WorkshopScreen.label("아직 파일이 없어요.\n폰의 Download › MiniSoldier 폴더에 .glb / .gltf / .fbx / .zip / .unitypackage 를 넣고\n↻ 새로 고침을 눌러 주세요.", 17, MUTED)
 		e.custom_minimum_size = Vector2(780, 220); e.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; e.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; vb.add_child(e)
 	for f in files:
 		var row := Panel.new(); row.custom_minimum_size = Vector2(0, 84); row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_theme_stylebox_override("panel", WorkshopScreen.sb(Color(0.095, 0.115, 0.14), LINE, 1, 10)); vb.add_child(row)
 		var st: String = f["status"]
 		var heavy: bool = st == "ok" and int(f["bytes"]) > 60 * 1048576
-		var col: Color = BAD if st != "ok" else (WARN if heavy else OK)
-		var mk := WorkshopScreen.label("✕" if st != "ok" else ("!" if heavy else "✓"), 24, col); mk.position = Vector2(20, 24); row.add_child(mk)
+		var col: Color = (ACCENT if st == "pkg" else BAD) if st != "ok" else (WARN if heavy else OK)
+		var mk := WorkshopScreen.label(("▣" if st == "pkg" else "✕") if st != "ok" else ("!" if heavy else "✓"), 24, col); mk.position = Vector2(20, 24); row.add_child(mk)
 		var nm := WorkshopScreen.label(String(f["name"]), 21, FG); nm.position = Vector2(58, 12); nm.size = Vector2(560, 28); nm.clip_text = true; row.add_child(nm)
 		var note := "%s · %s" % [String(f["ext"]).to_upper(), _mb(int(f["bytes"]))]
 		if String(f["note"]) != "": note += " · " + String(f["note"])
 		if heavy: note += " · 무거움 (폰이 느려질 수 있어요)"
-		var nt := WorkshopScreen.label(note, 15, col if st != "ok" or heavy else MUTED); nt.position = Vector2(58, 46); row.add_child(nt)
+		var nt := WorkshopScreen.label(note, 15, col if st != "ok" or heavy else MUTED); nt.position = Vector2(58, 46); nt.size = Vector2(600, 24); nt.clip_text = true; row.add_child(nt)
+		if st == "pkg":
+			var b := WorkshopScreen.button("패키지 열기", true, 18); b.size = Vector2(150, 50); row.add_child(b)
+			b.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT); b.offset_left = -166; b.offset_right = -16; b.offset_top = -25; b.offset_bottom = 25
+			var pv: String = f["path"]
+			b.pressed.connect(func() -> void: Sfx.play("ui"); _unpack(pv))
 		if st == "ok":
 			var b := WorkshopScreen.button("불러오기", true, 18); b.size = Vector2(130, 50); row.add_child(b)
 			b.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT); b.offset_left = -146; b.offset_right = -16; b.offset_top = -25; b.offset_bottom = 25
 			var fv: Dictionary = f
 			b.pressed.connect(func() -> void: Sfx.play("ui"); _open(fv))
+
+## 유니티 패키지: unpack it once (the rows then list the models inside)
+func _unpack(path: String) -> void:
+	_clear()
+	_busy = WorkshopScreen.label("유니티 패키지 푸는 중… (큰 패키지는 잠시 걸려요)", 22, ACCENT); _busy.position = Vector2(360, 330); _body.add_child(_busy)
+	for i in 2: await get_tree().process_frame
+	var r := UnityPkg.unpack(path)
+	_list()
+	if r.has("err"): WorkshopScreen.toast(self, String(r["err"]))
+	else: WorkshopScreen.toast(self, "모델 %d개를 찾았어요 · 목록에서 골라 불러오기" % (r.get("models", []) as Array).size())
 
 func _how() -> void:
 	var t := "1) PC에서: 폰을 USB로 연결 › 내 PC › 폰 › Download › MiniSoldier 에 파일 복사\n2) 폰에서: 메신저·메일로 받은 파일을 '내 파일' 앱에서\n    Download › MiniSoldier 폴더로 이동\n3) 이 화면에서 ↻ 새로 고침"
@@ -105,7 +120,7 @@ func _open(f: Dictionary) -> void:
 	_clear()
 	_busy = WorkshopScreen.label("불러오는 중… (큰 파일은 잠시 걸려요)", 22, ACCENT); _busy.position = Vector2(420, 330); _body.add_child(_busy)
 	for i in 2: await get_tree().process_frame
-	var r := ModelLib.load_source(String(f["path"]))
+	var r := ModelLib.load_source(String(f["path"]), String(f.get("pkg", "")))
 	if not r.get("ok", false):
 		_list(); WorkshopScreen.toast(self, String(r.get("err", "불러오지 못했어요"))); return
 	_src = f; _res = r
@@ -258,7 +273,7 @@ func _toggle_light() -> void:
 	var old: Node = _res["node"]
 	if bool(_set["light"]): ModelLib.lighten(old, 0.35)
 	else:
-		var r := ModelLib.load_source(String(_src["path"]))
+		var r := ModelLib.load_source(String(_src["path"]), String(_src.get("pkg", "")))
 		if r.get("ok", false): old.get_parent().remove_child(old); old.queue_free(); _res["node"] = r["node"]; _pivot.add_child(r["node"])
 	_res["tris"] = ModelLib.tris(_res["node"])
 	_busy.queue_free(); _panel()

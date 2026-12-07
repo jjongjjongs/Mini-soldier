@@ -1,6 +1,6 @@
 class_name ModelLib
 extends RefCounted
-## 제작 · 모델 불러오기: the player's own 3D models (.glb / .gltf / .zip of those) from the phone's
+## 제작 · 모델 불러오기: the player's own 3D models (.glb / .gltf / .fbx / .zip of those / Unity .unitypackage) from the phone's
 ## Download/MiniSoldier folder. A model is loaded at run time (GLTFDocument), optionally made lighter, turned / sized,
 ## and kept as one .glb in user://models/<mid>.glb (+ .json settings, .png card). mid = "um_" + md5 of the source file,
 ## so the same file gives the same id on every phone. The map editor places it like a catalogue object; a LAN host
@@ -13,7 +13,7 @@ static func dir() -> String:
 	var e := OS.get_environment("MS_MODEL_DIR")
 	return e if e != "" else DIR
 const SUB := "MiniSoldier"
-const EXTS := ["glb", "gltf", "zip", "usdz"]
+const EXTS := ["glb", "gltf", "fbx", "zip", "unitypackage", "usdz"]
 const HEAVY_TRIS := 150000          # warn above this (phone frame rate)
 
 static var _meta := {}              # mid -> settings / size (loaded from DIR)
@@ -52,8 +52,23 @@ static func scan() -> Array:
 		if ext == "usdz": e["status"] = "usdz"; e["note"] = "게임 안에서는 못 열어요 · 대화로 변환 요청"
 		elif ext == "zip":
 			var inner := _zip_models(p)
-			if inner.is_empty(): e["status"] = "bad"; e["note"] = "모델 파일(.glb/.gltf)이 없어요"
+			if inner.is_empty(): e["status"] = "bad"; e["note"] = "모델 파일(.glb/.gltf/.fbx)이 없어요"
 			else: e["note"] = "ZIP → " + String(inner[0]).get_extension().to_lower()
+		elif ext == "unitypackage":                   # not opened yet: one row; opened: a row per model inside
+			var idx := UnityPkg.index(p)
+			if idx.is_empty(): e["status"] = "pkg"; e["note"] = "유니티 패키지 · 열면 안의 모델이 나와요"
+			elif (idx.get("models", []) as Array).is_empty(): e["status"] = "bad"; e["note"] = "유니티 패키지 · 안에 모델(.fbx/.glb)이 없어요"
+			else:
+				var root := UnityPkg.root_of(p)
+				var sk: Dictionary = idx.get("skipped", {})
+				var warn := (" · 못 쓰는 텍스처 %d개 (%s)" % [sk.values().reduce(func(a, b): return a + b, 0), ", ".join(sk.keys()).to_upper()]) if not sk.is_empty() else ""
+				for rel in idx["models"]:
+					var mp := root + "/" + String(rel)
+					var mf := FileAccess.open(mp, FileAccess.READ)
+					out.append({"path": mp, "name": "%s › %s" % [f.get_basename(), String(rel).get_file()], "ext": String(rel).get_extension().to_lower(),
+						"bytes": mf.get_length() if mf else 0, "status": "ok", "pkg": root, "src": p,
+						"note": "유니티 패키지" + ((" · " + String(rel).get_base_dir()) if String(rel).get_base_dir() != "" else "") + warn})
+				continue
 		out.append(e)
 	out.sort_custom(func(a, b) -> bool: return String(a["name"]) < String(b["name"]))
 	return out
@@ -64,12 +79,12 @@ static func _zip_models(path: String) -> Array:
 	var out := []
 	for f in z.get_files():
 		var ext := f.get_extension().to_lower()
-		if ext in ["glb", "gltf"] and not f.begins_with("__MACOSX"): out.append(f)
+		if ext in ["glb", "gltf", "fbx"] and not f.begins_with("__MACOSX"): out.append(f)
 	z.close()
 	return out
 
-## load a source file -> {ok, node, err, tris, tex, mid}
-static func load_source(path: String) -> Dictionary:
+## load a source file -> {ok, node, err, tris, tex, mid}; `pkg` = the unpacked Unity package it came from (its materials)
+static func load_source(path: String, pkg := "") -> Dictionary:
 	var src := path
 	var ext := path.get_extension().to_lower()
 	if ext == "usdz": return {"ok": false, "err": "USDZ는 게임 안에서 못 열어요"}
@@ -77,7 +92,7 @@ static func load_source(path: String) -> Dictionary:
 	var mid := "um_" + _md5_file(path).left(12)
 	if ext == "zip":                                  # unpack next to each other (textures stay with the .gltf)
 		var inner := _zip_models(path)
-		if inner.is_empty(): return {"ok": false, "err": "zip 안에 모델(.glb/.gltf)이 없어요"}
+		if inner.is_empty(): return {"ok": false, "err": "zip 안에 모델(.glb/.gltf/.fbx)이 없어요"}
 		var tmp := OS.get_user_data_dir() + "/import_tmp/" + mid
 		DirAccess.make_dir_recursive_absolute(tmp)
 		var z := ZIPReader.new(); z.open(path)
@@ -89,12 +104,35 @@ static func load_source(path: String) -> Dictionary:
 			if fw: fw.store_buffer(z.read_file(f)); fw.close()
 		z.close()
 		src = tmp + "/" + String(inner[0])
-	var doc := GLTFDocument.new(); var st := GLTFState.new()
+	var fbx := src.get_extension().to_lower() == "fbx"
+	var doc: GLTFDocument = FBXDocument.new() if fbx else GLTFDocument.new()
+	var st: GLTFState = FBXState.new() if fbx else GLTFState.new()
 	if doc.append_from_file(src, st, 0, src.get_base_dir()) != OK: return {"ok": false, "err": "모델을 읽지 못했어요 (깨진 파일?)"}
 	var node := doc.generate_scene(st)
 	if node == null: return {"ok": false, "err": "모델이 비어 있어요"}
 	var n3 := _as3d(node)
-	return {"ok": true, "node": n3, "tris": tris(n3), "tex": st.get_textures().size(), "mid": mid}
+	_bake_importer(n3)                                # (FBX gives ImporterMeshInstance3D nodes at run time)
+	var ntex := st.get_textures().size()
+	if pkg != "": ntex = maxi(ntex, UnityPkg.apply_mats(n3, pkg, src))      # the package's Unity materials
+	if meshes(n3).is_empty(): n3.free(); return {"ok": false, "err": "모델 안에 메시가 없어요"}
+	return {"ok": true, "node": n3, "tris": tris(n3), "tex": ntex, "mid": mid}
+
+## ImporterMeshInstance3D -> MeshInstance3D (same name, place, skin)
+static func _bake_importer(n: Node) -> void:
+	for c in n.get_children(): _bake_importer(c)
+	if n is ImporterMeshInstance3D:
+		var im := n as ImporterMeshInstance3D
+		var mi := MeshInstance3D.new()
+		mi.name = im.name; mi.transform = im.transform; mi.visible = im.visible
+		if im.mesh: mi.mesh = im.mesh.get_mesh()
+		mi.skin = im.skin; mi.skeleton = im.skeleton_path
+		var par := im.get_parent()
+		if par:
+			var at := im.get_index()
+			par.remove_child(im); par.add_child(mi); par.move_child(mi, at)
+			for ch in im.get_children(): im.remove_child(ch); mi.add_child(ch)
+			mi.owner = im.owner
+			im.free()
 
 static func _md5_file(path: String) -> String:
 	var ctx := HashingContext.new(); ctx.start(HashingContext.HASH_MD5)
