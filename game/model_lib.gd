@@ -131,8 +131,9 @@ static func drop_dups(root: Node3D) -> int:
 	for mi in drop: (mi as Node).get_parent().remove_child(mi); (mi as Node).free()
 	return drop.size()
 
-## invisible walls: collision-only boxes a game kept in the scene (Unity's untextured "Default-…" material, or a name
-## like collider / clip / blocker / UCX_). Only when most of the model is textured (a plain grey model stays as it is).
+## invisible walls: collision-only shapes a game kept in the scene - in a model that is mostly textured, a mesh with
+## no texture and no chosen colour (plain white / grey: Unity's "Default-Diffuse", a collision hull), or a name like
+## collider / clip / blocker / UCX_. A plain grey model (mostly untextured) stays as it is.
 ## Marked by a "__msclip" name suffix (kept in the saved .glb); the import setting "clip" decides: wall / off / show.
 const CLIP_SUFFIX := "__msclip"
 static func mark_clips(root: Node3D) -> int:
@@ -141,14 +142,16 @@ static func mark_clips(root: Node3D) -> int:
 	var rx := RegEx.create_from_string("(?i)(collid|collision|^clip|_clip|blocker|invisible|^ucx_|-col$|_col$|trigger)")
 	for mi in all:
 		var m: Mesh = (mi as MeshInstance3D).mesh
-		var tex := false; var deflt := true
+		var tex := false; var plain := true
 		for s in m.get_surface_count():
 			var mt := m.surface_get_material(s)
 			if mt is BaseMaterial3D and (mt as BaseMaterial3D).albedo_texture: tex = true
-			if mt == null or not String(mt.resource_name).to_lower().begins_with("default"): deflt = false
+			if mt is BaseMaterial3D:                   # no picture and no chosen colour: white / light grey
+				var c := (mt as BaseMaterial3D).albedo_color
+				if c.s > 0.12 or c.v < 0.6: plain = false
 		if tex: textured += 1
-		elif (deflt and tris(mi) <= 48) or rx.search(String((mi as Node).name)): cands.append(mi)
-	if cands.is_empty() or textured < (all.size() - cands.size()) / 2: return 0
+		elif plain or rx.search(String((mi as Node).name)): cands.append(mi)
+	if cands.is_empty() or textured < (all.size() - cands.size()) * 3 / 4: return 0
 	for mi in cands: (mi as Node).name = String((mi as Node).name) + CLIP_SUFFIX
 	return cands.size()
 

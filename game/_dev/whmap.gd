@@ -17,6 +17,7 @@ func _run() -> void:
 	var f: Dictionary = ModelLib.scan()[0]
 	await scr._open(f)
 	print("LOAD tris %d tex %d dups dropped %d hidden walls %d" % [scr._res["tris"], scr._res["tex"], scr._res.get("dups", 0), scr._res.get("clips", 0)])
+	if OS.get_cmdline_user_args().size() > 1: scr._set["clip"] = OS.get_cmdline_user_args()[1]
 	scr._set["unit"] = unit; scr._apply(); scr._panel(); scr._frame()
 	for i in 6: await process_frame
 	shot("setup")
@@ -72,6 +73,7 @@ func _run() -> void:
 			C.move = Vector2.ZERO
 			tries += 1
 			var moved: float = Vector2(pl.global_position.x - start.x, pl.global_position.z - start.z).length()
+			if pl.global_position.y < start.y - 2.0: print("  FELL at %s dir %d -> y %.1f" % [start, k, pl.global_position.y])
 			if moved < 1.5:
 				blocked += 1
 				for nm in hit_names: bumps[nm] = int(bumps.get(nm, 0)) + 1
@@ -81,6 +83,32 @@ func _run() -> void:
 	print("WALK %d moves, %d blocked within 1.5 m" % [tries, blocked])
 	var ks := bumps.keys(); ks.sort_custom(func(a, b): return bumps[a] > bumps[b])
 	for k in ks.slice(0, 25): print("  BUMP %s x%d" % [k, bumps[k]])
+	var vis := 0; var hid := 0
+	for n in sc.find_children("*__msclip*", "MeshInstance3D", true, false):
+		if (n as Node3D).is_visible_in_tree(): vis += 1
+		else: hid += 1
+	print("CLIPS in match: visible %d hidden %d" % [vis, hid])
+	pl.global_position = Vector3(51.4, 5.4, -10.7); pl.face(Vector3(51.4, 5.4, -20.0))
+	for i in 30: await process_frame
+	shot("redspawn")
+	var cam := root.get_viewport().get_camera_3d()
+	var seen := {}
+	for yy in range(0, 9):
+		for xx in range(0, 16):
+			var sp2 := Vector2(50 + xx * 100, 200 + yy * 60)
+			var o := cam.project_ray_origin(sp2); var dr := cam.project_ray_normal(sp2)
+			var hh := sp.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + dr * 80.0, 0xFFFFFFFF, [pl.get_rid()]))
+			if hh:
+				var mi = hh["collider"].get_parent()
+				var nm := String(mi.name)
+				if seen.has(nm): continue
+				seen[nm] = true
+				var info := ""
+				if mi is MeshInstance3D:
+					for si in mi.mesh.get_surface_count():
+						var mt = mi.get_active_material(si)
+						info += " %s tex=%s col=%s" % [mt.resource_name if mt else "-", mt.albedo_texture != null if mt is BaseMaterial3D else "?", mt.albedo_color if mt is BaseMaterial3D else ""]
+				print("PROBE %s @%s:%s" % [nm, sp2, info])
 	pl.global_position = box.get_center() + Vector3(0, 0.3, 0); pl.face(box.get_center() + Vector3(5, 0, 0))
 	for i in 30: await process_frame
 	shot("inside")
