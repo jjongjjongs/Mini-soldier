@@ -24,6 +24,12 @@ static func def_of(id: String) -> Dictionary:
 	var it := Workshop.get_item(id)
 	return it.get("data", {}) if it.get("kind", "") == "map" else {}
 
+## the map's weapon rule: "" 자유 / "sniper" 저격전 / "melee" 칼전 (the built-in 스나전 map is 저격전)
+static func rule_of(id: String) -> String:
+	if id == "snipe": return "sniper"
+	var r := String(def_of(id).get("rule", ""))
+	return r if r in ["sniper", "melee"] else ""
+
 ## which game modes a map can host (its markers)
 static func modes(d: Dictionary) -> Dictionary:
 	var c := counts(d)

@@ -22,15 +22,12 @@ var _score_lbl: Label
 var _respawn_lbl: Label
 var _result: Control
 
-var _saved_primary := ""
 var _net: NetPvP                   # LAN match
 var _nkills := {}                  # LAN host: player key -> kills (everyone: humans by peer id, AI by -id)
 
 func _ready() -> void:
-	# 스나전 map: sniper rifles only (player and bots); the saved loadout comes back afterwards
-	Controls.lock_primary = "sniper" if Controls.sel_map == "snipe" else ""
-	if Controls.lock_primary != "":
-		_saved_primary = Controls.loadout[0]; Controls.loadout[0] = Controls.lock_primary
+	# map weapon rule (스나전 map, 저격전 / 칼전 custom maps): player and bots; the saved loadout comes back afterwards
+	Controls.begin_rule(MapCustom.rule_of(Controls.sel_map))
 	_build_world()
 	player = PlayerBody.new()
 	player.position = _spawns[0]
@@ -270,6 +267,4 @@ func _build_result(layer: CanvasLayer) -> void:
 
 func _exit_tree() -> void:
 	MapMemory.commit()
-	if _saved_primary != "":
-		Controls.loadout[0] = _saved_primary; Controls.save_settings()   # never leave the sniper saved as your primary
-	Controls.lock_primary = ""
+	Controls.end_rule()                  # never leave the forced loadout saved

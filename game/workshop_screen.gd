@@ -348,6 +348,7 @@ static func describe(it: Dictionary) -> String:
 			var md := MapCustom.modes(it["data"])
 			var ms := []
 			ms = MapCustom.mode_names(it["data"])
+			if String(it["data"].get("rule", "")) in ["sniper", "melee"]: ms.append(Controls.rule_name(String(it["data"]["rule"])))
 			return "%d×%dm · %s" % [MapGround.dims(it["data"]).x, MapGround.dims(it["data"]).y, " · ".join(ms) if ms.size() else "스폰 없음 · 출격 목록에 안 나와요"]
 		"gun":
 			var b := String(it["data"].get("base", "m4"))

@@ -68,7 +68,8 @@ func _ready() -> void:
 	for i in 3:
 		var id: String = Controls.loadout[i]
 		_ammo[id] = _mag_of(id)
-	_equip(Controls.slot, true)
+	if Controls.rule != "": Controls.grenades = 0        # 저격전 / 칼전: no throwables
+	_equip(Controls.slot if Controls.slot_ok(Controls.slot) else Controls.first_slot(), true)
 
 func _wid() -> String:
 	return Controls.weapon_id
@@ -156,10 +157,10 @@ func respawn_at(pos: Vector3) -> void:
 	face_open()
 	velocity = Vector3.ZERO
 	visible = true
-	Controls.grenades = Controls.NADE_MAX
+	Controls.grenades = 0 if Controls.rule != "" else Controls.NADE_MAX
 	for i in 3:
 		_ammo[Controls.loadout[i]] = _mag_of(Controls.loadout[i])
-	_equip(Controls.slot, true)
+	_equip(Controls.slot if Controls.slot_ok(Controls.slot) else Controls.first_slot(), true)
 	_set_crouch(false)
 	if _soldier: _soldier.set_dead(false)
 
@@ -265,7 +266,7 @@ func _physics_process(delta: float) -> void:
 
 	# weapon swap (HUD chip) / scope toggle
 	var sw := Controls.consume_swap()
-	if sw >= 0 and sw != Controls.slot:
+	if sw >= 0 and sw != Controls.slot and Controls.slot_ok(sw):
 		_equip(sw)
 	if _swap_t > 0.0:
 		_swap_t -= delta

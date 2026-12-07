@@ -1372,6 +1372,22 @@ func _modes_block() -> void:
 	for m in _mode_lines():
 		_right.add_child(WorkshopScreen.label(("✓ " if m[1] else "✕ ") + String(m[0]), 15, OK if m[1] else BAD))
 		var sub := WorkshopScreen.label("   " + String(m[2]), 13, MUTED); _right.add_child(sub)
+	# weapon rule: what everyone may carry in 데스매치 / 팀전 / 폭파 on this map (saved in the map and its share code)
+	_right.add_child(WorkshopScreen.label("무기 규칙  (데스매치·팀전·폭파)", 16, FG))
+	var hr := HBoxContainer.new(); hr.add_theme_constant_override("separation", 4); _right.add_child(hr)
+	var cur := String(_d.get("rule", ""))
+	for r in Controls.RULES:
+		var b := WorkshopScreen.button(r[1], cur == r[0], 14); b.custom_minimum_size = Vector2(78, 36)
+		var rv: String = r[0]
+		b.pressed.connect(func() -> void:
+			Sfx.play("ui")
+			if rv == "": _d.erase("rule")
+			else: _d["rule"] = rv
+			_panel_right())
+		hr.add_child(b)
+	var rt := {"": "모든 무기 · 수류탄 사용", "sniper": "저격총 + 근접무기(대검·마체테)만 · 수류탄 없음", "melee": "근접무기(대검·마체테)만 · 수류탄 없음"}
+	var rl := WorkshopScreen.label("   " + String(rt.get(cur, "")), 13, ACCENT if cur != "" else MUTED)
+	rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; rl.custom_minimum_size = Vector2(240, 0); _right.add_child(rl)
 
 func _hint_text() -> void:
 	if not is_instance_valid(_hint): return

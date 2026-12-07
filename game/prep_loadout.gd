@@ -68,10 +68,12 @@ func _ready() -> void:
 	for rowset in [[["주무기", 0]], [["보조", 1], ["근접", 2]]]:
 		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8)
 		for row in rowset:
+			if not Controls.slot_ok(int(row[1])): continue          # 저격전 / 칼전: only the allowed slots
 			var l := _lbl(row[0], 18, MUTED); l.custom_minimum_size = Vector2(70, 0)
 			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			h.add_child(l)
 			var ids: Array = Weapons.ids_for_slot(int(row[1]))
+			if int(row[1]) == 0 and Controls.lock_primary != "": ids = [Controls.lock_primary]
 			var g := GridContainer.new(); g.columns = mini(5, ids.size()) if int(row[1]) == 0 else ids.size()
 			g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8)
 			for id in ids: g.add_child(_card(id, int(row[1])))
@@ -81,7 +83,9 @@ func _ready() -> void:
 				sc.custom_minimum_size = Vector2(g.columns * 158 + 12, 2 * 100); sc.add_child(g); h.add_child(sc)
 			else:
 				h.add_child(g)
-		v.add_child(h)
+		if h.get_child_count() > 0: v.add_child(h)
+	if Controls.rule != "":
+		v.add_child(_lbl("%s 맵 · %s · 수류탄 없음" % [Controls.rule_name(Controls.rule), "저격총 + 근접무기만" if Controls.rule == "sniper" else "근접무기만"], 16, ACCENT))
 	v.add_child(_lbl("고른 무기는 바로 적용 · 탄창은 가득 찬 상태 · 출격 장비에도 저장", 14, MUTED))
 	_chip = Button.new(); _chip.focus_mode = Control.FOCUS_NONE
 	_chip.add_theme_font_size_override("font_size", 22)
@@ -113,11 +117,10 @@ func _card(id: String, slot: int) -> Control:
 	return b
 
 func _pick(id: String, slot: int) -> void:
-	if slot == 0 and Controls.lock_primary != "" and id != Controls.lock_primary:
-		Sfx.play("ui"); return                 # 스나전: primary stays the sniper rifle
+	if not Controls.slot_ok(slot) or (slot == 0 and Controls.lock_primary != "" and id != Controls.lock_primary):
+		Sfx.play("ui"); return                 # 저격전 / 칼전: that slot is fixed / off
 	Sfx.play("ui")
-	Controls.loadout[slot] = id
-	Controls.save_settings()
+	Controls.set_loadout(slot, id)
 	var p = mode.player
 	if p and p.alive:      # dead (respawn wait): respawn_at() equips the new loadout
 		p._ammo[id] = p._mag_of(id)

@@ -459,7 +459,7 @@ func _fight(delta: float, to: Vector3, dist: float) -> void:
 	if _cover == Vector3.INF or _cover.distance_to(_target.global_position) > _combat() + 6.0:
 		_open_fight(delta, to, dist, false); return
 	# duck behind the wall to reload / when hurt (2+); otherwise stand at the peek spot and shoot
-	if lvl >= 3 and wid == loadout[0] and int(_ammo.get(wid, 0)) <= 0 and dist < 12.0 and _reload_t <= 0.0:
+	if lvl >= 3 and Controls.slot_ok(1) and wid == loadout[0] and int(_ammo.get(wid, 0)) <= 0 and dist < 12.0 and _reload_t <= 0.0:
 		_equip(loadout[1])                       # empty up close: sidearm is faster than a reload
 		return
 	var mag := float(_ammo.get(wid, 0)) / float(Weapons.get_w(wid)["mag"])
@@ -552,7 +552,9 @@ func _ready() -> void:
 	if net_id == 0: _soldier.skin = Profile.skin_mats(Profile.skins_of(_soldier.body).pick_random())
 	_soldier.setup(tint)
 	loadout = [Weapons.ORDER_PRIMARY.pick_random(), Weapons.ORDER_SECONDARY.pick_random(), "knife"]
-	if Controls.lock_primary != "": loadout[0] = Controls.lock_primary     # 스나전
+	if Controls.lock_primary != "": loadout[0] = Controls.lock_primary     # 스나전 / 저격전
+	if Controls.rule == "melee": loadout = ["knife", "knife", "knife"]     # 칼전: knife only
+	if Controls.rule != "": nades = 0
 	rusher = randf() < (0.6 if loadout[0] in ["shotgun", "mp5"] else 0.25) * D("tactics")
 	_refill()
 	_equip(loadout[0])
@@ -610,7 +612,7 @@ func respawn_at(pos: Vector3) -> void:
 	_burst = 0
 	_jump = {}
 	_warmup = 0.4
-	nades = 2
+	nades = 0 if Controls.rule != "" else 2         # 저격전 / 칼전: no throwables
 	_nade_cd = randf_range(8.0, 14.0)
 	_refill()
 	_equip(loadout[0])
@@ -673,8 +675,10 @@ func _physics_process(delta: float) -> void:
 			pass
 		elif _warmup <= 0.0:
 			_swap_t = maxf(0.0, _swap_t - delta)
+			if Controls.rule == "melee":
+				_knife_fight(delta, to, dist)
 			# close quarters: knife out, rush in and stab; back to the gun when it opens up
-			if wid != "knife" and dist < KNIFE_IN:
+			elif wid != "knife" and dist < KNIFE_IN:
 				_equip("knife")
 			elif wid == "knife" and dist > KNIFE_OUT:
 				_equip(loadout[0])
@@ -1081,6 +1085,31 @@ func _try_fire(delta: float) -> void:
 		if w.has("burst"): _burst = int(w["burst"])
 		_burst_n = 0
 		_burst_cd = BURST_COOL + (0.6 if wid == "sniper" else (0.3 if wid == "dmr" else 0.0))
+
+## 칼전: run the target down along the navmesh (around walls), weave side to side over the last few metres so a
+## shot / slash is harder to land, try to come in from its side or back (the knife's backstab is a one-hit kill)
+var _zig_t := 0.0
+func _knife_fight(delta: float, to: Vector3, dist: float) -> void:
+	if wid != "knife": _equip("knife")
+	_zig_t += delta
+	if dist > 1.3:
+		if dist > 7.0 or not _has_los():
+			_move_to(_target.global_position, to)
+			_unstick(delta, _target.global_position)
+		else:
+			var dn := to.normalized()
+			var side := Vector3(-dn.z, 0, dn.x)
+			var weave := sin(_zig_t * 4.2 + float(get_instance_id() % 7)) * (0.75 if dist > 2.6 else 0.0)
+			# the target looks at us: swing round toward its back
+			var tf := -(_target.global_transform.basis.z); tf.y = 0.0
+			if dist < 4.0 and tf.length() > 0.1 and tf.normalized().dot(-dn) > 0.6 and D("tactics") >= 1.0:
+				weave = 0.9 * (1.0 if side.dot(tf) < 0.0 else -1.0)
+			var mv := (dn + side * weave).normalized()
+			if test_move(global_transform, mv * 0.4): mv = dn          # (a wall to the side: straight in)
+			velocity.x = mv.x * _speed(); velocity.z = mv.z * _speed()
+	else:
+		velocity.x = 0.0; velocity.z = 0.0
+	_try_stab(delta, dist)
 
 func _try_stab(delta: float, dist: float) -> void:
 	_shot_cd -= delta

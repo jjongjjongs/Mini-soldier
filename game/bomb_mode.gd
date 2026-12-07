@@ -75,6 +75,7 @@ var _banner_t := 0.0
 func _ready() -> void:
 	if not (Controls.sel_map in ["quarter", "dockside", "facility", "oldtown", "temple"] or MapCustom.modes(MapCustom.def_of(Controls.sel_map)).get("bomb", false)):
 		Controls.sel_map = "quarter"
+	Controls.begin_rule(MapCustom.rule_of(Controls.sel_map))     # 저격전 / 칼전 map: forced loadout, no grenades
 	info = MapBuilder.build(Controls.sel_map, self)
 	BotPlayer.roam_pts = info.get("ffa", [])
 	player = PlayerBody.new()
@@ -750,3 +751,4 @@ func _client_tick(dt: float) -> void:
 
 func _exit_tree() -> void:
 	MapMemory.commit()
+	Controls.end_rule()

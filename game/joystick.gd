@@ -134,6 +134,8 @@ func _role_at(pos: Vector2) -> String:
 	for key in KEYS:
 		if key == "scope" and not has_scope():
 			continue
+		if key == "nade" and Controls.rule != "":
+			continue
 		if move_only and key not in ["jump", "crouch"]:
 			continue
 		if pos.distance_to(L[key]["c"]) <= float(L[key]["r"]):
@@ -253,24 +255,25 @@ func _draw() -> void:
 	var cr_c := Color(0.56, 0.76, 1.0)
 	_draw_btn(L["crouch"]["c"], float(L["crouch"]["r"]), "서기" if Controls.crouched else "앉기",
 		Controls.crouched or _active("crouch"), cr_c, 28)
-	var has := Controls.grenades > 0
-	var nc := Color(1.0, 0.55, 0.2) if has else Color(0.5, 0.52, 0.55)
-	var nk := Controls.nade_kind()
-	_draw_btn(L["nade"]["c"], float(L["nade"]["r"]), String({"molotov": "화염병", "decoy": "미끼", "cryonade": "냉동탄", "shocknade": "전기탄", "flash": "섬광탄", "smoke": "연막탄", "turret": "터렛", "claymore": "클레이모어"}.get(nk, "수류탄")), Controls.nade_aiming, nc, 24)
-	var bc: Vector2 = L["nade"]["c"] + Vector2(float(L["nade"]["r"]) * 0.72, float(L["nade"]["r"]) * 0.72)
-	draw_circle(bc, 19.0, Color(0.05, 0.06, 0.08, 0.95))
-	draw_arc(bc, 19.0, 0.0, TAU, 24, nc, 2.0, true)
-	var cnt := "×%d" % Controls.grenades
-	var csz := _font.get_string_size(cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20)
-	draw_string(_font, bc - Vector2(csz.x * 0.5, -7.0), cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, nc)
-	if Controls.nade_aiming:
-		var cc := _cancel_center()
-		var over := Controls.nade_over_cancel
-		draw_circle(cc, CANCEL_R, Color(0.89, 0.29, 0.23, 0.45 if over else 0.18))
-		draw_arc(cc, CANCEL_R, 0.0, TAU, 40, Color(0.95, 0.4, 0.35, 0.9), 3.0, true)
-		var ct := "✕ 취소"
-		var tsz := _font.get_string_size(ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 26)
-		draw_string(_font, cc - Vector2(tsz.x * 0.5, -9.0), ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1, 1, 1, 0.95))
+	if Controls.rule == "":                     # 저격전 / 칼전: no throwables (no button)
+		var has := Controls.grenades > 0
+		var nc := Color(1.0, 0.55, 0.2) if has else Color(0.5, 0.52, 0.55)
+		var nk := Controls.nade_kind()
+		_draw_btn(L["nade"]["c"], float(L["nade"]["r"]), String({"molotov": "화염병", "decoy": "미끼", "cryonade": "냉동탄", "shocknade": "전기탄", "flash": "섬광탄", "smoke": "연막탄", "turret": "터렛", "claymore": "클레이모어"}.get(nk, "수류탄")), Controls.nade_aiming, nc, 24)
+		var bc: Vector2 = L["nade"]["c"] + Vector2(float(L["nade"]["r"]) * 0.72, float(L["nade"]["r"]) * 0.72)
+		draw_circle(bc, 19.0, Color(0.05, 0.06, 0.08, 0.95))
+		draw_arc(bc, 19.0, 0.0, TAU, 24, nc, 2.0, true)
+		var cnt := "×%d" % Controls.grenades
+		var csz := _font.get_string_size(cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20)
+		draw_string(_font, bc - Vector2(csz.x * 0.5, -7.0), cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, nc)
+		if Controls.nade_aiming:
+			var cc := _cancel_center()
+			var over := Controls.nade_over_cancel
+			draw_circle(cc, CANCEL_R, Color(0.89, 0.29, 0.23, 0.45 if over else 0.18))
+			draw_arc(cc, CANCEL_R, 0.0, TAU, 40, Color(0.95, 0.4, 0.35, 0.9), 3.0, true)
+			var ct := "✕ 취소"
+			var tsz := _font.get_string_size(ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 26)
+			draw_string(_font, cc - Vector2(tsz.x * 0.5, -9.0), ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1, 1, 1, 0.95))
 	if _m_idx != -1:
 		draw_circle(_m_origin, MOVE_RADIUS, Color(1, 1, 1, 0.06))
 		draw_arc(_m_origin, MOVE_RADIUS, 0.0, TAU, 48, Color(1.0, 0.61, 0.24, 0.5), 3.0, true)
@@ -291,6 +294,11 @@ func _draw_chip() -> void:
 		var id: String = Controls.loadout[i]
 		var w := Weapons.get_w(id)
 		var x := r.position.x + 12.0
+		if not Controls.slot_ok(i):          # 저격전 / 칼전: this slot is off for the match
+			draw_string(_font, Vector2(x, r.position.y + 24.0), Weapons.SLOT_NAMES[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.35, 0.38, 0.42))
+			draw_string(_font, Vector2(x, r.position.y + 56.0), "사용 불가", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0.42, 0.45, 0.5))
+			draw_string(_font, Vector2(x, r.position.y + 78.0), Controls.rule_name(Controls.rule), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.6, 0.45, 0.3))
+			continue
 		draw_string(_font, Vector2(x, r.position.y + 24.0), Weapons.SLOT_NAMES[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.55, 0.62, 0.69))
 		var nm: String = w["name"]
 		var fs := 24

@@ -49,6 +49,37 @@ var bot_diff: String = "reg"      # 출격 준비: bot difficulty (persisted)
 var bot_learn := true             # 출격 준비: bots learn each map from the matches played on it (MapMemory)
 var team_size: int = 5            # 출격 준비: players per team in 팀 데스매치 / 폭파미션 (3..6, persisted)
 var lock_primary: String = ""     # 스나전 map: everyone's primary is this (not saved)
+## map weapon rule (set by the match from the map, not saved): "" 자유 / "sniper" 저격전 (sniper rifle + melee) /
+## "melee" 칼전 (knife / machete only). No grenades under a rule; zombie weapons never count as melee here.
+var rule: String = ""
+const RULES := [["", "자유"], ["sniper", "저격전"], ["melee", "칼전"]]
+static func rule_name(r: String) -> String:
+	for e in RULES: if e[0] == r: return e[1]
+	return "자유"
+func slot_ok(i: int) -> bool:
+	if rule == "sniper": return i != 1
+	if rule == "melee": return i == 2
+	return true
+func first_slot() -> int:
+	for i in 3: if slot_ok(i): return i
+	return 0
+var _rule_saved: Array = []
+## start of a PvP match: the map's rule forces the loadout (the saved one comes back in end_rule)
+func begin_rule(r: String) -> void:
+	end_rule()
+	rule = r
+	lock_primary = "sniper" if r == "sniper" else ""
+	if r == "": return
+	_rule_saved = loadout.duplicate()
+	if r == "sniper": loadout[0] = "sniper"
+	if not (str(loadout[2]) in Weapons.ORDER_MELEE): loadout[2] = "knife"
+	slot = first_slot(); weapon_id = str(loadout[slot]); grenades = 0; nade_aiming = false
+func end_rule() -> void:
+	if _rule_saved.size() == 3: loadout = _rule_saved.duplicate(); save_settings()
+	_rule_saved = []
+	rule = ""; lock_primary = ""
+	if not slot_ok(slot): slot = 0
+	weapon_id = str(loadout[slot])
 var dm_count: int = 8             # 출격 준비: players in 데스매치 incl. you (6..12, persisted)
 var sel_map: String = "downtown"     # 출격 준비: map (persisted)
 var slot: int = 0                 # active slot (HUD chip)
@@ -174,7 +205,8 @@ func shake_offset() -> Vector3:
 	if shake <= 0.001: return Vector3.ZERO
 	return Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.25
 
-func request_swap(i: int) -> void: _swap_to = i
+func request_swap(i: int) -> void:
+	if slot_ok(i): _swap_to = i
 func consume_swap() -> int:
 	var i := _swap_to
 	_swap_to = -1
@@ -186,6 +218,8 @@ func consume_scope() -> bool:
 	return false
 
 func set_loadout(i: int, id: String) -> void:
+	if _rule_saved.size() == 3 and not (rule == "sniper" and i == 0):
+		_rule_saved[i] = id                 # (picked during a ruled match: kept for afterwards too)
 	loadout[i] = id
 	save_settings()
 
@@ -233,7 +267,8 @@ func reset() -> void:
 	nade_over_cancel = false; _nade_throw = false; shake = 0.0
 	act_label = ""; act_held = false; act_progress = 0.0
 	ammo = 30; ammo_max = 30; reloading = false
-	slot = 0; weapon_id = str(loadout[0]); swapping = false; _swap_to = -1
+	slot = first_slot(); weapon_id = str(loadout[slot]); swapping = false; _swap_to = -1
+	if rule != "": grenades = 0
 	scoped = false; _scope = false; mag_bonus = 0
 	hp = 100; hp_max = 100
 	hits = 0; shots = 0; kills = 0; headshots = 0; points = 0; run_time = 0.0
@@ -297,7 +332,7 @@ func _save_best() -> void:
 		"best_wave": best_wave, "best_kills": best_kills, "best_time": best_time,
 		"sfx_on": sfx_on, "vibrate_on": vibrate_on, "sniper_hold": sniper_hold,
 		"look_sens": look_sens, "scope_sens": scope_sens, "view_fp": view_fp, "left_handed": left_handed,
-		"hud_layout": hud_layout, "loadout": (_pvp_loadout if zmode and _pvp_loadout.size() == 3 else loadout),
+		"hud_layout": hud_layout, "loadout": (_pvp_loadout if zmode and _pvp_loadout.size() == 3 else (_rule_saved if _rule_saved.size() == 3 else loadout)),
 		"zloadout": (loadout if zmode else zloadout), "znade": znade, "pnade": pnade,
 		"bot_diff": bot_diff, "bot_learn": bot_learn, "sel_map": sel_map, "layout_v": 2, "team_size": team_size, "dm_count": dm_count, "wave_mode": wave_mode,
 	}))

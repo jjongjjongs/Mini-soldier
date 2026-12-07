@@ -242,7 +242,7 @@ static func custom_maps(k: String) -> Array:
 		var d: Dictionary = it["data"]
 		if not MapCustom.modes(d).get(key, false): continue
 		out.append({"id": it["id"], "name": it["name"], "en": "제작 맵", "size": "%d×%dm · 내 맵" % [MapGround.dims(d).x, MapGround.dims(d).y],
-			"tag": " · ".join(MapCustom.mode_names(d)), "ready": true, "ground": Color("3a3b3d"), "rects": MapCustom.card_rects(d)})
+			"tag": " · ".join(MapCustom.mode_names(d) + ([Controls.rule_name(String(d.get("rule", "")))] if k not in ["minigame", "survival"] and String(d.get("rule", "")) in ["sniper", "melee"] else [])), "ready": true, "ground": Color("3a3b3d"), "rects": MapCustom.card_rects(d)})
 	return out
 
 ## the same map card the sortie screen shows (for the multiplayer room): `on_pick` gets the map id
@@ -366,28 +366,37 @@ func _refresh() -> void:
 	# loadout slots
 	for c in _slots.get_children(): c.queue_free()
 	var names := ["주무기", "보조", "근접", "투척"]
+	var pr := "" if surv or kind in ["training", "minigame"] else MapCustom.rule_of(Controls.sel_map)    # 저격전 / 칼전 map
+	var rn := Controls.rule_name(pr)
 	for i in 4:
 		var row := Panel.new(); row.custom_minimum_size = Vector2(310, 62)
 		row.add_theme_stylebox_override("panel", _sb(CARD, LINE2, 1, 10))
 		var k := _label(names[i], 13, MUTED); k.position = Vector2(12, 22); row.add_child(k)
 		var nm := ""
 		var sub := ""
-		if i == 3:
+		var off := pr != "" and (i == 3 or (pr == "sniper" and i == 1) or (pr == "melee" and i < 2))
+		if off:
+			nm = "사용 불가"; sub = "%s 맵" % rn
+		elif pr == "sniper" and i == 0:
+			nm = Weapons.get_w("sniper")["name"]; sub = "%s 맵 · 고정" % rn
+		elif i == 2 and pr != "" and not (Controls.loadout[2] in Weapons.ORDER_MELEE):
+			nm = Weapons.get_w("knife")["name"]; sub = "%s 맵" % rn
+		elif i == 3:
 			var nk := Controls.nade_kind()
 			nm = "%s ×%d" % [Grenade.kind_name(nk), Controls.NADE_MAX]; sub = "반경 4m" if nk == "frag" else ("대전 전술 투척" if nk in Grenade.PVP_ONLY else "좀비 전용 투척")
 		else:
 			var w := Weapons.get_w(Controls.loadout[i])
 			nm = w["name"]
 			sub = "뒤에서 한 방" if w.get("melee", false) else "%s · %d발" % [w["cls"], w["mag"]]
-		var v1 := _label(nm, 18, FG); v1.position = Vector2(68, 7); row.add_child(v1)
-		var v2 := _label(sub, 12, MUTED); v2.position = Vector2(68, 34); row.add_child(v2)
+		var v1 := _label(nm, 18, MUTED if off else FG); v1.position = Vector2(68, 7); row.add_child(v1)
+		var v2 := _label(sub, 12, ACCENT if pr != "" and (off or (pr == "sniper" and i == 0)) else MUTED); v2.position = Vector2(68, 34); row.add_child(v2)
 		_slots.add_child(row)
 	# summary
 	var mname := ""
 	for m in _maps():
 		if m["id"] == Controls.sel_map: mname = m["name"]
 	var who := ("혼자 · %s · 기록 도전" % ("직접 만든 코스" if MapCustom.def_of(Controls.sel_map).size() > 0 else ("6 구간" if Controls.sel_map == "jump2" else "5 스테이지"))) if kind == "minigame" else "혼자 · 사격장 · 더미 · 기록 측정" if kind == "training" else ("무한 웨이브" if Controls.wave_mode == 0 else "%d 웨이브" % Controls.wave_mode) if surv else ("%d vs %d" % [Controls.team_size, Controls.team_size] if kind == "team" else ("%d vs %d · 7승" % [Controls.team_size, Controls.team_size] if kind == "bomb" else "개인전 %d명" % Controls.dm_count))
-	_summary.text = ("%s · %s" % [mname, who]) if kind in ["training", "minigame"] else ("%s · %s · %s" % [mname, Difficulty.cur()["name"], who])
+	_summary.text = ("%s · %s" % [mname, who]) if kind in ["training", "minigame"] else ("%s · %s · %s" % [mname, Difficulty.cur()["name"], who]) + (" · %s" % rn if pr != "" else "")
 
 const GOLD := Color("ffd166")
 func _refresh_waves() -> void:
