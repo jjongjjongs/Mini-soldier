@@ -35,8 +35,8 @@ func _run() -> void:
 	Workshop.save_item("map", "창고 시험", d, me.ws_id)
 	var wid: String = me.ws_id
 	me.queue_free(); hub.queue_free()
-	C.sel_map = wid; C.reset(); C.view_fp = false; C.bot_diff = "reg"
-	MapEditor.test_bots = 5; C.team_size = 4
+	C.sel_map = wid; C.reset(); C.view_fp = false; C.bot_diff = OS.get_environment("DIFF") if OS.has_environment("DIFF") else "reg"
+	MapEditor.test_bots = 5; C.team_size = int(OS.get_environment("TEAM")) if OS.has_environment("TEAM") else 4
 	change_scene_to_file("res://TeamDeathmatch.tscn" if tdm else "res://Deathmatch.tscn")
 	for i in 60: await process_frame
 	var sc = current_scene; var pl = sc.player
@@ -113,11 +113,25 @@ func _run() -> void:
 				pl.global_position = Vector3(0, -300, 0); pl.visible = false
 		for b in bots:
 			if not b.alive: tally["dead"] += 0.25; hist.erase(b); prevdir.erase(b); continue
-			if b._engaged(): tally["fight"] += 0.25; hist.erase(b); prevdir.erase(b); continue
+			if b._engaged():
+				tally["fight"] += 0.25
+				# in a fight with no line of fire and not getting anywhere: pressed against something (a cover spot
+				# it cannot get to - on a container top)
+				if prevpos.has(b) and (prevpos[b] as Vector3).distance_to(b.global_position) < 0.3 and not b._los_cached():
+					tally["fight_stuck"] = float(tally.get("fight_stuck", 0.0)) + 0.25
+					if OS.has_environment("FIGHTDBG") and int(tally["fight_stuck"] * 4) % 12 == 1:
+						print("  fight-stuck %s cover %s peek %s tgt %s" % [b.global_position.snapped(Vector3.ONE * 0.1), b._cover.snapped(Vector3.ONE * 0.1), b._peek.snapped(Vector3.ONE * 0.1), (b._target.global_position as Vector3).snapped(Vector3.ONE * 0.1) if b._target else "-"])
+				prevpos[b] = b.global_position
+				hist.erase(b); prevdir.erase(b); continue
 			if not b.is_on_floor(): tally["air"] += 0.25
 			if b._goal == Vector3.INF: tally["nogoal"] += 0.25
 			elif Vector2(b.velocity.x, b.velocity.z).length() < 0.5: tally["stand"] += 0.25
 			else: tally["walk"] += 0.25
+			# jammed: wants to walk, hardly moves, a teammate right against it
+			if prevpos.has(b) and b._goal != Vector3.INF and (prevpos[b] as Vector3).distance_to(b.global_position) < 0.3:
+				for o in bots:
+					if o != b and o.alive and o.team == b.team and (o.global_position as Vector3).distance_to(b.global_position) < 1.1:
+						tally["jam"] = float(tally.get("jam", 0.0)) + 0.25; break
 			var p: Vector3 = b.global_position
 			if prevpos.has(b) and (prevpos[b] as Vector3).distance_to(p) > 2.5: tele += 1     # (unstick: put onto its path)
 			prevpos[b] = p

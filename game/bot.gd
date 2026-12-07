@@ -391,6 +391,18 @@ func _flank_point(goal: Vector3) -> Vector3:
 var _cover := Vector3.INF        # hiding spot (wall between it and the target)
 var _peek := Vector3.INF         # one step out of it, with a view of the target
 var _cover_t := 0.0
+## teammates walk through each other (a tight lane between containers / a door / the spawn: no queue that
+## blocks the whole team). Done once a match, both ways, also for bots that join later
+var _mates_done := false
+func _pass_mates() -> void:
+	_mates_done = true
+	if team == -1: return
+	for o in get_tree().get_nodes_in_group("bots"):
+		if o != self and o is PhysicsBody3D and o.get("team") == team:
+			add_collision_exception_with(o); (o as PhysicsBody3D).add_collision_exception_with(self)
+var _cover_block := 0.0           # s left fighting in the open (its cover spot could not be reached)
+var _cover_wait := 0.0
+var _cover_last := Vector3.ZERO
 var _cover_for: Node = null
 var _hits_here := 0
 var _retreat_t := 0.0
@@ -423,6 +435,18 @@ func _fight(delta: float, to: Vector3, dist: float) -> void:
 		return
 	if lvl == 0 or MapIntel.points.is_empty():
 		_open_fight(delta, to, dist, lvl == 0); return
+	# a cover spot it cannot get to (round a container stack, behind a wall the navmesh slips past): fight in the
+	# open for a few seconds instead of pressing against it
+	if _cover_block > 0.0:
+		_cover_block -= delta; _open_fight(delta, to, dist, false); return
+	if _cover != Vector3.INF and Vector2(_cover.x - global_position.x, _cover.z - global_position.z).length() > 0.7 \
+			and global_position.distance_to(_cover_last) < 2.0 * delta and not los:
+		_cover_wait += delta
+		if _cover_wait > 1.0:
+			_cover_wait = 0.0; _cover_block = 3.0; _cover = Vector3.INF; _peek = Vector3.INF
+			_open_fight(delta, to, dist, false); return
+	else: _cover_wait = 0.0
+	_cover_last = global_position
 	# pick / refresh a fighting spot near us with a wall toward the target
 	_cover_t += delta
 	var stale := _cover == Vector3.INF or _cover_for != _target or (lvl >= 3 and (_hits_here >= 2 or _cover_t > 7.0))
@@ -591,6 +615,7 @@ func respawn_at(pos: Vector3) -> void:
 func _physics_process(delta: float) -> void:
 	if not alive:
 		return
+	if not _mates_done: _pass_mates()
 	if invuln_t > 0.0:
 		invuln_t -= delta
 		visible = fmod(invuln_t, 0.2) < 0.1
