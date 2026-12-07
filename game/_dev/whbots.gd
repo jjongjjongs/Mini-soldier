@@ -28,6 +28,7 @@ func _run() -> void:
 		print("BOX ", b0, " -> ", b1)
 		k_sc = h1 / h0 if h0 > 0.0 else 1.0
 		print("HEIGHT %.1f -> %.1f  scale %.3f" % [h0, h1, k_sc])
+	if OS.has_environment("DOORMODE"): scr._set["door"] = OS.get_environment("DOORMODE")
 	scr._apply(); scr._panel(); scr._frame()
 	for i in 6: await process_frame
 	await scr._as_map()
@@ -43,6 +44,10 @@ func _run() -> void:
 		var k := "sp_ffa"
 		if tdm: k = "sp_red" if sp[0] < 0 else "sp_blue"
 		d["objs"].append([k, sp[0] * k_sc, sp[1] * k_sc, sp[2] * k_sc, 0.0, 1.0, "", 0])
+	if OS.has_environment("REDSP"):       # red spawns where the maker put them ("x,y,z;..." in the scaled map): replaces the red ones
+		d["objs"] = d["objs"].filter(func(o): return String(o[0]) != "sp_red")
+		for spec in OS.get_environment("REDSP").split(";"):
+			var v := spec.split_floats(","); d["objs"].append(["sp_red", v[0], v[1], v[2], 0.0, 1.0, "", 0])
 	Workshop.save_item("map", "창고 시험", d, me.ws_id)
 	var wid: String = me.ws_id
 	me.queue_free(); hub.queue_free()
@@ -53,6 +58,22 @@ func _run() -> void:
 	var sc = current_scene; var pl = sc.player
 	pl.set_physics_process(false); pl.global_position = Vector3(0, -300, 0); pl.visible = false
 	var bots: Array = sc._bots
+	if OS.has_environment("NAVQ"):         # route through given pairs "ax,az,bx,bz;..." (on the floor at y 1.4)
+		var nm2: RID = pl.get_world_3d().navigation_map
+		for spec in OS.get_environment("NAVQ").split(";"):
+			var v := spec.split_floats(",")
+			var a := NavigationServer3D.map_get_closest_point(nm2, Vector3(v[0], 1.4, v[1])); var b := NavigationServer3D.map_get_closest_point(nm2, Vector3(v[2], 1.4, v[3]))
+			var path := NavigationServer3D.map_get_path(nm2, a, b, true, 3)
+			var L := 0.0
+			for k in range(1, path.size()): L += path[k - 1].distance_to(path[k])
+			print("  NAVQ %s -> %s : end %s len %.1f (straight %.1f) pts %s" % [a.snapped(Vector3.ONE * 0.1), b.snapped(Vector3.ONE * 0.1), path[path.size() - 1].snapped(Vector3.ONE * 0.1) if path.size() else "-", L, a.distance_to(b), Array(path).map(func(q): return (q as Vector3).snapped(Vector3.ONE * 0.1))])
+	if OS.has_environment("LISTMESH"):     # meshes by name (e.g. door): where they are, how big
+		var rx := RegEx.create_from_string("(?i)" + OS.get_environment("LISTMESH"))
+		for mi in sc.find_children("*", "MeshInstance3D", true, false):
+			if rx.search(String(mi.name)):
+				var ab: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+				print("  MESH %s at %s size %s" % [mi.name, ab.get_center().snapped(Vector3.ONE * 0.1), ab.size.snapped(Vector3.ONE * 0.01)])
+		quit(); return
 	if tdm: print("SPAWNS red ", sc._red_spawns, " blue ", sc._blue_spawns)
 	print("MARKERS ", d["objs"].filter(func(o): return String(o[0]).begins_with("sp_")))
 	if OS.has_environment("LOOK"):        # look at given spots: "x,y,z,tx,tz;..." -> screenshots + what blocks a walk toward t

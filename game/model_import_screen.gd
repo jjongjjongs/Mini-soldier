@@ -258,6 +258,13 @@ func _panel() -> void:
 		for c in [["wall", "안 보이게 막기"], ["off", "없애기"], ["show", "보이게"]]:
 			var cv: String = c[0]
 			_btn(hc, c[1], String(_set["clip"]) == cv, 92 if cv == "wall" else 80, func() -> void: _set["clip"] = cv; _clip_preview(); _panel(), 14)
+	var nd := ModelLib.doors(_res["node"]) if _res.has("node") else 0
+	if nd > 0:                                       # doors of a building / map (모양대로 · 맵으로 쓰기): walk through them or not
+		var hd := _row()
+		var dl := WorkshopScreen.label("문 %d개" % nd, 15, MUTED); dl.custom_minimum_size = Vector2(86, 0); hd.add_child(dl)
+		for c in [["pass", "통과 (열린 문)"], ["block", "막기"]]:
+			var cv: String = c[0]
+			_btn(hd, c[1], String(_set.get("door", "pass")) == cv, 130 if cv == "pass" else 80, func() -> void: _set["door"] = cv; _panel(), 14)
 	var t := int(_res.get("tris", 0))
 	var heavy := t > ModelLib.HEAVY_TRIS
 	var h4 := _row()

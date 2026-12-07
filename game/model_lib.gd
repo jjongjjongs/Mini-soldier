@@ -155,6 +155,14 @@ static func mark_clips(root: Node3D) -> int:
 	for mi in cands: (mi as Node).name = String((mi as Node).name) + CLIP_SUFFIX
 	return cands.size()
 
+## a door leaf / door frame part by its name (door01, Door_L, gate_door ...; not "outdoor" / "indoor")
+static func is_door(n: Node) -> bool:
+	return RegEx.create_from_string("(?i)(^|[^a-z])door").search(String(n.name)) != null
+static func doors(root: Node) -> int:
+	var k := 0
+	for mi in meshes(root): if is_door(mi): k += 1
+	return k
+
 ## the import setting for the marked walls: "wall" (hidden, still blocks) / "off" (gone) / "show"
 static func apply_clips(root: Node, mode: String) -> void:
 	for mi in meshes(root):

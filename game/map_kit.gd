@@ -144,7 +144,11 @@ static func _make(o: Array, editor := false) -> Node3D:
 		var inf := info(id)
 		if solid:
 			if String(inf.get("col", "box")) == "shape" and ModelLib.has(id):
+				# doors (문: 통과, the default): an open leaf left standing in the doorway closes it - at a smaller size
+				# a doorway is barely a body wide, and neither the bots' navmesh nor the player gets through
+				var door_pass := String((inf.get("set", {}) as Dictionary).get("door", "pass")) != "block"
 				for g in ModelLib.meshes(mn):
+					if door_pass and ModelLib.is_door(g): continue
 					(g as MeshInstance3D).create_trimesh_collision()
 					# imported maps are often single sheets (no thickness): solid from both sides, or a body that
 					# touches the back face slips in and is wedged there
