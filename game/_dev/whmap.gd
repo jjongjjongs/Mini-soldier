@@ -44,7 +44,7 @@ func _run() -> void:
 		box = b if first else box.merge(b); first = false
 	print("FLOOR box ", box)
 	var sp: PhysicsDirectSpaceState3D = pl.get_world_3d().direct_space_state
-	var bumps := {}; var tries := 0; var blocked := 0
+	var bumps := {}; var tries := 0; var blocked := 0; var wedged := 0
 	var pts := []
 	for i in 7:
 		for j in 5: pts.append(Vector3(lerpf(box.position.x + 3, box.end.x - 3, i / 6.0), box.end.y + 0.3, lerpf(box.position.z + 3, box.end.z - 3, j / 4.0)))
@@ -76,11 +76,24 @@ func _run() -> void:
 			if pl.global_position.y < start.y - 2.0: print("  FELL at %s dir %d -> y %.1f" % [start, k, pl.global_position.y])
 			if moved < 1.5:
 				blocked += 1
+				# wedged = no way out at all: from where it stopped, every one of 8 directions fails
+				var at: Vector3 = pl.global_position; var out := false
+				for k2 in 8:
+					var a2 := TAU * k2 / 8.0
+					pl.global_position = at; pl.velocity = Vector3.ZERO; pl.face(at + Vector3(sin(a2), 0, cos(a2)) * 5.0)
+					await physics_frame
+					C.move = Vector2(0, -1)
+					for fr in 20: await physics_frame
+					C.move = Vector2.ZERO
+					if Vector2(pl.global_position.x - at.x, pl.global_position.z - at.z).length() > 0.5: out = true; break
+				if not out:
+					wedged += 1
+					print("  WEDGED at %s (from %s dir %d)" % [at.snapped(Vector3.ONE * 0.1), start.snapped(Vector3.ONE * 0.1), k])
 				for nm in hit_names: bumps[nm] = int(bumps.get(nm, 0)) + 1
 				if shotn < 2 and hit_names.keys().any(func(x): return not String(x).contains("__msclip")):
 					await process_frame; shot("bump%d" % shotn); shotn += 1
 					print("  bump%d at %s dir %d -> %s" % [shotn - 1, start, k, hit_names.keys()])
-	print("WALK %d moves, %d blocked within 1.5 m" % [tries, blocked])
+	print("WALK %d moves, %d blocked within 1.5 m, %d wedged (no way out)" % [tries, blocked, wedged])
 	var ks := bumps.keys(); ks.sort_custom(func(a, b): return bumps[a] > bumps[b])
 	for k in ks.slice(0, 25): print("  BUMP %s x%d" % [k, bumps[k]])
 	var vis := 0; var hid := 0

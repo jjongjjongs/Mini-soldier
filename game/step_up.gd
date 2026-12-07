@@ -59,7 +59,7 @@ static func _corner(body: CharacterBody3D, delta: float) -> void:
 	body.global_position += side * signf(best) * step_len
 
 static func _lift(body: CharacterBody3D, delta: float) -> bool:
-	if not body.is_on_floor(): return false
+	if not _grounded(body): return false
 	var hv := Vector3(body.velocity.x, 0.0, body.velocity.z)
 	if hv.length() < 0.05: return false
 	var dir := hv.normalized()
@@ -68,11 +68,6 @@ static func _lift(body: CharacterBody3D, delta: float) -> bool:
 	var hit := KinematicCollision3D.new()
 	if not body.test_move(t, probe, hit): return false                # nothing ahead
 	if hit.get_collider() is CharacterBody3D: return false                # someone else's back, not a step
-	if hit.get_normal().y > 0.7:                                       # a slope / the floor itself: the slide handles it -
-		var lip := Vector3(0.0, 0.08, 0.0)                              # unless it is a little lip catching the round foot
-		if not body.test_move(t, lip) and not body.test_move(t.translated(lip), probe):
-			body.global_position.y += lip.y; return true
-		return false
 	var room := MAX_STEP                                        # head room, up to one step (the flight above may be low)
 	var up := KinematicCollision3D.new()
 	if body.test_move(t, Vector3(0.0, MAX_STEP, 0.0), up): room = up.get_travel().y - 0.01
@@ -83,9 +78,28 @@ static func _lift(body: CharacterBody3D, delta: float) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(foot + Vector3(0.0, room + 0.02, 0.0), foot - Vector3(0.0, 0.05, 0.0))
 	q.exclude = [body.get_rid()]; q.collision_mask = body.collision_mask
 	var r := body.get_world_3d().direct_space_state.intersect_ray(q)
-	if r.is_empty() or (r["normal"] as Vector3).y < 0.7: return false  # nothing flat to stand on
-	var rise: float = (r["position"] as Vector3).y - t.origin.y
-	if rise < 0.02 or rise > room: return false                        # flat ground / higher than one step
+	var rise := -1.0
+	if not r.is_empty() and (r["normal"] as Vector3).y >= 0.7: rise = (r["position"] as Vector3).y - t.origin.y
+	if hit.get_normal().y > 0.7:                                       # a slope / the floor itself: the slide handles it -
+		# unless the round foot is caught on an edge: a lip, the low side of a stair slope walked onto from the side.
+		# Lift onto the surface ahead at once (a small lift each frame only gets pulled back down by the floor snap)
+		if rise > 0.04 and rise <= room and not body.test_move(t.translated(Vector3(0.0, rise + 0.03, 0.0)), probe):
+			body.global_position.y += rise + 0.03; return true
+		for h in [0.08, 0.16]:
+			var lip := Vector3(0.0, h, 0.0)
+			if body.test_move(t, lip): return false                      # no head room
+			if not body.test_move(t.translated(lip), probe):
+				body.global_position.y += lip.y; return true
+		return false
+	if rise < 0.02 or rise > room: return false                        # nothing flat to stand on / flat ground / higher than one step
 	if body.test_move(t.translated(Vector3(0.0, rise + 0.02, 0.0)), probe): return false   # a wall even at that height
 	body.global_position.y += rise + 0.02
 	return true
+
+## on the floor - or resting on a step's edge (the round foot on a corner reads as a steep wall, not a floor)
+static func _grounded(body: CharacterBody3D) -> bool:
+	if body.is_on_floor(): return true
+	if body.velocity.y > 0.5: return false                             # jumping
+	for i in body.get_slide_collision_count():
+		if body.get_slide_collision(i).get_normal().y > 0.3: return true
+	return false

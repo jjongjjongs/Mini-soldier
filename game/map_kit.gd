@@ -144,7 +144,12 @@ static func _make(o: Array, editor := false) -> Node3D:
 		var inf := info(id)
 		if solid:
 			if String(inf.get("col", "box")) == "shape" and ModelLib.has(id):
-				for g in ModelLib.meshes(mn): (g as MeshInstance3D).create_trimesh_collision()
+				for g in ModelLib.meshes(mn):
+					(g as MeshInstance3D).create_trimesh_collision()
+					# imported maps are often single sheets (no thickness): solid from both sides, or a body that
+					# touches the back face slips in and is wedged there
+					for cs in (g as Node).find_children("*", "CollisionShape3D", true, false):
+						if (cs as CollisionShape3D).shape is ConcavePolygonShape3D: ((cs as CollisionShape3D).shape as ConcavePolygonShape3D).backface_collision = true
 			else:
 				var s: Array = inf.get("size", [1, 1, 1]); var off: Array = inf.get("off", [0, 0])
 				var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bs := BoxShape3D.new()

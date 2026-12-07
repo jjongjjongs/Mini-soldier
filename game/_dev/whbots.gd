@@ -1,0 +1,114 @@
+extends SceneTree
+## bots on an imported game map (.fbx): 모델 불러오기 -> 맵으로 쓰기 -> 개인전 with 5 bots, the player kept out of it.
+## Lists where bots stood still while they wanted to go somewhere (8 s, not fighting) and how often they turned back
+## and forth (stutter: the walking direction flipping within half a second).
+## args: [unit] [clip mode]
+func _initialize() -> void: _run()
+func _run() -> void:
+	var unit := float(OS.get_cmdline_user_args()[0]) if OS.get_cmdline_user_args().size() > 0 else 1.0
+	await process_frame
+	change_scene_to_file("res://Menu.tscn")
+	for i in 30: await process_frame
+	var hub := WorkshopScreen.new(); current_scene.add_child(hub)
+	for i in 5: await process_frame
+	hub._open_editor("model", "")
+	for i in 10: await process_frame
+	var scr: ModelImportScreen = hub.get_child(hub.get_child_count() - 1)
+	var f: Dictionary = ModelLib.scan()[0]
+	await scr._open(f)
+	if OS.get_cmdline_user_args().size() > 1: scr._set["clip"] = OS.get_cmdline_user_args()[1]
+	scr._set["unit"] = unit; scr._apply(); scr._panel(); scr._frame()
+	for i in 6: await process_frame
+	await scr._as_map()
+	for i in 10: await process_frame
+	var me: MapEditor = null
+	for n in current_scene.find_children("*", "MapEditor", true, false): me = n
+	var d: Dictionary = Workshop.get_item(me.ws_id)["data"]
+	var C = root.get_node("Controls")
+	# 개인전 spawns on the warehouse floor and in the yard, as a maker would place them (unit 1.0 coordinates)
+	for sp in [[-38.2, 2.5, -18.9], [25.2, 2.5, -14.9], [-14.4, 2.5, 24.2], [-61.4, 2.5, 3.2], [53.3, 0.5, 34.9], [50.8, 0.5, 23.4]]:
+		d["objs"].append(["sp_ffa", sp[0], sp[1], sp[2], 0.0, 1.0, "", 0])
+	Workshop.save_item("map", "창고 시험", d, me.ws_id)
+	var wid: String = me.ws_id
+	me.queue_free(); hub.queue_free()
+	C.sel_map = wid; C.reset(); C.view_fp = false; C.bot_diff = "reg"
+	MapEditor.test_bots = 5
+	change_scene_to_file("res://Deathmatch.tscn")
+	for i in 60: await process_frame
+	var sc = current_scene; var pl = sc.player
+	pl.set_physics_process(false); pl.global_position = Vector3(0, -300, 0); pl.visible = false
+	var bots: Array = sc._bots
+	# spread over the navmesh (they still fight when they meet: those seconds are left out)
+	var nmap: RID = pl.get_world_3d().navigation_map
+	var reg := NavigationServer3D.map_get_regions(nmap)
+	var home: Vector3 = NavigationServer3D.map_get_closest_point(nmap, bots[0].global_position)
+	if OS.has_environment("CONN"):          # how much of the navmesh is joined together: islands by size
+		for climb in [0.25, 0.5]:
+			if climb != 0.25:
+				var nr: NavigationRegion3D = sc.find_children("*", "NavigationRegion3D", true, false)[0]
+				nr.navigation_mesh.agent_max_climb = climb; nr.bake_navigation_mesh(false)
+				for i in 30: await physics_frame
+				reg = NavigationServer3D.map_get_regions(nmap)
+			var pts := []
+			for i in 160: pts.append(NavigationServer3D.region_get_random_point(reg[0], 1, false))
+			var comp := []; var reps := []
+			for p in pts:
+				var found := -1
+				for ci in reps.size():
+					var path := NavigationServer3D.map_get_path(nmap, reps[ci], p, true)
+					if path.size() and path[path.size() - 1].distance_to(p) < 0.6: found = ci; break
+				if found < 0: reps.append(p); comp.append([p]); found = reps.size() - 1
+				else: comp[found].append(p)
+			var sizes := comp.map(func(c): return c.size()); sizes.sort(); sizes.reverse()
+			print("CONN climb %.2f islands %d sizes %s" % [climb, comp.size(), sizes.slice(0, 12)])
+			for c in comp:
+				if c.size() >= 8: print("   island n=%d e.g. %s" % [c.size(), c.slice(0, 4).map(func(q): return (q as Vector3).snapped(Vector3.ONE * 0.1))])
+		quit(); return
+	for b in (bots if OS.has_environment("SPREAD") else []):
+		var rp := home
+		for k in 40:        # (only the part of the map joined to the spawns: not a shelf top nobody can get onto)
+			var c := NavigationServer3D.region_get_random_point(reg[0], 1, false)
+			var path := NavigationServer3D.map_get_path(nmap, home, c, true)
+			if path.size() and path[path.size() - 1].distance_to(c) < 0.6: rp = c; break
+		b.global_position = rp + Vector3(0, 0.3, 0); b.velocity = Vector3.ZERO
+	print("SPREAD ", bots.map(func(b): return (b.global_position as Vector3).snapped(Vector3.ONE * 0.1)))
+	var hist := {}; var stuck := {}; var flips := 0; var walk := 0.0; var still := 0.0; var tele := 0
+	var prevdir := {}; var prevpos := {}; var tally := {"dead": 0.0, "fight": 0.0, "nogoal": 0.0, "stand": 0.0, "walk": 0.0, "air": 0.0}
+	var flip_at := {}
+	var secs := int(OS.get_environment("SECS")) if OS.has_environment("SECS") else 60
+	for step in secs * 4:
+		for i in 15: await physics_frame
+		for b in bots:
+			if not b.alive: tally["dead"] += 0.25; hist.erase(b); prevdir.erase(b); continue
+			if b._engaged(): tally["fight"] += 0.25; hist.erase(b); prevdir.erase(b); continue
+			if not b.is_on_floor(): tally["air"] += 0.25
+			if b._goal == Vector3.INF: tally["nogoal"] += 0.25
+			elif Vector2(b.velocity.x, b.velocity.z).length() < 0.5: tally["stand"] += 0.25
+			else: tally["walk"] += 0.25
+			var p: Vector3 = b.global_position
+			if prevpos.has(b) and (prevpos[b] as Vector3).distance_to(p) > 2.5: tele += 1     # (unstick: put onto its path)
+			prevpos[b] = p
+			var v := Vector2(b.velocity.x, b.velocity.z)
+			if v.length() > 0.5:
+				walk += 0.25
+				if prevdir.has(b) and (prevdir[b] as Vector2).dot(v.normalized()) < -0.3:
+					flips += 1
+					var fk := "%d,%d,%d" % [int(p.x / 3), int(p.y / 2), int(p.z / 3)]
+					flip_at[fk] = int(flip_at.get(fk, 0)) + 1
+				prevdir[b] = v.normalized()
+			var h: Array = hist.get(b, []); h.append(p)
+			if h.size() > 32: h.pop_front()
+			hist[b] = h
+			var goal: Vector3 = b._goal
+			if goal != Vector3.INF and Vector2(goal.x - p.x, goal.z - p.z).length() > 2.5 and (h[0] as Vector3).distance_to(p) < 1.5 and h.size() == 32:
+				still += 0.25
+				var key := "%d,%d,%d" % [int(p.x / 3), int(p.y / 2), int(p.z / 3)]
+				if not stuck.has(key): stuck[key] = [p.snapped(Vector3.ONE * 0.1), "goal", goal.snapped(Vector3.ONE * 0.1), "next", b._agent.get_next_path_position().snapped(Vector3.ONE * 0.1), "fin", b._agent.is_navigation_finished(), "reach", b._agent.is_target_reachable()]
+	print("WALK %.0f s  STILL(8s+) %.0f s  FLIPS %d  TELEPORTS %d" % [walk, still, flips, tele])
+	print("TALLY ", tally)
+	var fl := flip_at.keys(); fl.sort_custom(func(a, b): return flip_at[a] > flip_at[b])
+	print("FLIP spots (cell 3x2x3 m): ", fl.slice(0, 10).map(func(k): return "%s x%d" % [k, flip_at[k]]))
+	print("STUCK spots %d" % stuck.size())
+	for k in stuck: print("  ", stuck[k])
+	Workshop.remove(wid)
+	quit()

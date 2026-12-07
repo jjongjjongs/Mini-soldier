@@ -94,6 +94,7 @@ func _build() -> void:
 		if far and starts.size() < 8: starts.append(q)
 	if starts.is_empty(): starts.append(Vector3.ZERO)
 	var kept := []
+	var rej := {"unreach": 0, "walk": 0}
 	for it in 4:
 		var added := 0
 		var seen := 0
@@ -102,9 +103,9 @@ func _build() -> void:
 			seen += 1
 			if seen % 25 == 0: await get_tree().physics_frame
 			if c in kept: continue
-			if not _reachable(map, starts, c["a"]): continue
+			if not _reachable(map, starts, c["a"]): rej["unreach"] += 1; continue
 			var direct := _plen(map, c["a"], c["b"])
-			if direct < ENTER_COST + 4.0: continue        # a fine walking way already: no jump here
+			if direct < ENTER_COST + 4.0: rej["walk"] += 1; continue        # a fine walking way already: no jump here
 			if _near_kept(kept, c): continue
 			add_link(holder, c["a"], c["b"], c["kind"])
 			kept.append(c); added += 1; count[c["kind"]] += 1
@@ -112,7 +113,8 @@ func _build() -> void:
 		await get_tree().physics_frame; await get_tree().physics_frame
 		if added == 0: break
 	done = true
-	print("JUMP LINKS up %d down %d (of %d candidates, %d edges, %d regions) in %.1f s" % [count["up"], count["down"], cands.size(), edges.size(), regions.size(), (Time.get_ticks_msec() - t0) / 1000.0])
+	print("JUMP LINKS up %d down %d (of %d candidates, %d edges, %d regions) in %.1f s %s" % [count["up"], count["down"], cands.size(), edges.size(), regions.size(), (Time.get_ticks_msec() - t0) / 1000.0, rej])
+	if OS.has_environment("JLDBG"): print("   starts ", starts, " cands ", cands.slice(0, 12).map(func(c): return [c["kind"], (c["a"] as Vector3).snapped(Vector3.ONE * 0.1), (c["b"] as Vector3).snapped(Vector3.ONE * 0.1)]))
 
 ## what is just past the edge point p in direction o (flat): a ledge to jump onto, a drop to take, or nothing
 func _probe(space: PhysicsDirectSpaceState3D, map: RID, p: Vector3, o: Vector3) -> Dictionary:

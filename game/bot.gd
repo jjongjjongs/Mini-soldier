@@ -174,6 +174,13 @@ func _pick_target() -> Node3D:
 	return best
 
 ## nothing in sight: go where we last saw / heard someone, else roam the map
+var _unreach_t := 0.0
+## how far apart in height a spot and this bot are, both measured on the navmesh (its points float ~0.3-0.5 m over
+## the floor, so a foot height against a navmesh point reads as a step that is not there)
+func _level_gap(p: Vector3) -> float:
+	var map := get_world_3d().navigation_map
+	return absf(NavigationServer3D.map_get_closest_point(map, p).y - NavigationServer3D.map_get_closest_point(map, global_position + Vector3(0, 0.3, 0)).y)
+
 func _wander(delta: float) -> void:
 	if wid == "knife" and _swap_t <= 0.0: _equip(loadout[0])      # fight over: gun back out
 	# quiet moment: careful bots top up the magazine now (and put the main gun back)
@@ -203,7 +210,7 @@ func _wander(delta: float) -> void:
 		_goal = _roam_point(); _via = Vector3.INF
 	var dest := _via if _via != Vector3.INF else _goal
 	var tf := dest - global_position; tf.y = 0.0
-	if tf.length() < 2.0:
+	if tf.length() < 2.0 and (_level_gap(dest) < 0.3 or (_agent.is_navigation_finished() and not _agent.is_target_reachable())):    # (on the right floor too: not under the landing)
 		if _via != Vector3.INF: _via = Vector3.INF
 		else:
 			if _goal_mem != -1: _mem.erase(_goal_mem)   # nobody here any more
@@ -211,6 +218,19 @@ func _wander(delta: float) -> void:
 		velocity.x = 0.0; velocity.z = 0.0
 		return
 	_move_to(dest, tf)
+	# its path ends here but the spot is still far (on a roof / a shelf top the navmesh cannot reach - imported maps):
+	# give it up for another one, instead of pacing back and forth under it
+	if _agent.is_navigation_finished() and not _agent.is_target_reachable():
+		_unreach_t += delta
+		if _unreach_t > 0.6:
+			_unreach_t = 0.0
+			if _via != Vector3.INF: _via = Vector3.INF
+			else:
+				if _goal_mem != -1: _mem.erase(_goal_mem)
+				_goal_mem = -1; _goal = Vector3.INF
+			velocity.x = 0.0; velocity.z = 0.0
+			return
+	else: _unreach_t = 0.0
 	_unstick(delta, dest)
 	var mv := Vector3(velocity.x, 0, velocity.z)
 	if mv.length() > 0.1: look_at(global_position + mv, Vector3.UP)
@@ -609,7 +629,10 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0.0; velocity.z = 0.0
 	elif objective != Vector3.INF:
 		var tf := objective - global_position; tf.y = 0.0
-		if tf.length() > 1.4 and not (tf.length() < 3.0 and _agent.is_navigation_finished()):   # (a prop on the spot: close enough)
+		var dy := _level_gap(objective) if tf.length() < 3.0 else 0.0     # (under / beside a balcony or stair top is not there yet)
+		var fin := _agent.is_navigation_finished()
+		var cut := fin and not _agent.is_target_reachable()        # (its path ends here: the spot itself cannot be reached)
+		if not ((tf.length() < 1.4 and (dy < 0.3 or cut)) or (tf.length() < 3.0 and fin and (dy < 0.3 or cut))):   # (a prop on the spot: close enough)
 			var dest := objective
 			holding = false
 			while _obj_i < obj_route.size() - 2:                  # a given way there (bomb: attackers split over the routes to the site)
@@ -867,7 +890,12 @@ func _move_to(dest: Vector3, to_flat: Vector3) -> void:
 	var dir := next - global_position
 	dir.y = 0.0
 	if dir.length() < 0.15:
-		dir = to_flat
+		# the path point is right over / under us (the top of a flight, a ledge): head for the one after it - straight
+		# at the goal turned it back and forth on the spot - and hop if the point is a step up
+		var path := _agent.get_current_navigation_path(); var pi := _agent.get_current_navigation_path_index()
+		if pi + 1 < path.size(): dir = path[pi + 1] - global_position; dir.y = 0.0
+		if dir.length() < 0.15: dir = to_flat
+		if _level_gap(next) > 0.45 and next.y > global_position.y and is_on_floor() and _jump.is_empty() and test_move(global_transform, Vector3(next.x - global_position.x, 0, next.z - global_position.z).limit_length(0.3) + (to_flat.normalized() * 0.3 if to_flat.length() > 0.1 else Vector3.ZERO)): velocity.y = JUMP_V
 	if dir.length() > 0.05:
 		dir = dir.normalized()
 		velocity.x = dir.x * _speed()
