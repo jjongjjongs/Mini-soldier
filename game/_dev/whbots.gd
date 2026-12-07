@@ -17,7 +17,18 @@ func _run() -> void:
 	var f: Dictionary = ModelLib.scan()[0]
 	await scr._open(f)
 	if OS.get_cmdline_user_args().size() > 1: scr._set["clip"] = OS.get_cmdline_user_args()[1]
-	scr._set["unit"] = unit; scr._apply(); scr._panel(); scr._frame()
+	scr._set["unit"] = unit
+	var k_sc := 1.0                       # HEIGHT=19 (the 높이 the maker set): the spawns below are for 원본(m), scaled along
+	if OS.has_environment("HEIGHT"):
+		var raw := ModelLib.aabb(scr._res["node"])
+		var b0: AABB = ModelLib.fit(raw, scr._set) * raw
+		scr._set["height"] = float(OS.get_environment("HEIGHT"))
+		var b1: AABB = ModelLib.fit(raw, scr._set) * raw
+		var h0 := b0.size.y; var h1 := b1.size.y
+		print("BOX ", b0, " -> ", b1)
+		k_sc = h1 / h0 if h0 > 0.0 else 1.0
+		print("HEIGHT %.1f -> %.1f  scale %.3f" % [h0, h1, k_sc])
+	scr._apply(); scr._panel(); scr._frame()
 	for i in 6: await process_frame
 	await scr._as_map()
 	for i in 10: await process_frame
@@ -31,7 +42,7 @@ func _run() -> void:
 	for sp in ([[-38.2, 2.5, -18.9], [-61.4, 2.5, 3.2], [25.2, 2.5, -14.9], [16.8, 2.5, 22.5]] if tdm else [[-38.2, 2.5, -18.9], [25.2, 2.5, -14.9], [-14.4, 2.5, 24.2], [-61.4, 2.5, 3.2], [53.3, 0.5, 34.9], [50.8, 0.5, 23.4]]):
 		var k := "sp_ffa"
 		if tdm: k = "sp_red" if sp[0] < 0 else "sp_blue"
-		d["objs"].append([k, sp[0], sp[1], sp[2], 0.0, 1.0, "", 0])
+		d["objs"].append([k, sp[0] * k_sc, sp[1] * k_sc, sp[2] * k_sc, 0.0, 1.0, "", 0])
 	Workshop.save_item("map", "창고 시험", d, me.ws_id)
 	var wid: String = me.ws_id
 	me.queue_free(); hub.queue_free()
@@ -42,6 +53,8 @@ func _run() -> void:
 	var sc = current_scene; var pl = sc.player
 	pl.set_physics_process(false); pl.global_position = Vector3(0, -300, 0); pl.visible = false
 	var bots: Array = sc._bots
+	if tdm: print("SPAWNS red ", sc._red_spawns, " blue ", sc._blue_spawns)
+	print("MARKERS ", d["objs"].filter(func(o): return String(o[0]).begins_with("sp_")))
 	if OS.has_environment("LOOK"):        # look at given spots: "x,y,z,tx,tz;..." -> screenshots + what blocks a walk toward t
 		pl.set_physics_process(true); pl.visible = true
 		for b in bots: b.set_physics_process(false); b.global_position = Vector3(0, -300, 0)
@@ -137,9 +150,11 @@ func _run() -> void:
 	var hist := {}; var stuck := {}; var flips := 0; var walk := 0.0; var still := 0.0; var tele := 0
 	var prevdir := {}; var prevpos := {}; var tally := {"dead": 0.0, "fight": 0.0, "nogoal": 0.0, "stand": 0.0, "walk": 0.0, "air": 0.0}
 	var flip_at := {}
+	var trace := {}                   # STUCKDBG: a bot that stands still, step by step (4 s)
 	var secs := int(OS.get_environment("SECS")) if OS.has_environment("SECS") else 60
 	for step in secs * 4:
 		for i in 15: await physics_frame
+		if paused: print("MATCH OVER at %.0f s" % (step / 4.0)); break
 		if OS.has_environment("SHOTDIR") and step in [100, 200, 300]:      # a look over a bot's shoulder (real match)
 			var al: Array = bots.filter(func(o): return o.alive)
 			if not al.is_empty():
@@ -149,8 +164,13 @@ func _run() -> void:
 				for i in 4: await process_frame
 				root.get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOTDIR").path_join("wh_tdm_%d.png" % step))
 				pl.global_position = Vector3(0, -300, 0); pl.visible = false
+		for b in trace.keys():
+			if trace[b] <= 0 or not b.alive: continue
+			trace[b] -= 1
+			var pth: PackedVector3Array = b._agent.get_current_navigation_path(); var pi: int = b._agent.get_current_navigation_path_index()
+			print("  TRACE %s pos %s vel %s next %s pi %d/%d tgt %s goal %s side %.2f tries %d fight %s jump %s floor %s paused %s ts %.2f pp %s" % [b.name, b.global_position.snapped(Vector3.ONE * 0.01), Vector2(b.velocity.x, b.velocity.z).snapped(Vector2.ONE * 0.1), b._agent.get_next_path_position().snapped(Vector3.ONE * 0.01), pi, pth.size(), b._agent.target_position.snapped(Vector3.ONE * 0.1), b._goal.snapped(Vector3.ONE * 0.1), b._side_t, b._tries, b._engaged(), b._jump.size(), b.is_on_floor(), paused, Engine.time_scale, b.is_physics_processing()])
 		for b in bots:
-			if not b.alive: tally["dead"] += 0.25; hist.erase(b); prevdir.erase(b); continue
+			if not b.alive: tally["dead"] += 0.25; hist.erase(b); prevdir.erase(b); prevpos.erase(b); continue
 			if b._engaged():
 				tally["fight"] += 0.25
 				# in a fight with no line of fire and not getting anywhere: pressed against something (a cover spot
@@ -171,7 +191,9 @@ func _run() -> void:
 					if o != b and o.alive and o.team == b.team and (o.global_position as Vector3).distance_to(b.global_position) < 1.1:
 						tally["jam"] = float(tally.get("jam", 0.0)) + 0.25; break
 			var p: Vector3 = b.global_position
-			if prevpos.has(b) and (prevpos[b] as Vector3).distance_to(p) > 2.5: tele += 1     # (unstick: put onto its path)
+			if prevpos.has(b) and (prevpos[b] as Vector3).distance_to(p) > 2.5:
+				tele += 1     # (unstick: put onto its path)
+				print("  TELE %s -> %s fell %s" % [(prevpos[b] as Vector3).snapped(Vector3.ONE * 0.1), p.snapped(Vector3.ONE * 0.1), b.velocity.y])
 			prevpos[b] = p
 			var v := Vector2(b.velocity.x, b.velocity.z)
 			if v.length() > 0.5:
@@ -194,8 +216,9 @@ func _run() -> void:
 				for ci in b.get_slide_collision_count():
 					var cc = b.get_slide_collision(ci).get_collider()
 					if cc is CharacterBody3D: by = "BOT " + str(cc.name)
+				if not stuck.has(key) and OS.has_environment("STUCKDBG") and trace.size() < 3: trace[b] = 16
 				if not stuck.has(key): stuck[key] = [by, "route", b.route_i, p.snapped(Vector3.ONE * 0.1), "goal", goal.snapped(Vector3.ONE * 0.1), "next", b._agent.get_next_path_position().snapped(Vector3.ONE * 0.1), "fin", b._agent.is_navigation_finished(), "reach", b._agent.is_target_reachable()]
-	print("WALK %.0f s  STILL(8s+) %.0f s  FLIPS %d  TELEPORTS %d" % [walk, still, flips, tele])
+	print("WALK %.0f s  STILL(8s+) %.0f s  FLIPS %d  TELEPORTS %d  (unstick warps %d)" % [walk, still, flips, tele, BotPlayer.warps])
 	print("TALLY ", tally)
 	var fl := flip_at.keys(); fl.sort_custom(func(a, b): return flip_at[a] > flip_at[b])
 	print("FLIP spots (cell 3x2x3 m): ", fl.slice(0, 10).map(func(k): return "%s x%d" % [k, flip_at[k]]))

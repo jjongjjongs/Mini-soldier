@@ -597,6 +597,7 @@ func respawn_at(pos: Vector3) -> void:
 	visible = true
 	_target = null
 	_mem.clear(); _goal = Vector3.INF; _goal_mem = -1; _via = Vector3.INF
+	_wedge_t = 0.0; _wedge_from = pos; _wedge_left = -1.0; _tries = 0     # (the stuck check starts over from here)
 	_pick_lane()
 	_cover = Vector3.INF; _peek = Vector3.INF; _cover_for = null; _retreated = false; _retreat_t = 0.0; _hits_here = 0
 	_burst = 0
@@ -738,6 +739,7 @@ var _wedge_t := 0.0
 var _wedge_from := Vector3.ZERO
 var _tries := 0
 var _wedge_left := -1.0
+static var warps := 0                               # (unstick puts onto its path: counted for the tests)
 var _wedge_goal := Vector3.INF
 ## metres of its current path still to walk (-1: no path)
 func _path_left() -> float:
@@ -759,7 +761,10 @@ func _unstick(delta: float, dest := Vector3.INF) -> void:
 		if left >= 0.0 and _wedge_left >= 0.0 and _wedge_left - left > -1.0 and _wedge_goal == _agent.target_position:
 			gain = maxf(gain, _wedge_left - left)
 		if goal == Vector3.INF: goal = global_position - transform.basis.z * 3.0
-		if (gain < 1.6 or global_position.distance_to(_wedge_from) < 1.2) and absf(global_position.y - _wedge_from.y) < 0.8:
+		# stuck = hardly got anywhere in 2 s (pressed into something, or going round in a small circle). A bot that
+		# covered metres is not stuck even when the straight line to its goal grew (a new goal, a detour, just respawned)
+		var moved := Vector2(global_position.x - _wedge_from.x, global_position.z - _wedge_from.z).length()
+		if (moved < 1.2 or (gain < 1.6 and moved < 2.5)) and absf(global_position.y - _wedge_from.y) < 0.8:
 			_tries += 1
 			if _tries == 1:
 				_agent.target_position = global_position; _agent.target_position = goal   # fresh path
@@ -777,7 +782,12 @@ func _unstick(delta: float, dest := Vector3.INF) -> void:
 					to = NavigationServer3D.map_get_closest_point(map, global_position + (goal - global_position).normalized() * 2.0)
 				# never across a wall / a shut door / glass: only a spot it could walk to in a straight line (else it
 				# keeps its place, backs off and plans again)
-				if _clear_to(to): global_position = to + Vector3(0, 0.3, 0); velocity = Vector3.ZERO
+				# (a 2 m jump in front of the player looks like a glitch: in sight it backs off and plans again instead)
+				if not _in_view() and _clear_to(to):
+					if OS.has_environment("WARPDBG"):
+						var mates := get_tree().get_nodes_in_group("bots").filter(func(o): return o != self and o.alive and (o.global_position as Vector3).distance_to(global_position) < 1.5).size()
+						print("  WARP from %s to %s goal %s gain %.2f moved %.2f mates<1.5m %d floor %s fight %s" % [global_position.snapped(Vector3.ONE * 0.1), to.snapped(Vector3.ONE * 0.1), goal.snapped(Vector3.ONE * 0.1), gain, global_position.distance_to(_wedge_from), mates, is_on_floor(), _engaged()])
+					global_position = to + Vector3(0, 0.3, 0); velocity = Vector3.ZERO; warps += 1
 				else:
 					_side_dir = (global_position - goal).normalized(); _side_dir.y = 0.0; _side_t = 0.6
 					_agent.target_position = global_position; _agent.target_position = goal
@@ -897,6 +907,18 @@ func _face_post(delta: float) -> void:
 		rotation.y = rotate_toward(rotation.y, want, deg_to_rad(240.0) * delta)
 
 ## nothing solid (wall, door leaf, glass) between here and `to` at knee and chest height
+## on the player's screen (inside the camera's view, nothing solid between): no sudden moves then
+func _in_view() -> bool:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return false
+	var p := global_position + Vector3(0, 1.0, 0)
+	if not cam.is_position_in_frustum(p) or cam.global_position.distance_to(p) > 60.0: return false
+	var q := PhysicsRayQueryParameters3D.create(cam.global_position, p); q.collision_mask = 1
+	var ex: Array[RID] = [get_rid()]
+	for c in get_tree().get_nodes_in_group("combatant"): if c is CollisionObject3D: ex.append((c as CollisionObject3D).get_rid())
+	q.exclude = ex
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
 func _clear_to(to: Vector3) -> bool:
 	var space := get_world_3d().direct_space_state
 	var ex: Array[RID] = [get_rid()]
