@@ -199,7 +199,7 @@ static func overview(d: Dictionary) -> ImageTexture:
 			if MapGround.inside(d, px / OVPX - S * 0.5, py / OVPX - S * 0.5): img.fill_rect(Rect2i(px, py, 2, 2), fl)
 	for o in d.get("objs", []):
 		var id := String(o[0])
-		var inf := MapKit.info(id)
+		var inf := MapKit.box(o) if not MapKit.info(id).is_empty() else {}
 		if inf.is_empty(): continue
 		var sz: Array = inf["size"]
 		var k := float(o[5]); var SS := MapKit.stretch_of(o) if MapKit.can_stretch(id) else Vector3.ONE
@@ -231,7 +231,7 @@ static func card_rects(d: Dictionary) -> Array:
 			gx += g
 		gy += g
 	for o in d.get("objs", []):
-		var inf := MapKit.info(String(o[0]))
+		var inf := MapKit.box(o) if not MapKit.info(String(o[0])).is_empty() else {}
 		if inf.is_empty() or String(o[0]).begins_with("floor"): continue
 		var sz: Array = inf["size"]; var k := float(o[5])
 		var rot := int(round(float(o[4]) / 90.0)) % 2 != 0

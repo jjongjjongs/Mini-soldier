@@ -3,7 +3,7 @@ class_name MapKit
 ## map's own builders) + markers for spawns / bomb sites. A placed object is [id, x, y, z, yaw°, scale, "#colour" or "", solid].
 
 const DIR := "res://assets/mapkit/"
-const CATS := ["전체", "건물", "벽·담", "문", "차량", "엄폐물", "소품", "실내", "자연", "바닥·도로", "지형", "점프맵", "학교", "산사", "도시", "다리", "훈련", "군사기지", "산업", "항구", "시골", "조명", "내 모델", "게임"]
+const CATS := ["전체", "블록", "건물", "벽·담", "문", "차량", "엄폐물", "소품", "실내", "자연", "바닥·도로", "지형", "점프맵", "학교", "산사", "도시", "다리", "훈련", "군사기지", "산업", "항구", "시골", "조명", "내 모델", "게임"]
 ## markers (category 게임): not models - flat discs / letters in the editor, data in the game
 const MARKERS := {
 	"sp_red": {"name": "레드 스폰", "cat": "게임", "col": Color(0.95, 0.35, 0.3), "size": [1.2, 0.1, 1.2]},
@@ -46,11 +46,16 @@ static func meta() -> Dictionary:
 		_meta = JSON.parse_string(FileAccess.get_file_as_string(DIR + "mapkit.json"))
 		for k in MARKERS: _meta[k] = MARKERS[k]
 		for k in JumpPiece.CODE: _meta[k] = JumpPiece.CODE[k]
+		for k in Block.CODE: _meta[k] = Block.CODE[k]
 	return _meta
 
 static func info(id: String) -> Dictionary:
 	if ModelLib.is_model(id): return ModelLib.metas().get(id, {})
 	return meta().get(id, {})
+## size / off / ymin of a placed object's box: the catalogue's, or a 블록's own corners
+static func box(o: Array) -> Dictionary:
+	if Block.is_block(String(o[0])): return Block.box(o)
+	return info(String(o[0]))
 static func is_marker(id: String) -> bool: return id.begins_with("sp_") or id.begins_with("site_")
 
 static func ids(cat: String) -> Array:
@@ -72,7 +77,7 @@ static func stretch_of(o: Array) -> Vector3:
 ## not the pieces with working parts (doors, panes, ladders, jump pads) or the spawn / site markers
 static func can_stretch(id: String) -> bool:
 	var inf := info(id)
-	return not (is_marker(id) or JumpPiece.is_code(id) or id == "ladder" or inf.has("door") or inf.has("glass") or inf.has("ladders"))
+	return not (is_marker(id) or JumpPiece.is_code(id) or Block.is_block(id) or id == "ladder" or inf.has("door") or inf.has("glass") or inf.has("ladders"))
 
 ## one placed object as a node: the model (+ colliders when solid) or a marker; a stretched piece is scaled inside a
 ## "Stretch" node and its colliders are rebuilt unscaled (physics shapes do not take a squashed scale)
@@ -128,6 +133,9 @@ static func _make(o: Array, editor := false) -> Node3D:
 		return root
 	if JumpPiece.is_code(id):
 		root.add_child(JumpPiece.new().setup(o, editor))
+		return root
+	if Block.is_block(id):
+		root.add_child(Block.build(o, solid, mode))
 		return root
 	if id == "zone_gate":
 		root.add_child(_zone_gate(o, solid))
@@ -266,7 +274,7 @@ static func basis_of(o: Array) -> Basis:
 	return Basis.from_euler(Vector3(deg_to_rad(float(o[10]) if o.size() > 10 else 0.0), deg_to_rad(float(o[4])), deg_to_rad(float(o[11]) if o.size() > 11 else 0.0)))
 
 static func lowest(o: Array) -> float:
-	var inf := info(String(o[0])); var s: Array = inf.get("size", [1, 1, 1]); var off: Array = inf.get("off", [0, 0])
+	var inf := box(o); var s: Array = inf.get("size", [1, 1, 1]); var off: Array = inf.get("off", [0, 0])
 	var y0 := float(inf.get("ymin", 0.0)); var k := float(o[5]); var b := basis_of(o); var S := stretch_of(o) if can_stretch(String(o[0])) else Vector3.ONE
 	var lo := 1e9
 	for cx in [-0.5, 0.5]:

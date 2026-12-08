@@ -176,7 +176,7 @@ func _obb(i: int) -> Array:              # [centre, basis (rotation), half size]
 	return _obb_of(_d["objs"][i])
 
 func _obb_of(o: Array) -> Array:
-	var inf := MapKit.info(String(o[0]))
+	var inf := MapKit.box(o)
 	var s: Array = inf.get("size", [1, 1, 1]); var off: Array = inf.get("off", [0, 0])
 	if String(o[0]) == "ladder": s = [0.7, MapKit.ladder_len(o) + 0.9, 0.6]
 	var k := float(o[5])
@@ -196,8 +196,8 @@ func _update_sel() -> void:
 		if _sel < 0: _grp = []
 		elif not (_sel in _grp): _grp = [_sel]
 	_update_wires()
-	_selbox.visible = _sel >= 0
-	_sel_lbl.visible = _sel >= 0
+	_selbox.visible = _sel >= 0 and not _bk_on
+	_sel_lbl.visible = _sel >= 0 and not _bk_on
 	if _sel >= 0:
 		var ob := _obb(_sel)
 		_selbox.global_transform = Transform3D((ob[1] as Basis) * Basis.from_scale(ob[2] * 2.0 + Vector3.ONE * 0.1), ob[0])   # (scaled along the piece's own axes)
@@ -207,6 +207,7 @@ func _update_sel() -> void:
 		_sel_lbl.global_position = (ob[0] as Vector3) + Vector3(0, (ob[2] as Vector3).y + 0.8, 0)
 	if is_inside_tree() and _right: _panel_right()
 	if _sel != _st_sel: _st_mode = false; _st_sel = _sel
+	if _bk_on and (_sel != _bk_i or _sel >= _d["objs"].size() or not Block.is_block(String(_d["objs"][_sel][0]))): _bk_exit()
 	if _group(): _st_mode = false
 	_grp_draw()
 	if _gz_mode == "" and _press_obj < 0: _ovl_scan()
@@ -454,7 +455,8 @@ func _press(p: Vector2, down: bool) -> void:
 		return
 	if not down and _gz_mode != "":                  # a handle was being dragged: done (no tap-select on release)
 		var was := _gz_mode
-		_gz_mode = ""; _gz_tip = ""; _press_obj = -1
+		_gz_mode = ""; _gz_tip = ""; _press_obj = -1; _bk_p0 = []
+		if was.begins_with("b"): _bk_fill()
 		if was.length() == 2 and _sel >= 0: _refresh_obj(_sel, true)      # (the colliders, at the new size)
 		_menu_place(); _gz.queue_redraw()
 		if was != "free" or _moved: return
@@ -462,7 +464,8 @@ func _press(p: Vector2, down: bool) -> void:
 		_press_pos = p; _moved = false
 		var gh := _gz_hit(p)
 		if gh != "":
-			_gz_mode = gh; _gz_p0 = p; _push_undo()
+			_gz_mode = gh; _gz_p0 = p
+			if not (gh.begins_with("bs") or gh.begins_with("bf")): _push_undo()
 			_gz_o0 = (_d["objs"][_sel] as Array).duplicate()
 			if gh.length() == 2:                             # 늘리기: make room for o[14..16], scale the model live inside "Stretch"
 				var o2: Array = _d["objs"][_sel]
@@ -480,7 +483,7 @@ func _press(p: Vector2, down: bool) -> void:
 				var hf = _ground_hit(p, _drag_start_obj.y); _drag_hit0 = hf if hf != null else _drag_start_obj
 			_menu.visible = false
 			return
-		_press_obj = _pick(p) if _sel >= 0 and not _locked(_sel) else -1
+		_press_obj = _pick(p) if _sel >= 0 and not _locked(_sel) and not _bk_on else -1
 		if _press_obj != _sel and not (_group() and _press_obj in _grp): _press_obj = -1    # only the selection follows a drag
 		_grp_snap()
 		if _press_obj >= 0:
@@ -503,7 +506,8 @@ func _press(p: Vector2, down: bool) -> void:
 				if _taps(_arm): _put_obj(_arm, h)
 				else: _put_marker_asking(_arm, h)
 		elif not _moved and _touch.size() <= 1:              # a tap: select (or deselect)
-			_tap_select(p)
+			if _bk_on: _bk_tap(p)
+			else: _tap_select(p)
 		if _moved and _press_obj >= 0 and _press_obj < _d["objs"].size() and String(_d["objs"][_press_obj][0]).begins_with("sp_"):
 			if not _fit_marker(_press_obj):                         # a dragged spawn settles where a soldier fits, else back
 				var o: Array = _d["objs"][_press_obj]; o[1] = _drag_start_obj.x; o[2] = _drag_start_obj.y; o[3] = _drag_start_obj.z
@@ -644,6 +648,7 @@ func _gz_kinds() -> Array:
 
 func _gz_hit(p: Vector2) -> String:
 	if _sel < 0 or _locked(_sel) or _cam == null or _placing(): return ""
+	if _bk_on: return _bk_hit(p)
 	if _stretching():
 		var fp := _face_pts(); var best := ""; var bd := GZ_R * 1.3
 		for k in fp:
@@ -661,6 +666,7 @@ func _gz_hit(p: Vector2) -> String:
 	return ""
 
 func _gz_drag(p: Vector2) -> void:
+	if _gz_mode.begins_with("b"): _bk_drag(p); return
 	var o: Array = _d["objs"][_sel]
 	var g := _gz_geo(); var c2 := _G(g["c"])
 	if _gz_mode.length() == 2:
@@ -732,6 +738,7 @@ func _st_drag(p: Vector2) -> void:
 
 func _gz_draw() -> void:
 	if _sel < 0 or _cam == null or _sel >= _d["objs"].size(): return
+	if _bk_on: _bk_draw(); return
 	var g := _gz_geo(); var kinds := _gz_kinds(); var lock := _locked(_sel)
 	if lock or _placing(): return
 	if _stretching():
@@ -799,7 +806,7 @@ func _menu_build() -> void:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); _menu.add_child(v)
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 6); v.add_child(row)
 	_menu_cols = HBoxContainer.new(); _menu_cols.add_theme_constant_override("separation", 6); _menu_cols.visible = false; v.add_child(_menu_cols)
-	for t in [["cnt", "해제"], ["dup", "복제"], ["copy", "복사"], ["del", "삭제"], ["r90", "90°"], ["sm", "작게"], ["bg", "크게"], ["st", "늘리기"], ["floor", "바닥에"], ["col", "색"], ["hide", "숨기기"], ["tpl", "템플릿으로"], ["lock", "고정"], ["more", "자세히"]]:
+	for t in [["cnt", "해제"], ["dup", "복제"], ["copy", "복사"], ["del", "삭제"], ["r90", "90°"], ["sm", "작게"], ["bg", "크게"], ["st", "늘리기"], ["shape", "모양"], ["floor", "바닥에"], ["col", "색"], ["hide", "숨기기"], ["tpl", "템플릿으로"], ["lock", "고정"], ["more", "자세히"]]:
 		var b := WorkshopScreen.button(t[1], false, 16); b.custom_minimum_size = Vector2(58, 44); b.set_meta("k", t[0]); row.add_child(b)
 		var key: String = t[0]
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _menu_do(key))
@@ -827,12 +834,13 @@ func _menu_do(key: String) -> void:
 		"lock": _setv(13, not _locked(_sel)); _update_sel()
 		"st": _st_mode = not _st_mode; _gz.queue_redraw()
 		"more": _right_open = true; _layout()
+		"shape": _bk_enter(); return
 	_menu_place()
 
 ## show / hide / move the menu: over the selection, kept on screen; a locked piece offers only 풀기 · 자세히
 func _menu_place() -> void:
 	if _menu == null: return
-	var show: bool = _sel >= 0 and _gz_mode == "" and not _placing() and _cam != null and _sel < (_d["objs"] as Array).size()
+	var show: bool = _sel >= 0 and _gz_mode == "" and not _placing() and _cam != null and _sel < (_d["objs"] as Array).size() and not _bk_on
 	_menu.visible = show
 	if not show: _menu_cols.visible = false; _gz.queue_redraw(); return
 	var o: Array = _d["objs"][_sel]
@@ -847,6 +855,7 @@ func _menu_place() -> void:
 			b.visible = b.visible and MapKit.can_stretch(String(o[0]))
 			if not b.has_meta("on") or b.get_meta("on") != _st_mode: _style_on(b as Button, _st_mode); b.set_meta("on", _st_mode)
 		if k == "lock": (b as Button).text = "고정 풀기" if lock else "고정"
+		if k == "shape": b.visible = not lock and not grp and Block.is_block(String(o[0]))
 	if lock: _menu_cols.visible = false
 	_menu.reset_size()
 	var top := _G(_gz_geo()["top"])
@@ -888,6 +897,7 @@ func add_obj(id: String) -> void:
 	var o := [id, snappedf(p.x, 0.5), 0.0, snappedf(p.z, 0.5), 0.0, 1.0, "", MapKit.default_mode(id)]
 	if id == "ladder": o += [0.0, 0.0, 0.0, 0.0, 3.0]               # (length 3 m)
 	o += JumpPiece.extra(id)                                         # (moving / turning pieces: their settings, o[8..12])
+	o += Block.extra(id)                                             # (블록: its corners and face materials, o[8..18])
 	if MapKit.is_marker(id): o[2] = _top_at(float(o[1]), float(o[3]))   # on the roof / deck / hill below
 	_d["objs"].append(o)
 	_nodes.append(_mk(o))
@@ -908,6 +918,7 @@ func _put_obj(id: String, at: Vector3) -> void:
 	if _grid: x = round(at.x); z = round(at.z)
 	var o := [id, x, snappedf(maxf(at.y, 0.0), 0.05), z, 0.0, 1.0, "", MapKit.default_mode(id)]
 	o += JumpPiece.extra(id)
+	o += Block.extra(id)
 	_note_recent(id)
 	_d["objs"].append(o)
 	_nodes.append(_mk(o))
@@ -1024,7 +1035,7 @@ func _layout() -> void:
 	if _right_panel: _right_panel.visible = _right_open
 	if _rt_btn: _rt_btn.text = "설정 ▶" if _right_open else "설정 ◀"
 	var rgap := 292.0 if _right_open else 12.0
-	_drawer.visible = _drawer_open
+	_drawer.visible = _drawer_open and not _bk_on
 	WorkshopScreen.fit(_drawer, Vector2(0, 720 - DRAWER_H), Vector2(1280 - rgap, DRAWER_H), "stretch")
 	await get_tree().process_frame
 	var w := _drawer.size.x
@@ -2051,7 +2062,7 @@ static func overlaps(objs: Array) -> Array:
 	return out
 
 static func _obb_static(o: Array) -> Array:
-	var inf := MapKit.info(String(o[0]))
+	var inf := MapKit.box(o)
 	var s: Array = inf.get("size", [1, 1, 1]); var off: Array = inf.get("off", [0, 0])
 	var k := float(o[5]); var b := MapKit.basis_of(o)
 	var S := MapKit.stretch_of(o) if MapKit.can_stretch(String(o[0])) else Vector3.ONE
@@ -2151,3 +2162,344 @@ func _build_ext_ui() -> void:
 	_hid_btn = WorkshopScreen.button("숨김", false, 14); _hid_btn.size = Vector2(200, 34); add_child(_hid_btn); _hid_btn.visible = false
 	_hid_btn.pressed.connect(func() -> void: Sfx.play("ui"); _show_all())
 	_paste_ui()
+
+# ---------------------------------------------------------------- 블록 모양 편집 (custom blocks: move the corners)
+var _bk_on := false
+var _bk_i := -1
+var _bk_tab := "edge"               # edge 모서리 · vert 꼭짓점 · num 숫자 · mat 재질
+var _bk_pt := -1                    # the chosen corner (꼭짓점)
+var _bk_edge := 2                   # the chosen top edge (모서리): 0 front 1 right 2 back 3 left
+var _bk_faces: Array = [0, 1, 2, 3, 4, 5]
+var _bk_gname := "전체"
+var _bk_p0: Array = []              # the corners when a drag began
+var _bk_bar: PanelContainer
+var _bk_panel: Panel
+var _bk_tabs := {}
+var _bk8_btn: Button
+var _bk_nav: HBoxContainer
+const BK_EDGES := [[4, 5], [5, 6], [6, 7], [7, 4]]
+const BK_EDGE_NAMES := ["앞 모서리", "오른쪽 모서리", "뒤 모서리", "왼쪽 모서리"]
+const BK_ALL_EDGES := [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]]
+
+func _bk8() -> bool: return bool(Profile._d.get("blk8", false))
+func _bk_o() -> Array: return _d["objs"][_bk_i]
+func _bk_w(p: Vector3) -> Vector3:                # a corner (own space) -> world
+	var o := _bk_o()
+	return Vector3(float(o[1]), float(o[2]), float(o[3])) + MapKit.basis_of(o) * (p * float(o[5]))
+
+func _bk_enter() -> void:
+	if _sel < 0 or not Block.is_block(String(_d["objs"][_sel][0])): return
+	if _bk_bar == null: _bk_build()
+	_bk_on = true; _bk_i = _sel; _bk_pt = -1; _st_mode = false
+	_bk_faces = [0, 1, 2, 3, 4, 5]; _bk_gname = "전체"
+	_bk_bar.visible = true; _bk_panel.visible = true; _hint.visible = false
+	if _multi_btn: _multi_btn.visible = false
+	_drawer_tab.visible = false
+	_sel_lbl.visible = false; _selbox.visible = false
+	_layout(); _bk_set_tab(_bk_tab); _menu_place()
+
+func _bk_exit() -> void:
+	if not _bk_on: return
+	_bk_on = false; _bk_i = -1
+	_bk_bar.visible = false; _bk_panel.visible = false; _hint.visible = true
+	if _multi_btn: _multi_btn.visible = true
+	_drawer_tab.visible = true; _sel_lbl.visible = _sel >= 0; _selbox.visible = _sel >= 0
+	_layout(); _menu_place()
+
+func _bk_build() -> void:
+	_bk_bar = PanelContainer.new(); _bk_bar.add_theme_stylebox_override("panel", WorkshopScreen.sb(Color(0.06, 0.07, 0.09, 0.96), ACCENT, 2, 12))
+	_bk_bar.position = Vector2(312, 64); add_child(_bk_bar); _bk_bar.visible = false
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6); _bk_bar.add_child(h)
+	for t in [["edge", "모서리"], ["vert", "꼭짓점"], ["num", "숫자"], ["mat", "재질"]]:
+		var b := WorkshopScreen.button(t[1], false, 17); b.custom_minimum_size = Vector2(78, 46); h.add_child(b)
+		var key: String = t[0]; _bk_tabs[key] = b
+		b.pressed.connect(func() -> void: Sfx.play("ui"); _bk_set_tab(key))
+	var sp := ColorRect.new(); sp.color = Color(0.25, 0.27, 0.3); sp.custom_minimum_size = Vector2(2, 34); sp.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(sp)
+	_bk8_btn = WorkshopScreen.button("점 8개", false, 17); _bk8_btn.custom_minimum_size = Vector2(104, 46); h.add_child(_bk8_btn)
+	_bk8_btn.pressed.connect(func() -> void:
+		Sfx.play("ui"); Profile._d["blk8"] = not _bk8(); Profile.save()
+		if not _bk8() and _bk_pt >= 0 and _bk_pt < 4: _bk_pt = -1
+		_bk_set_tab(_bk_tab))
+	_bk_nav = HBoxContainer.new(); _bk_nav.add_theme_constant_override("separation", 4); h.add_child(_bk_nav)
+	for d in [[-1, "◀"], [1, "▶"]]:
+		var b := WorkshopScreen.button(d[1], false, 17); b.custom_minimum_size = Vector2(48, 46); _bk_nav.add_child(b)
+		var dv: int = d[0]
+		b.pressed.connect(func() -> void: Sfx.play("ui"); _bk_pt = posmod((_bk_pt if _bk_pt >= 0 else 0) + dv, 8); _bk_fill(); _gz.queue_redraw())
+	var ok := WorkshopScreen.button("완료", true, 17); ok.custom_minimum_size = Vector2(78, 46); h.add_child(ok)
+	ok.pressed.connect(func() -> void: Sfx.play("ui"); _bk_exit())
+	_bk_panel = Panel.new(); _bk_panel.add_theme_stylebox_override("panel", WorkshopScreen.sb(Color(0.08, 0.09, 0.11, 0.98), ACCENT, 2, 0))
+	add_child(_bk_panel); _bk_panel.visible = false
+	WorkshopScreen.fit(_bk_panel, Vector2(0, 720 - DRAWER_H), Vector2(1280, DRAWER_H), "stretch")
+
+func _bk_set_tab(t: String) -> void:
+	_bk_tab = t
+	for k in _bk_tabs: _style_on(_bk_tabs[k] as Button, k == t)
+	_style_on(_bk8_btn, _bk8()); _bk8_btn.text = "점 8개 ●" if _bk8() else "점 8개 ○"
+	_bk_nav.visible = _bk8() and t == "vert"
+	if _bk8() and t == "vert" and _bk_pt < 0: _bk_pt = 6
+	_bk_fill(); _gz.queue_redraw()
+
+## the bottom panel: quick shapes (모서리 / 꼭짓점), numbers (숫자) or materials (재질)
+func _bk_fill() -> void:
+	if not _bk_on or _bk_panel == null: return
+	for c in _bk_panel.get_children(): _bk_panel.remove_child(c); c.queue_free()
+	var o := _bk_o()
+	var v := VBoxContainer.new(); v.position = Vector2(16, 10); v.add_theme_constant_override("separation", 8); _bk_panel.add_child(v)
+	var sl := Block.slope(o)
+	var warn := ("경사 %d°" % roundi(sl)) + (" · 너무 가팔라서 걸어 오를 수 없어요 (45° 넘음)" if sl > 45.0 else (" · 걸어 오를 수 있어요" if sl > 1.0 else ""))
+	if Block.concave(o): warn += "\n안으로 오목한 모양: 충돌은 바깥쪽을 감싸요 (오목한 곳은 막혀요)"
+	match _bk_tab:
+		"edge", "vert":
+			v.add_child(WorkshopScreen.label("빠른 모양 (한 번 누르면 바로 바뀌어요)" + ("  ·  고른 점을 화살표로 끌기 · 겹친 점은 ◀ ▶" if _bk8() and _bk_tab == "vert" else ("  ·  노란 모서리를 위아래로 끌기" if _bk_tab == "edge" else "  ·  노란 점을 위아래로 끌기")), 15, MUTED))
+			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); v.add_child(h)
+			for q in [["ramp", "◺  경사로"], ["rev", "◿  반대 경사"], ["side", "⊿  옆 경사"], ["corner", "◸  모서리 경사"], ["flat", "▭  평평하게"], ["reset", "↺  처음 모양"]]:
+				var b := WorkshopScreen.button(q[1], false, 17); b.custom_minimum_size = Vector2(136, 64); h.add_child(b)
+				var k: String = q[0]
+				b.pressed.connect(func() -> void: Sfx.play("ui"); _bk_quick(k))
+			var wl := WorkshopScreen.label(warn, 15, BAD if sl > 45.0 else FG); v.add_child(wl)
+		"num":
+			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 34); v.add_child(h)
+			var ps := Block.pts(o)
+			var c1 := VBoxContainer.new(); c1.add_theme_constant_override("separation", 6); h.add_child(c1)
+			var c2 := VBoxContainer.new(); c2.add_theme_constant_override("separation", 6); h.add_child(c2)
+			var lo := Vector3(1e9, 1e9, 1e9); var hi := -lo
+			for p in ps: lo = lo.min(p); hi = hi.max(p)
+			_bk_num(c1, "가로", hi.x - lo.x, _xstep(), func(x: float) -> void: _bk_size(0, x))
+			_bk_num(c1, "세로", hi.z - lo.z, _xstep(), func(x: float) -> void: _bk_size(2, x))
+			_bk_num(c2, "앞 높이", ((ps[4] as Vector3).y + (ps[5] as Vector3).y) * 0.5, _hstep(), func(x: float) -> void: _bk_heights([4, 5], x))
+			_bk_num(c2, "뒤 높이", ((ps[6] as Vector3).y + (ps[7] as Vector3).y) * 0.5, _hstep(), func(x: float) -> void: _bk_heights([6, 7], x))
+			if _bk8() and _bk_pt >= 0:
+				var c3 := VBoxContainer.new(); c3.add_theme_constant_override("separation", 6); h.add_child(c3)
+				var pp: Vector3 = ps[_bk_pt]
+				for ax in 3:
+					var a: int = ax
+					_bk_num(c3, "점 %d %s" % [_bk_pt + 1, ["좌우", "높이", "앞뒤"][ax]], pp[ax], _hstep() if ax == 1 else _xstep(), func(x: float) -> void: _bk_point_set(_bk_pt, a, x), true)
+			else:
+				var hl := WorkshopScreen.label("꼭짓점 하나씩: 「점 8개」를 켜고\n꼭짓점에서 점을 고르면 여기 나와요", 14, MUTED); h.add_child(hl)
+			var wl := WorkshopScreen.label(warn, 15, BAD if sl > 45.0 else FG); v.add_child(wl)
+		"mat":
+			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h)
+			h.add_child(WorkshopScreen.label("재질 바꿀 곳:", 15, MUTED))
+			var gs: Array = Block.GROUPS.duplicate()
+			if not Block.GROUPS.any(func(g): return g[0] == _bk_gname): gs.append([_bk_gname, _bk_faces])
+			for g in gs:
+				var b := WorkshopScreen.button(g[0], g[0] == _bk_gname, 15); b.custom_minimum_size = Vector2(70, 38); h.add_child(b)
+				var gn: String = g[0]; var gf: Array = g[1]
+				b.pressed.connect(func() -> void: Sfx.play("ui"); _bk_gname = gn; _bk_faces = gf; _bk_fill(); _gz.queue_redraw())
+			h.add_child(WorkshopScreen.label("  또는 블록의 면을 직접 탭", 14, MUTED))
+			var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 8); v.add_child(r)
+			var cur := Block.mats(o)
+			for m in Block.MAT_LIST:
+				var key: String = m[0]
+				var on: bool = _bk_faces.all(func(f): return String(cur[f]) == key)
+				var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(92, 104)
+				for stn in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(stn, WorkshopScreen.sb(CARD, Color(0.37, 0.78, 1.0) if on else LINE, 3 if on else 1, 8))
+				var tr := TextureRect.new(); tr.position = Vector2(8, 6); tr.size = Vector2(76, 64); tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.stretch_mode = TextureRect.STRETCH_SCALE
+				tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				if String(m[2]) != "" and ResourceLoader.exists(String(m[2])): tr.texture = load(String(m[2]))
+				b.add_child(tr)
+				if String(m[2]) == "":
+					var cr := ColorRect.new(); cr.color = m[3]; cr.position = tr.position; cr.size = tr.size; cr.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(cr)
+				var l := WorkshopScreen.label(String(m[1]), 14, FG); l.position = Vector2(0, 74); l.size = Vector2(92, 22); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(l)
+				b.pressed.connect(func() -> void: Sfx.play("ui"); _bk_mat(key))
+				r.add_child(b)
+
+func _bk_num(parent: Control, name: String, val: float, step: float, apply: Callable, signed := false) -> void:
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6); parent.add_child(h)
+	var l := WorkshopScreen.label(name, 16, MUTED); l.custom_minimum_size = Vector2(92 if not signed else 104, 0); h.add_child(l)
+	var mn := WorkshopScreen.button("−", false, 20); mn.custom_minimum_size = Vector2(52, 44); h.add_child(mn)
+	var vl := WorkshopScreen.label(("%+.2f m" if signed else "%.2f m") % val, 18, FG); vl.custom_minimum_size = Vector2(92, 0); vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(vl)
+	var pl := WorkshopScreen.button("+", false, 20); pl.custom_minimum_size = Vector2(52, 44); h.add_child(pl)
+	var st := maxf(step, 0.05)
+	mn.pressed.connect(func() -> void: Sfx.play("ui"); apply.call(snappedf(val - st, 0.01)))
+	pl.pressed.connect(func() -> void: Sfx.play("ui"); apply.call(snappedf(val + st, 0.01)))
+
+func _bk_commit(ps: Array, undo := true) -> void:
+	if undo: _push_undo()
+	var o := _bk_o()
+	while o.size() <= Block.MATS: o.append(Block.extra(String(o[0]))[o.size() - 8])
+	o[Block.PTS] = Block.flat(ps)
+	_refresh_obj(_bk_i, true)
+	_gz.queue_redraw()
+
+func _bk_quick(k: String) -> void:
+	var o := _bk_o(); var ps := Block.pts(o)
+	if k == "reset": _bk_commit(Block.pts([o[0]])); _bk_fill(); return
+	var H := 0.0
+	for i in range(4, 8): H = maxf(H, (ps[i] as Vector3).y - (ps[i - 4] as Vector3).y)
+	if H < 0.1: H = 1.0
+	var up := {"ramp": [6, 7], "rev": [4, 5], "side": [5, 6], "corner": [6], "flat": [4, 5, 6, 7]}[k] as Array
+	for i in range(4, 8): ps[i] = Vector3((ps[i] as Vector3).x, (ps[i - 4] as Vector3).y + (H if i in up else 0.0), (ps[i] as Vector3).z)
+	_bk_commit(ps); _bk_fill()
+
+func _bk_size(ax: int, L: float) -> void:
+	L = clampf(L, 0.2, 60.0)
+	var ps := Block.pts(_bk_o()); var lo := 1e9; var hi := -1e9
+	for p in ps: lo = minf(lo, (p as Vector3)[ax]); hi = maxf(hi, (p as Vector3)[ax])
+	var c := (lo + hi) * 0.5; var k := L / maxf(hi - lo, 0.01)
+	for i in 8: var p: Vector3 = ps[i]; p[ax] = c + (p[ax] - c) * k; ps[i] = p
+	_bk_commit(ps); _bk_fill()
+
+func _bk_heights(ids: Array, y: float) -> void:
+	var ps := Block.pts(_bk_o())
+	for i in ids: ps[i] = Vector3((ps[i] as Vector3).x, clampf(y, (ps[int(i) - 4] as Vector3).y, 30.0), (ps[i] as Vector3).z)
+	_bk_commit(ps); _bk_fill()
+
+func _bk_point_set(i: int, ax: int, x: float) -> void:
+	var ps := Block.pts(_bk_o()); var p: Vector3 = ps[i]; p[ax] = clampf(x, -30.0, 30.0); ps[i] = p
+	_bk_commit(ps); _bk_fill()
+
+func _bk_mat(key: String) -> void:
+	_push_undo()
+	var o := _bk_o()
+	while o.size() <= Block.MATS: o.append(Block.extra(String(o[0]))[o.size() - 8])
+	var m := Block.mats(o)
+	for f in _bk_faces: m[f] = key
+	o[Block.MATS] = m
+	_refresh_obj(_bk_i, true); _bk_fill()
+
+## a tap while shaping: on a face (재질) / a corner (꼭짓점) of this block; another piece leaves shaping and selects it
+func _bk_tap(p: Vector2) -> void:
+	var hs := _picks(p)
+	if hs.is_empty() or int(hs[0][1]) == _bk_i: return
+	_bk_exit(); _tap_select(p)
+
+## the handles: "be:k" a top edge (up / down), "bp:i" a top corner (up / down), "ba:x|y|z" the arrows of the chosen
+## corner (점 8개), "bs:i" choose a corner, "bf:f" choose a face (재질)
+func _bk_hit(p: Vector2) -> String:
+	var ps := Block.pts(_bk_o())
+	match _bk_tab:
+		"edge":
+			var best := -1; var bd := 30.0
+			for k in 4:
+				var e: Array = BK_EDGES[k]
+				var a := _G(_bk_w(ps[e[0]])); var b := _G(_bk_w(ps[e[1]]))
+				var dd := Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p)
+				if dd < bd: bd = dd; best = k
+			if best >= 0: _bk_edge = best; return "be:%d" % best
+		"vert":
+			if _bk8():
+				for i in 8:                                  # (right on a corner: that corner, before any arrow tip near it)
+					if i != _bk_pt and p.distance_to(_G(_bk_w(ps[i]))) < 18.0: _bk_pt = i; _bk_fill(); _gz.queue_redraw(); return "bs:%d" % i
+				if _bk_pt >= 0:
+					var w := _bk_w(ps[_bk_pt])
+					for ax in ["y", "x", "z"]:
+						if p.distance_to(_G(w + _bk_axis(ax) * _bk_alen())) < GZ_R * 1.2: return "ba:" + ax
+				var best := -1; var bd := GZ_R * 1.1
+				for i in 8:
+					var dd := p.distance_to(_G(_bk_w(ps[i])))
+					if dd < bd: bd = dd; best = i
+				if best >= 0: _bk_pt = best; _bk_fill(); _gz.queue_redraw(); return "bs:%d" % best
+			else:
+				var best := -1; var bd := GZ_R * 1.2
+				for i in range(4, 8):
+					var dd := p.distance_to(_G(_bk_w(ps[i])))
+					if dd < bd: bd = dd; best = i
+				if best >= 0: _bk_pt = best; return "bp:%d" % best
+		"mat":
+			var f := _bk_face_at(p)
+			if f >= 0:
+				_bk_faces = [f]; _bk_gname = Block.FACE_NAMES[f]
+				for g in Block.GROUPS: if (g[1] as Array) == [f]: _bk_gname = g[0]
+				_bk_fill(); _gz.queue_redraw(); return "bf:%d" % f
+	return ""
+
+func _bk_axis(ax: String) -> Vector3:
+	var b := MapKit.basis_of(_bk_o())
+	return (b * {"x": Vector3.RIGHT, "y": Vector3.UP, "z": Vector3.BACK}[ax]).normalized()
+func _bk_alen() -> float: return clampf(_dist * 0.06, 0.8, 4.0)
+
+func _bk_face_at(p: Vector2) -> int:
+	var r := _ray(p); var ps := Block.pts(_bk_o()); var best := -1; var bt := 1e9
+	for f in 6:
+		var q: Array = Block.FACES[f]
+		for t in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]:
+			var hit = Geometry3D.ray_intersects_triangle(r[0], r[1], _bk_w(ps[t[0]]), _bk_w(ps[t[1]]), _bk_w(ps[t[2]]))
+			if hit == null: hit = Geometry3D.ray_intersects_triangle(r[0], r[1], _bk_w(ps[t[0]]), _bk_w(ps[t[2]]), _bk_w(ps[t[1]]))
+			if hit != null:
+				var d: float = ((hit as Vector3) - (r[0] as Vector3)).length()
+				if d < bt: bt = d; best = f
+	return best
+
+func _bk_drag(p: Vector2) -> void:
+	if _gz_mode.begins_with("bs") or _gz_mode.begins_with("bf"): return
+	var o := _bk_o()
+	if _bk_p0.is_empty(): _bk_p0 = Block.pts(o)
+	var ps: Array = _bk_p0.duplicate()
+	var k := float(o[5])
+	var ax := "y"; var ids: Array = []
+	if _gz_mode.begins_with("be:"): ids = BK_EDGES[int(_gz_mode.substr(3))]
+	elif _gz_mode.begins_with("bp:"): ids = [int(_gz_mode.substr(3))]
+	elif _gz_mode.begins_with("ba:"): ids = [_bk_pt]; ax = _gz_mode.substr(3)
+	if ids.is_empty(): return
+	var w0 := Vector3.ZERO
+	for i in ids: w0 += _bk_w(ps[i])
+	w0 /= ids.size()
+	var a2 := _G(w0 + _bk_axis(ax)) - _G(w0)                 # screen length of one metre along the axis
+	if a2.length() < 2.0: return
+	var d := (p - _gz_p0).dot(a2.normalized()) / a2.length() / k
+	d = snappedf(d, _hstep() if ax == "y" else _xstep())
+	var ai: int = {"x": 0, "y": 1, "z": 2}[ax]
+	for i in ids:
+		var q: Vector3 = ps[i]; q[ai] = q[ai] + d
+		if ax == "y" and int(i) >= 4 and not _bk8(): q.y = clampf(q.y, (ps[int(i) - 4] as Vector3).y, 30.0)   # (a top corner stays above its foot)
+		q[ai] = clampf(q[ai], -30.0, 30.0)
+		ps[i] = q
+	_bk_commit(ps, false)
+	var nm: String = BK_EDGE_NAMES[int(_gz_mode.substr(3))] if _gz_mode.begins_with("be:") else "점 %d" % (int(ids[0]) + 1)
+	var pp: Vector3 = ps[ids[0]]
+	_gz_tip = ("%s 높이 %.2fm" % [nm, pp.y]) if ax == "y" else ("%s %s %+.2fm" % [nm, "좌우" if ax == "x" else "앞뒤", pp[ai]])
+
+func _bk_draw() -> void:
+	if _bk_i < 0 or _bk_i >= _d["objs"].size(): return
+	var ps := Block.pts(_bk_o()); var sp := []
+	for q in ps: sp.append(_G(_bk_w(q)))
+	var blue := Color(0.37, 0.78, 1.0)
+	for e in BK_ALL_EDGES: _gz.draw_line(sp[e[0]], sp[e[1]], blue, 3.0, true)
+	var f := ThemeDB.fallback_font
+	match _bk_tab:
+		"edge":
+			for k in 4:
+				var e: Array = BK_EDGES[k]; var on := k == _bk_edge
+				_gz.draw_line(sp[e[0]], sp[e[1]], Color(1, 0.82, 0.25, 1.0 if on else 0.55), 9.0 if on else 6.0, true)
+			var e2: Array = BK_EDGES[_bk_edge]
+			var mid := ((ps[e2[0]] as Vector3) + (ps[e2[1]] as Vector3)) * 0.5
+			_bk_arrow(_G(_bk_w(mid)), _G(_bk_w(mid) + _bk_axis("y") * _bk_alen()), Color(0.25, 0.82, 0.42))
+		"vert":
+			if _bk8():
+				for i in 8:
+					var on := i == _bk_pt
+					_gz.draw_circle(sp[i], 19.0 if on else 15.0, Color(1, 0.82, 0.25) if on else Color(1, 1, 1, 0.92))
+					_gz.draw_arc(sp[i], 19.0 if on else 15.0, 0, TAU, 24, Color(0.08, 0.09, 0.1), 3.0)
+					_gz.draw_string(f, (sp[i] as Vector2) + Vector2(-5, 6), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.08, 0.09, 0.1))
+				if _bk_pt >= 0:
+					var w := _bk_w(ps[_bk_pt])
+					for ax in ["x", "z", "y"]:
+						var col := {"x": Color(0.92, 0.27, 0.23), "z": Color(0.27, 0.51, 1.0), "y": Color(0.27, 0.82, 0.35)}[ax] as Color
+						if _gz_mode != "" and _gz_mode != "ba:" + ax: col.a = 0.3
+						_bk_arrow(_G(w), _G(w + _bk_axis(ax) * _bk_alen()), col)
+			else:
+				for i in range(0, 4): _gz.draw_circle(sp[i], 9.0, Color(1, 1, 1, 0.45))
+				for i in range(4, 8):
+					var on := i == _bk_pt
+					_gz.draw_circle(sp[i], 22.0 if on else 19.0, Color(1, 0.82, 0.25))
+					_gz.draw_arc(sp[i], 22.0 if on else 19.0, 0, TAU, 24, Color(0.08, 0.09, 0.1), 3.0)
+				if _bk_pt >= 4: _bk_arrow(sp[_bk_pt], _G(_bk_w(ps[_bk_pt]) + _bk_axis("y") * _bk_alen()), Color(0.25, 0.82, 0.42))
+		"mat":
+			for fc in _bk_faces:
+				var q: Array = Block.FACES[fc]
+				var poly := PackedVector2Array([sp[q[0]], sp[q[1]], sp[q[2]], sp[q[3]]])
+				for i in 4: _gz.draw_line(poly[i], poly[(i + 1) % 4], Color(0.37, 0.78, 1.0), 6.0, true)
+	if _gz_tip != "":
+		var fs := 24; var tw := f.get_string_size(_gz_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var at := get_local_mouse_position() + Vector2(30, -60)
+		_gz.draw_rect(Rect2(at, Vector2(tw + 28, 42)), Color(1, 1, 1, 0.92))
+		_gz.draw_string(f, at + Vector2(14, 30), _gz_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.1, 0.1, 0.1))
+
+func _bk_arrow(a: Vector2, b: Vector2, col: Color) -> void:
+	var dv := (b - a)
+	if dv.length() < 4.0: return
+	dv = dv.normalized()
+	_gz.draw_line(a, b, col, 9.0, true)
+	var nrm := Vector2(-dv.y, dv.x)
+	_gz.draw_colored_polygon(PackedVector2Array([b + dv * 28.0, b - dv * 6.0 + nrm * 18.0, b - dv * 6.0 - nrm * 18.0]), col)
