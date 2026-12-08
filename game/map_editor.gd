@@ -152,19 +152,21 @@ func _rebuild() -> void:
 	_apply_time()
 	_make_ground()
 	for o in _d["objs"]:
-		var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
+		_nodes.append(_mk(o))
 	_floors = []
 	if _cap != INF:
 		for n in _nodes:
 			for g in (n as Node).find_children("*", "GeometryInstance3D", true, false): (g as GeometryInstance3D).transparency = 0.55
 	if _sel >= _nodes.size(): _sel = -1
+	_grp = _grp.filter(func(i): return i < _nodes.size())
+	_hid_ui()
 	_update_sel()
 
 func _refresh_obj(i: int, remake := false) -> void:
 	var o: Array = _d["objs"][i]
 	if remake:
 		_objs_root.remove_child(_nodes[i]); _nodes[i].queue_free()
-		_nodes[i] = MapKit.make(o, true); _objs_root.add_child(_nodes[i])
+		_nodes[i] = _mk(o)
 	else:
 		var n: Node3D = _nodes[i]
 		n.position = Vector3(float(o[1]), float(o[2]), float(o[3])); n.rotation_degrees = Vector3(float(o[10]) if o.size() > 10 else 0.0, float(o[4]), float(o[11]) if o.size() > 11 else 0.0); n.scale = Vector3.ONE * float(o[5])
@@ -190,6 +192,9 @@ func _update_wires() -> void:
 	_wires = MapKit.wires(_d["objs"], _nodes); _world.add_child(_wires)
 
 func _update_sel() -> void:
+	if _multi:                                        # (keep the set and the selection in step)
+		if _sel < 0: _grp = []
+		elif not (_sel in _grp): _grp = [_sel]
 	_update_wires()
 	_selbox.visible = _sel >= 0
 	_sel_lbl.visible = _sel >= 0
@@ -198,9 +203,13 @@ func _update_sel() -> void:
 		_selbox.global_transform = Transform3D((ob[1] as Basis) * Basis.from_scale(ob[2] * 2.0 + Vector3.ONE * 0.1), ob[0])   # (scaled along the piece's own axes)
 		var o: Array = _d["objs"][_sel]
 		_sel_lbl.text = "%s · %d°%s" % [MapKit.info(String(o[0])).get("name", "?"), int(float(o[4])), "  · 고정됨" if _locked(_sel) else ""]
+		if _group(): _sel_lbl.text = "%d개 선택" % _grp.size()
 		_sel_lbl.global_position = (ob[0] as Vector3) + Vector3(0, (ob[2] as Vector3).y + 0.8, 0)
 	if is_inside_tree() and _right: _panel_right()
 	if _sel != _st_sel: _st_mode = false; _st_sel = _sel
+	if _group(): _st_mode = false
+	_grp_draw()
+	if _gz_mode == "" and _press_obj < 0: _ovl_scan()
 	if _menu: _menu_cols.visible = false; _menu_place()
 
 # ---------------------------------------------------------------- camera
@@ -375,9 +384,15 @@ func _fit_marker(i: int) -> bool:
 	return true
 
 func _pick(p: Vector2) -> int:
+	var hs := _picks(p)
+	return int(hs[0][1]) if hs.size() else -1
+
+## everything under the finger, nearest first ([t, index]); hidden pieces are skipped
+func _picks(p: Vector2) -> Array:
 	var r := _ray(p)
-	var best := -1; var bt := 1e9
+	var out := []
 	for i in _d["objs"].size():
+		if i < _nodes.size() and is_instance_valid(_nodes[i]) and (_nodes[i] as Node).has_meta("hid"): continue
 		var ob := _obb(i)
 		var b: Basis = ob[1]; var inv := b.inverse()
 		var o: Vector3 = inv * ((r[0] as Vector3) - (ob[0] as Vector3)); var d: Vector3 = inv * (r[1] as Vector3)
@@ -389,10 +404,11 @@ func _pick(p: Vector2) -> int:
 				continue
 			var ta := (-h[a] - o[a]) / d[a]; var tb := (h[a] - o[a]) / d[a]
 			t0 = maxf(t0, minf(ta, tb)); t1 = minf(t1, maxf(ta, tb))
-		if ok and t1 >= t0 and t1 > 0 and t0 < bt:
-			if MapKit.is_marker(String(_d["objs"][i][0])) or float(MapKit.info(String(_d["objs"][i][0]))["size"][1]) < 0.5: t0 -= 2.0   # flat things win over what is behind
-			bt = t0; best = i
-	return best
+		if ok and t1 >= t0 and t1 > 0:
+			if MapKit.is_marker(String(_d["objs"][i][0])) or float(MapKit.info(String(_d["objs"][i][0])).get("size", [1, 1, 1])[1]) < 0.5: t0 -= 2.0   # flat things win over what is behind
+			out.append([t0, i])
+	out.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	return out
 
 # ---------------------------------------------------------------- input (finger, pen, mouse)
 func _input_view(ev: InputEvent) -> void:
@@ -454,16 +470,19 @@ func _press(p: Vector2, down: bool) -> void:
 				_gz_o0 = o2.duplicate()
 				var nd: Node3D = _nodes[_sel]
 				if nd.get_node_or_null("Stretch") == null: MapKit._stretch(nd, MapKit.stretch_of(o2))
+			_grp_snap()
+			var gg := _gz_geo(); _gz_piv = Vector3((gg["base"] as Vector3).x, float(_gz_o0[2]), (gg["base"] as Vector3).z)
 			if gh == "ring":
 				var g0 = _ground_hit(p, float(_gz_o0[2]))
-				_gz_a0 = atan2((g0 as Vector3).z - float(_gz_o0[3]), (g0 as Vector3).x - float(_gz_o0[1])) if g0 != null else 0.0
+				_gz_a0 = atan2((g0 as Vector3).z - _gz_piv.z, (g0 as Vector3).x - _gz_piv.x) if g0 != null else 0.0
 			if gh == "free":                             # (the old drag-to-move, from the centre dot)
 				_press_obj = _sel; _drag_start_obj = Vector3(float(_gz_o0[1]), float(_gz_o0[2]), float(_gz_o0[3]))
 				var hf = _ground_hit(p, _drag_start_obj.y); _drag_hit0 = hf if hf != null else _drag_start_obj
 			_menu.visible = false
 			return
 		_press_obj = _pick(p) if _sel >= 0 and not _locked(_sel) else -1
-		if _press_obj != _sel: _press_obj = -1             # only the selected object follows a drag
+		if _press_obj != _sel and not (_group() and _press_obj in _grp): _press_obj = -1    # only the selection follows a drag
+		_grp_snap()
 		if _press_obj >= 0:
 			var o: Array = _d["objs"][_press_obj]
 			_drag_start_obj = Vector3(float(o[1]), float(o[2]), float(o[3])); _drag_start_yaw = float(o[4])
@@ -472,18 +491,19 @@ func _press(p: Vector2, down: bool) -> void:
 			_push_undo()
 	else:
 		var on_mark := -1                                  # a tap on a spawn / site already there selects it (to move / delete)
-		if not _moved and _touch.size() <= 1 and _arm != "":
+		if not _moved and _touch.size() <= 1 and _arm != "" and not _arm.begins_with("@"):
 			var pk := _pick(p)
 			if pk >= 0 and MapKit.is_marker(String(_d["objs"][pk][0])): on_mark = pk
 		if on_mark >= 0:
 			_arm = ""; _sel = on_mark; _catalog(); _hint_text(); _update_sel()
 		elif not _moved and _touch.size() <= 1 and _arm != "":   # a marker is picked: put it where the finger is
 			var h = _surface_hit(p)
-			if h != null:
+			if h != null and _arm.begins_with("@"): _place_set(h)        # 붙여넣기 / 템플릿: the whole set, centred there
+			elif h != null:
 				if _taps(_arm): _put_obj(_arm, h)
 				else: _put_marker_asking(_arm, h)
 		elif not _moved and _touch.size() <= 1:              # a tap: select (or deselect)
-			_sel = _pick(p); _update_sel()
+			_tap_select(p)
 		if _moved and _press_obj >= 0 and _press_obj < _d["objs"].size() and String(_d["objs"][_press_obj][0]).begins_with("sp_"):
 			if not _fit_marker(_press_obj):                         # a dragged spawn settles where a soldier fits, else back
 				var o: Array = _d["objs"][_press_obj]; o[1] = _drag_start_obj.x; o[2] = _drag_start_obj.y; o[3] = _drag_start_obj.z
@@ -520,6 +540,7 @@ func _drag(p: Vector2, rel: Vector2) -> void:
 				if _grid: np.x = snappedf(np.x, _step); np.z = snappedf(np.z, _step)
 				var D := MapGround.dims(_d)
 				o[1] = clampf(np.x, -D.x * 0.5, D.x * 0.5); o[3] = clampf(np.z, -D.y * 0.5, D.y * 0.5)
+				if _group(): _grp_shift(Vector3(float(o[1]) - _drag_start_obj.x, 0, float(o[3]) - _drag_start_obj.z), _press_obj); return
 		_refresh_obj(_press_obj)
 	else:
 		_yaw -= rel.x * 0.006; _pitch -= rel.y * 0.005
@@ -583,13 +604,16 @@ func _G(w: Vector3) -> Vector2:
 func _gz_geo() -> Dictionary:
 	var ob := _obb(_sel); var c: Vector3 = ob[0]; var h: Vector3 = ob[2]
 	var o: Array = _d["objs"][_sel]
+	var base := Vector3(float(o[1]), float(o[2]) + 0.05, float(o[3]))
+	if _group():                                      # 여러 개 선택: one set of handles round the whole set
+		var bb := _grp_aabb(); c = bb.get_center(); h = bb.size * 0.5
+		base = Vector3(c.x, bb.position.y + 0.05, c.z)
 	var L := clampf(maxf(h.x, h.z) + 1.6, 2.2, 14.0)
 	var r := maxf(h.x, h.z) + 0.9
-	var base := Vector3(float(o[1]), float(o[2]) + 0.05, float(o[3]))
 	var ring := []
 	for k in 40: var a := TAU * k / 40.0; ring.append(base + Vector3(cos(a) * r, 0, sin(a) * r))
 	return {"c": c, "x": c + Vector3(L, 0, 0), "z": c + Vector3(0, 0, L), "y": c + Vector3(0, h.y + 1.6, 0),
-		"s": base + Vector3(r * 0.7071, h.y * 2.0, -r * 0.7071), "ring": ring, "L": L, "top": c + Vector3(0, h.y + 0.4, 0)}
+		"s": base + Vector3(r * 0.7071, h.y * 2.0, -r * 0.7071), "ring": ring, "L": L, "top": c + Vector3(0, h.y + 0.4, 0), "base": base}
 
 var _st_mode := false               # 늘리기: the handles are the squares on the faces
 var _st_sel := -1
@@ -613,6 +637,7 @@ func _face_pts() -> Dictionary:
 func _gz_kinds() -> Array:
 	var id := String(_d["objs"][_sel][0])
 	if _stretching(): return _face_pts().keys()
+	if _group(): return ["free", "x", "z", "y", "ring"]
 	if MapKit.is_marker(id): return ["free"]
 	if id == "ladder" or JumpPiece.is_code(id): return ["free", "x", "z", "y", "ring"]
 	return ["free", "x", "z", "y", "ring", "s"]
@@ -656,10 +681,17 @@ func _gz_drag(p: Vector2) -> void:
 				v = clampf(v, -lim, lim)
 			o[k] = snappedf(v, 0.01)
 			_gz_tip = ("높이 %.2fm" if _gz_mode == "y" else ("X %+.2fm" if _gz_mode == "x" else "Z %+.2fm")) % (v if _gz_mode == "y" else d)
+			if _group():
+				var dv := Vector3.ZERO; dv[k - 1] = float(o[k]) - float(_gz_o0[k])
+				_grp_shift(dv, _sel); _gz.queue_redraw(); return
 		"ring":
 			var gp = _ground_hit(p, float(_gz_o0[2]))
 			if gp == null: return
-			var a1 := atan2((gp as Vector3).z - float(_gz_o0[3]), (gp as Vector3).x - float(_gz_o0[1]))
+			var a1 := atan2((gp as Vector3).z - _gz_piv.z, (gp as Vector3).x - _gz_piv.x)
+			if _group():
+				var dd := -rad_to_deg(wrapf(a1 - _gz_a0, -PI, PI))
+				dd = round(dd / 15.0) * 15.0 if _snap else round(dd)
+				_grp_turn(dd); _gz_tip = "회전 %+d°" % int(dd); _gz.queue_redraw(); return
 			var deg := float(_gz_o0[4]) - rad_to_deg(wrapf(a1 - _gz_a0, -PI, PI))
 			deg = round(deg / 15.0) * 15.0 if _snap else round(deg)
 			o[4] = fposmod(deg, 360.0)
@@ -767,8 +799,8 @@ func _menu_build() -> void:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); _menu.add_child(v)
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 6); v.add_child(row)
 	_menu_cols = HBoxContainer.new(); _menu_cols.add_theme_constant_override("separation", 6); _menu_cols.visible = false; v.add_child(_menu_cols)
-	for t in [["dup", "복제"], ["del", "삭제"], ["r90", "90°"], ["sm", "작게"], ["bg", "크게"], ["st", "늘리기"], ["floor", "바닥에"], ["col", "색"], ["lock", "고정"], ["more", "자세히"]]:
-		var b := WorkshopScreen.button(t[1], false, 16); b.custom_minimum_size = Vector2(64, 44); b.set_meta("k", t[0]); row.add_child(b)
+	for t in [["cnt", "해제"], ["dup", "복제"], ["copy", "복사"], ["del", "삭제"], ["r90", "90°"], ["sm", "작게"], ["bg", "크게"], ["st", "늘리기"], ["floor", "바닥에"], ["col", "색"], ["hide", "숨기기"], ["tpl", "템플릿으로"], ["lock", "고정"], ["more", "자세히"]]:
+		var b := WorkshopScreen.button(t[1], false, 16); b.custom_minimum_size = Vector2(58, 44); b.set_meta("k", t[0]); row.add_child(b)
 		var key: String = t[0]
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _menu_do(key))
 	for h2 in COLS:
@@ -782,6 +814,8 @@ func _menu_build() -> void:
 func _menu_do(key: String) -> void:
 	if _sel < 0: return
 	var o: Array = _d["objs"][_sel]
+	if key in ["copy", "hide", "tpl", "cnt"] or (_group() and key in ["dup", "del", "r90", "floor"]):
+		_set_do(key); _menu_place(); return
 	match key:
 		"dup": _dup()
 		"del": _del()
@@ -803,12 +837,15 @@ func _menu_place() -> void:
 	if not show: _menu_cols.visible = false; _gz.queue_redraw(); return
 	var o: Array = _d["objs"][_sel]
 	var lock := _locked(_sel); var marker := MapKit.is_marker(String(o[0]))
+	var grp := _group()
 	for b in (_menu.get_child(0).get_child(0) as HBoxContainer).get_children():
 		var k: String = b.get_meta("k")
-		b.visible = (k in ["lock", "more"]) if lock else not (marker and k in ["r90", "sm", "bg", "floor", "col", "lock"])
-		if k == "st":
+		b.visible = (k in ["lock", "more"]) if lock else not (marker and k in ["r90", "sm", "bg", "floor", "col", "lock", "tpl"])
+		if k == "cnt": b.visible = grp; (b as Button).text = "%d개 · 해제" % _grp.size()
+		if grp and k in ["sm", "bg", "st", "col", "lock", "more"]: b.visible = false
+		if k == "st" and not grp:
 			b.visible = b.visible and MapKit.can_stretch(String(o[0]))
-			if b.get_meta("on", null) != _st_mode: _style_on(b as Button, _st_mode); b.set_meta("on", _st_mode)
+			if not b.has_meta("on") or b.get_meta("on") != _st_mode: _style_on(b as Button, _st_mode); b.set_meta("on", _st_mode)
 		if k == "lock": (b as Button).text = "고정 풀기" if lock else "고정"
 	if lock: _menu_cols.visible = false
 	_menu.reset_size()
@@ -839,6 +876,7 @@ func _undo_do(redo: bool) -> void:
 	if src.is_empty(): return
 	(_undo if redo else _redo).append(JSON.stringify(_d))
 	_d = JSON.parse_string(src.pop_back())
+	_grp = []
 	_rebuild()
 
 func add_obj(id: String) -> void:
@@ -852,7 +890,7 @@ func add_obj(id: String) -> void:
 	o += JumpPiece.extra(id)                                         # (moving / turning pieces: their settings, o[8..12])
 	if MapKit.is_marker(id): o[2] = _top_at(float(o[1]), float(o[3]))   # on the roof / deck / hill below
 	_d["objs"].append(o)
-	var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
+	_nodes.append(_mk(o))
 	_sel = _d["objs"].size() - 1
 	_note_recent(id)
 	_update_sel()
@@ -872,7 +910,7 @@ func _put_obj(id: String, at: Vector3) -> void:
 	o += JumpPiece.extra(id)
 	_note_recent(id)
 	_d["objs"].append(o)
-	var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
+	_nodes.append(_mk(o))
 	_sel = _d["objs"].size() - 1
 	_update_sel()
 
@@ -882,7 +920,7 @@ func _dup() -> void:
 	var o: Array = (_d["objs"][_sel] as Array).duplicate()
 	o[1] = float(o[1]) + 2.0; o[3] = float(o[3]) + 2.0
 	_d["objs"].append(o)
-	var n := MapKit.make(o, true); _objs_root.add_child(n); _nodes.append(n)
+	_nodes.append(_mk(o))
 	_sel = _d["objs"].size() - 1; _update_sel()
 
 func _del() -> void:
@@ -976,6 +1014,7 @@ func _build_ui(nm: String) -> void:
 	var sv := WorkshopScreen.button("저장", true, 20); sv.position = Vector2(12, 574); sv.size = Vector2(244, 50); right.add_child(sv)
 	sv.pressed.connect(func() -> void: Sfx.play("ui"); _save(); WorkshopScreen.toast(self, "저장했어요"))
 	_panel_right()
+	_build_ext_ui()
 	_menu_build()
 	_layout()
 
@@ -994,6 +1033,7 @@ func _layout() -> void:
 	_cards.size = Vector2(w - 24, 130)
 	_drawer_tab.text = "오브젝트 ▼" if _drawer_open else "오브젝트 ▲"
 	_drawer_tab.position = Vector2(12, (720 - DRAWER_H - 40) if _drawer_open else 676)
+	if _hid_btn: _hid_btn.position = Vector2(152, _drawer_tab.position.y)
 
 ## the pieces recently put on a map (newest first) - the 최근 category
 static func recent() -> Array:
@@ -1007,6 +1047,7 @@ func _card_pick(i: int) -> void:
 	Sfx.play("ui")
 	var id: String = _card_ids[i]
 	if id == "@none": return
+	if id.begins_with("@tpl"): _tpl_pick(id); return
 	if id == "":                                       # ＋ 불러오기: the import screen, then back here
 		var scr := ModelImportScreen.new(); add_child(scr)
 		scr.tree_exited.connect(func() -> void: if is_inside_tree(): _catalog())
@@ -1042,10 +1083,14 @@ func _catalog() -> void:
 		chip.call("스폰·폭탄 구역", true, "게임")
 	else:
 		chip.call("최근", _cat == "최근" and q == "", "최근")
+		chip.call("템플릿", _cat == "템플릿" and q == "", "템플릿")
 		for c in MapKit.CATS: chip.call(c, c == _cat and q == "", c)
 		var at := _cat_ids.find(_cat)
 		if at >= 0: _cat_box.show_item(at)
 	_cards.clear(); _card_ids.clear()
+	_paste_ui()
+	if _cat == "템플릿" and q == "" and not markers_only:
+		_tpl_cards(); return
 	var ids: Array
 	if q != "": ids = MapKit.ids("전체").filter(func(i): return String(MapKit.info(i).get("name", "")).to_lower().contains(q.to_lower()))
 	elif _cat == "최근": ids = recent()
@@ -1391,7 +1436,10 @@ func _modes_block() -> void:
 
 func _hint_text() -> void:
 	if not is_instance_valid(_hint): return
-	if _arm != "":
+	if _arm.begins_with("@"):
+		_hint.text = "%s 놓을 곳을 맵에서 탭하세요 · 가운데가 그 자리에 와요\n같은 버튼·카드를 한 번 더 누르면 취소" % ("붙여넣기 %d개" % clip.size() if _arm == "@paste" else "템플릿 '%s'" % String(tpls()[int(_arm.substr(5))]["n"]) if int(_arm.substr(5)) < tpls().size() else "템플릿")
+		_hint.add_theme_color_override("font_color", ACCENT)
+	elif _arm != "":
 		_hint.text = ("'%s' 놓을 곳을 맵에서 탭하세요 · 탭할 때마다 하나씩 (다른 발판 위에도)\n같은 카드를 한 번 더 누르면 그만 놓기 · 높이는 선택해서 올리기" if _taps(_arm) else "'%s' 놓을 곳을 맵에서 탭하세요 (지붕·2층·언덕 위도 돼요)\n같은 카드를 한 번 더 누르면 그만 놓기 · 놓은 것은 끌어서 옮기기") % MapKit.info(_arm).get("name", "")
 		_hint.add_theme_color_override("font_color", ACCENT)
 	else:
@@ -1677,3 +1725,429 @@ func _fill_cells(v: int) -> void:
 	var g := MapGround.grid(_d); var c := PackedByteArray(); c.resize(g.x * g.y); c.fill(v)
 	_d["cells"] = MapGround.encode(c)
 	_make_ground(); _panel_right()
+
+# ---------------------------------------------------------------- 여러 개 선택 · 복사 / 붙여넣기 · 템플릿 · 겹침 · 숨기기 · 보기 방식
+var _multi := false                 # 여러 개 선택: each tap adds / removes a piece
+var _grp: Array = []                # the selected pieces (indices) while _multi; _sel is the last one tapped
+var _grp0: Array = []               # [index, copy of the piece] at the start of a drag
+var _grp_boxes: Array = []
+var _gz_piv := Vector3.ZERO         # where the ring turns round (one piece: itself, a set: its middle)
+static var clip: Array = []         # 복사: the pieces, placed round their middle (kept while the game runs: other maps too)
+var _vmode := "normal"              # 보기: normal / xray (투시) / line (선만)
+var _ovl: Array = []                # overlapping pairs [i, j]
+var _ovl_sig := 0
+var _ovl_i := 0
+var _ovl_boxes: Array = []
+var _ovl_btn: Button
+var _paste_btn: Button
+var _multi_btn: Button
+var _hid_btn: Button
+var _vm_btns := {}
+var _tpl_del := false               # 템플릿 칸: 지우기 mode (a tap removes the template)
+static var _tpl_tex := {}           # template thumbnails (by its JSON)
+
+func _group() -> bool:
+	return _multi and _grp.size() >= 2
+
+## the pieces an action works on: the set, or the one selected
+func _members() -> Array:
+	if _group(): return _grp.duplicate()
+	return [_sel] if _sel >= 0 else []
+
+## a node for a piece: made, in the world, drawn the way 보기 says
+func _mk(o: Array) -> Node3D:
+	var n := MapKit.make(o, true); _objs_root.add_child(n)
+	_style_node(n)
+	return n
+
+func _tap_select(p: Vector2) -> void:
+	var hs := _picks(p)
+	var pk := int(hs[0][1]) if hs.size() else -1
+	if not _multi and hs.size() > 1 and pk == _sel:     # the same spot again: the next one behind it
+		pk = int(hs[1][1])
+	if _multi:
+		if pk < 0: return
+		if _grp.is_empty() and _sel >= 0: _grp.append(_sel)
+		if pk in _grp:
+			_grp.erase(pk); _sel = int(_grp.back()) if _grp.size() else -1
+		else:
+			_grp.append(pk); _sel = pk
+	else:
+		_sel = pk
+	_update_sel()
+
+func _set_multi(on: bool) -> void:
+	_multi = on
+	_grp = [_sel] if on and _sel >= 0 else []
+	if _multi_btn: _style_on(_multi_btn, on)
+	_update_sel()
+
+## the box round every piece of the set
+func _grp_aabb() -> AABB:
+	var bb := AABB(); var first := true
+	for i in _grp:
+		var ob := _obb(i); var c: Vector3 = ob[0]; var b: Basis = ob[1]; var h: Vector3 = ob[2]
+		var e := Vector3(absf(b.x.x) * h.x + absf(b.y.x) * h.y + absf(b.z.x) * h.z, absf(b.x.y) * h.x + absf(b.y.y) * h.y + absf(b.z.y) * h.z, absf(b.x.z) * h.x + absf(b.y.z) * h.y + absf(b.z.z) * h.z)
+		var a := AABB(c - e, e * 2.0)
+		bb = a if first else bb.merge(a); first = false
+	return bb
+
+func _grp_snap() -> void:
+	_grp0 = []
+	for i in _members(): _grp0.append([i, (_d["objs"][i] as Array).duplicate()])
+
+## move the set by dv from where it was when the finger went down (skip: the piece already moved)
+func _grp_shift(dv: Vector3, skip := -1) -> void:
+	for e in _grp0:
+		var i: int = e[0]; var o0: Array = e[1]; var o: Array = _d["objs"][i]
+		if i != skip:
+			o[1] = snappedf(float(o0[1]) + dv.x, 0.01); o[2] = snappedf(float(o0[2]) + dv.y, 0.01); o[3] = snappedf(float(o0[3]) + dv.z, 0.01)
+		_refresh_obj_quiet(i)
+	_update_sel()
+
+## turn the set round its middle by deg (degrees, like a piece's own yaw)
+func _grp_turn(deg: float) -> void:
+	var t := deg_to_rad(deg)
+	for e in _grp0:
+		var i: int = e[0]; var o0: Array = e[1]; var o: Array = _d["objs"][i]
+		var x := float(o0[1]) - _gz_piv.x; var z := float(o0[3]) - _gz_piv.z
+		o[1] = snappedf(_gz_piv.x + x * cos(t) + z * sin(t), 0.01); o[3] = snappedf(_gz_piv.z - x * sin(t) + z * cos(t), 0.01)
+		o[4] = fposmod(float(o0[4]) + deg, 360.0)
+		_refresh_obj_quiet(i)
+	_update_sel()
+
+func _refresh_obj_quiet(i: int) -> void:
+	var o: Array = _d["objs"][i]; var n: Node3D = _nodes[i]
+	n.position = Vector3(float(o[1]), float(o[2]), float(o[3])); n.rotation_degrees = Vector3(float(o[10]) if o.size() > 10 else 0.0, float(o[4]), float(o[11]) if o.size() > 11 else 0.0)
+
+func _grp_draw() -> void:
+	for b in _grp_boxes: if is_instance_valid(b): b.queue_free()
+	_grp_boxes = []
+	if not _group(): return
+	for i in _grp:
+		if i == _sel or i >= _d["objs"].size(): continue
+		var bx := MeshInstance3D.new(); bx.mesh = _selbox.mesh; bx.material_override = _selbox.material_override; _world.add_child(bx)
+		var ob := _obb(i)
+		bx.global_transform = Transform3D((ob[1] as Basis) * Basis.from_scale(ob[2] * 2.0 + Vector3.ONE * 0.1), ob[0])
+		_grp_boxes.append(bx)
+
+## the set's actions: 해제 · 복제 · 복사 · 삭제 · 90° · 바닥에 · 숨기기 · 템플릿으로
+func _set_do(key: String) -> void:
+	var ms := _members()
+	if ms.is_empty(): return
+	match key:
+		"cnt": _set_multi(false); _sel = -1; _update_sel()
+		"copy":
+			clip = _rel(ms); _paste_ui()
+			WorkshopScreen.toast(self, "%d개 복사 · 위 '붙여넣기'를 누르고 놓을 곳을 탭하세요" % ms.size())
+		"hide":
+			for i in ms: (_nodes[i] as Node3D).visible = false; (_nodes[i] as Node).set_meta("hid", true)
+			_grp = []; _sel = -1; _update_sel(); _hid_ui()
+		"tpl": _tpl_ask(_rel(ms))
+		"dup":
+			if _d["objs"].size() + ms.size() > MapKit.MAX_OBJS: WorkshopScreen.toast(self, "오브젝트는 %d개까지예요 (폰 성능)" % MapKit.MAX_OBJS); return
+			_push_undo(); _grp = []
+			for i in ms:
+				var o: Array = (_d["objs"][i] as Array).duplicate(); o[1] = float(o[1]) + 2.0; o[3] = float(o[3]) + 2.0
+				_d["objs"].append(o); _nodes.append(_mk(o)); _grp.append(_d["objs"].size() - 1)
+			_sel = int(_grp.back()); _update_sel()
+		"del":
+			_push_undo()
+			var desc := ms.duplicate(); desc.sort(); desc.reverse()
+			for i in desc:
+				_d["objs"].remove_at(i); _objs_root.remove_child(_nodes[i]); _nodes[i].queue_free(); _nodes.remove_at(i)
+			_grp = []; _sel = -1; _update_sel()
+		"r90":
+			_push_undo(); _grp_snap()
+			var bb := _grp_aabb(); _gz_piv = bb.get_center()
+			_grp_turn(90.0)
+		"floor":
+			_push_undo()
+			for i in ms:
+				var o: Array = _d["objs"][i]
+				o[2] = snappedf(-MapKit.lowest(o), 0.01) if MapKit.can_tilt(String(o[0])) else 0.0
+				_refresh_obj_quiet(i)
+			_update_sel()
+
+## pieces placed round their middle (x, z) and their lowest point (y)
+func _rel(ms: Array) -> Array:
+	var lo := Vector3(INF, INF, INF); var hi := Vector3(-INF, -INF, -INF)
+	for i in ms:
+		var o: Array = _d["objs"][i]; var v := Vector3(float(o[1]), float(o[2]), float(o[3]))
+		lo = lo.min(v); hi = hi.max(v)
+	var c := Vector3((lo.x + hi.x) * 0.5, lo.y, (lo.z + hi.z) * 0.5)
+	var out := []
+	for i in ms:
+		var o: Array = (_d["objs"][i] as Array).duplicate(true)
+		o[1] = snappedf(float(o[1]) - c.x, 0.01); o[2] = snappedf(float(o[2]) - c.y, 0.01); o[3] = snappedf(float(o[3]) - c.z, 0.01)
+		if o.size() > 13: o[13] = false                      # (a copy is never locked)
+		out.append(o)
+	return out
+
+## 붙여넣기 / 템플릿: the armed set goes down centred where the finger tapped
+func _place_set(at: Vector3) -> void:
+	var set_: Array = clip
+	if _arm.begins_with("@tpl:"):
+		var ts := tpls(); var k := int(_arm.substr(5))
+		set_ = ts[k]["o"] if k < ts.size() else []
+	_arm = ""; _catalog(); _hint_text()
+	if set_.is_empty(): return
+	if _d["objs"].size() + set_.size() > MapKit.MAX_OBJS:
+		WorkshopScreen.toast(self, "오브젝트는 %d개까지예요 (폰 성능)" % MapKit.MAX_OBJS); return
+	_push_undo()
+	var px := at.x; var pz := at.z
+	if _grid: px = snappedf(px, _xstep()); pz = snappedf(pz, _xstep())
+	var D := MapGround.dims(_d)
+	_grp = []
+	for r in set_:
+		var o: Array = (r as Array).duplicate(true)
+		o[1] = clampf(snappedf(float(o[1]) + px, 0.01), -D.x * 0.5, D.x * 0.5); o[3] = clampf(snappedf(float(o[3]) + pz, 0.01), -D.y * 0.5, D.y * 0.5)
+		o[2] = snappedf(float(o[2]) + maxf(at.y, 0.0), 0.01)
+		_d["objs"].append(o); _nodes.append(_mk(o)); _grp.append(_d["objs"].size() - 1)
+	_sel = int(_grp.back())
+	if _grp.size() > 1 and not _multi: _multi = true; _style_on(_multi_btn, true)
+	if _grp.size() == 1: _grp = [] if not _multi else _grp
+	_update_sel()
+
+func _paste_ui() -> void:
+	if _paste_btn == null: return
+	_paste_btn.visible = not clip.is_empty() and not markers_only
+	_paste_btn.text = "붙여넣기 %d" % clip.size()
+	_style_on(_paste_btn, _arm == "@paste")
+
+func _hid_ui() -> void:
+	if _hid_btn == null: return
+	var n := 0
+	for nd in _nodes: if is_instance_valid(nd) and (nd as Node).has_meta("hid"): n += 1
+	_hid_btn.visible = n > 0
+	_hid_btn.text = "숨김 %d개 · 모두 보이기" % n
+
+func _show_all() -> void:
+	for nd in _nodes:
+		if is_instance_valid(nd) and (nd as Node).has_meta("hid"): (nd as Node3D).visible = true; (nd as Node).remove_meta("hid")
+	_hid_ui()
+
+# ---- 템플릿 (saved sets, every map)
+static func tpls() -> Array:
+	return Profile._d.get("mk_tpls", [])
+
+func _tpl_ask(set_: Array) -> void:
+	var dim := ColorRect.new(); dim.color = Color(0, 0, 0, 0.55); dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(dim)
+	var box := PanelContainer.new(); box.add_theme_stylebox_override("panel", WorkshopScreen.sb(Color(0.06, 0.07, 0.09, 0.98), ACCENT, 2, 14))
+	dim.add_child(box); box.position = Vector2(400, 170); box.custom_minimum_size = Vector2(480, 0)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 12); box.add_child(v)
+	var mg := MarginContainer.new(); for k in ["left", "right", "top", "bottom"]: mg.add_theme_constant_override("margin_" + k, 8)
+	box.remove_child(v); box.add_child(mg); mg.add_child(v)
+	v.add_child(WorkshopScreen.label("템플릿으로 저장 · %d개" % set_.size(), 22, FG))
+	var le := LineEdit.new(); le.text = "템플릿 %d" % (tpls().size() + 1); le.max_length = 20; le.add_theme_font_size_override("font_size", 20)
+	le.custom_minimum_size = Vector2(0, 48); le.add_theme_stylebox_override("normal", WorkshopScreen.sb(Color(0, 0, 0, 0.35), LINE, 1, 8)); v.add_child(le)
+	var h := HBoxContainer.new(); h.alignment = BoxContainer.ALIGNMENT_END; h.add_theme_constant_override("separation", 8); v.add_child(h)
+	var no := WorkshopScreen.button("취소", false, 18); no.custom_minimum_size = Vector2(96, 46); h.add_child(no)
+	var ok := WorkshopScreen.button("저장", true, 18); ok.custom_minimum_size = Vector2(96, 46); h.add_child(ok)
+	no.pressed.connect(func() -> void: Sfx.play("ui"); dim.queue_free())
+	ok.pressed.connect(func() -> void:
+		Sfx.play("ui")
+		var nm := le.text.strip_edges(); if nm == "": nm = "템플릿 %d" % (tpls().size() + 1)
+		var ts: Array = tpls(); ts.append({"n": nm, "o": set_}); Profile._d["mk_tpls"] = ts; Profile.save()
+		dim.queue_free(); _cat = "템플릿"; _search.text = ""; _catalog()
+		WorkshopScreen.toast(self, "'%s' 저장 · 아래 템플릿 칸에서 골라 놓으세요" % nm))
+
+func _tpl_thumb(t: Dictionary) -> Texture2D:
+	var key := JSON.stringify(t["o"]).hash()
+	if _tpl_tex.has(key): return _tpl_tex[key]
+	var e := 2.0
+	for o in t["o"]: e = maxf(e, maxf(absf(float(o[1])), absf(float(o[3]))) + 3.0)
+	var S := int(ceil(e * 2.0))
+	var tex := MapCustom.overview({"size": S, "w": S, "h": S, "shape": "rect", "floor": "conc", "objs": t["o"]})
+	_tpl_tex[key] = tex
+	return tex
+
+## the 템플릿 cards: the saved sets, ＋ 저장, 지우기
+func _tpl_cards() -> void:
+	var add := Panel.new(); add.add_theme_stylebox_override("panel", WorkshopScreen.sb(CARD, ACCENT, 2, 10)); add.custom_minimum_size = Vector2(150, 126)
+	var al := WorkshopScreen.label("＋ 선택한 것을\n템플릿으로 저장", 15, ACCENT); al.position = Vector2(6, 36); al.size = Vector2(138, 50)
+	al.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; add.add_child(al)
+	_cards.add_item(add); _card_ids.append("@tpl_add")
+	var ts := tpls()
+	for k in ts.size():
+		var t: Dictionary = ts[k]
+		var armed: bool = _arm == "@tpl:%d" % k
+		var b := Panel.new(); b.custom_minimum_size = Vector2(150, 126)
+		b.add_theme_stylebox_override("panel", WorkshopScreen.sb(Color(0.3, 0.17, 0.06) if armed else (Color(0.3, 0.08, 0.06) if _tpl_del else CARD), (BAD if _tpl_del else ACCENT) if armed or _tpl_del else LINE, 3 if armed else 1, 10))
+		var tr := TextureRect.new(); tr.texture = _tpl_thumb(t); tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; tr.position = Vector2(6, 4); tr.size = Vector2(138, 78); b.add_child(tr)
+		var l := WorkshopScreen.label("%s\n%d개" % [t["n"], (t["o"] as Array).size()], 14, FG); l.position = Vector2(4, 84); l.size = Vector2(142, 40)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.clip_text = true; b.add_child(l)
+		_cards.add_item(b); _card_ids.append("@tpl:%d" % k)
+	if ts.size():
+		var dl := Panel.new(); dl.add_theme_stylebox_override("panel", WorkshopScreen.sb(Color(0.3, 0.08, 0.06) if _tpl_del else CARD, BAD, 2 if _tpl_del else 1, 10)); dl.custom_minimum_size = Vector2(110, 126)
+		var ll := WorkshopScreen.label("그만 지우기" if _tpl_del else "지우기", 16, BAD); ll.position = Vector2(4, 50); ll.size = Vector2(102, 24)
+		ll.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; dl.add_child(ll)
+		_cards.add_item(dl); _card_ids.append("@tpl_del")
+
+func _tpl_pick(id: String) -> void:
+	if id == "@tpl_add":
+		var ms := _members()
+		if ms.is_empty(): WorkshopScreen.toast(self, "먼저 맵에서 오브젝트를 선택하세요 (여러 개 선택으로 묶음도)"); return
+		_tpl_ask(_rel(ms)); return
+	if id == "@tpl_del": _tpl_del = not _tpl_del; _arm = ""; _catalog(); _hint_text(); return
+	if _tpl_del:                                         # 지우기 mode: the tapped template goes
+		var ts: Array = tpls(); var k := int(id.substr(5))
+		if k < ts.size():
+			var nm := String(ts[k]["n"]); ts.remove_at(k); Profile._d["mk_tpls"] = ts; Profile.save()
+			WorkshopScreen.toast(self, "'%s' 지웠어요" % nm)
+		if ts.is_empty(): _tpl_del = false
+		_catalog(); return
+	_arm = "" if _arm == id else id
+	_catalog(); _hint_text()
+
+# ---- 겹침 (solid pieces pushed into each other)
+const OVL_SKIP_CATS := ["지형", "바닥·도로", "게임"]
+func _ovl_scan() -> void:
+	var sig := (_d["objs"] as Array).hash()
+	if sig == _ovl_sig: return
+	_ovl_sig = sig
+	_ovl = overlaps(_d["objs"])
+	_ovl_i = 0
+	for b in _ovl_boxes: if is_instance_valid(b): b.queue_free()
+	_ovl_boxes = []
+	var seen := {}
+	for pr in _ovl:
+		for i in pr:
+			if seen.has(i): continue
+			seen[i] = true
+			var bx := MeshInstance3D.new(); bx.mesh = _selbox.mesh
+			var m := StandardMaterial3D.new(); m.albedo_color = Color(1.0, 0.2, 0.15, 0.28); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.no_depth_test = true; bx.material_override = m
+			_world.add_child(bx)
+			var ob := _obb(i)
+			bx.global_transform = Transform3D((ob[1] as Basis) * Basis.from_scale(ob[2] * 2.0 + Vector3.ONE * 0.06), ob[0])
+			_ovl_boxes.append(bx)
+	if _ovl_btn:
+		_ovl_btn.visible = _ovl.size() > 0
+		_ovl_btn.text = "⚠ 겹침 %d곳" % _ovl.size()
+
+## pairs of solid pieces that go into each other by more than 0.25 m (a small piece inside a big hollow one - a crate in a
+## building - is not counted; nor ground / road / terrain pieces, spawns, imported maps)
+static func overlaps(objs: Array) -> Array:
+	var bs := []
+	for i in objs.size():
+		var o: Array = objs[i]; var id := String(o[0])
+		if MapKit.is_marker(id) or ModelLib.is_model(id) or (o.size() > 7 and int(o[7]) == 0): bs.append(null); continue
+		if String(MapKit.info(id).get("cat", "")) in OVL_SKIP_CATS: bs.append(null); continue
+		bs.append(_obb_static(o))
+	var out := []
+	for i in bs.size():
+		if bs[i] == null: continue
+		for j in range(i + 1, bs.size()):
+			if bs[j] == null: continue
+			var a: Array = bs[i]; var b: Array = bs[j]
+			if (a[0] as Vector3).distance_to(b[0]) > (a[2] as Vector3).length() + (b[2] as Vector3).length(): continue
+			if _pen(a, b) <= 0.25: continue
+			var va := (a[2] as Vector3).x * (a[2] as Vector3).y * (a[2] as Vector3).z; var vb := (b[2] as Vector3).x * (b[2] as Vector3).y * (b[2] as Vector3).z
+			var big: Array = a if va >= vb else b; var small: Array = b if va >= vb else a
+			if maxf(va, vb) > 4.0 * minf(va, vb) and _inside(big, small[0]): continue
+			out.append([i, j])
+	return out
+
+static func _obb_static(o: Array) -> Array:
+	var inf := MapKit.info(String(o[0]))
+	var s: Array = inf.get("size", [1, 1, 1]); var off: Array = inf.get("off", [0, 0])
+	var k := float(o[5]); var b := MapKit.basis_of(o)
+	var S := MapKit.stretch_of(o) if MapKit.can_stretch(String(o[0])) else Vector3.ONE
+	var h := Vector3(float(s[0]), maxf(float(s[1]), 0.3), float(s[2])) * 0.5 * k * S
+	var c := Vector3(float(o[1]), float(o[2]), float(o[3])) + b * (Vector3(float(off[0]) * k * S.x, float(inf.get("ymin", 0.0)) * k * S.y + h.y, float(off[1]) * k * S.z))
+	return [c, b.orthonormalized(), h]
+
+## separating-axis overlap of two boxes: the smallest push that parts them (0 = apart)
+static func _pen(a: Array, b: Array) -> float:
+	var A: Basis = a[1]; var B: Basis = b[1]; var ha: Vector3 = a[2]; var hb: Vector3 = b[2]
+	var T: Vector3 = (b[0] as Vector3) - (a[0] as Vector3)
+	var axes := [A.x, A.y, A.z, B.x, B.y, B.z]
+	for u in [A.x, A.y, A.z]:
+		for w in [B.x, B.y, B.z]:
+			var c: Vector3 = (u as Vector3).cross(w)
+			if c.length() > 1e-3: axes.append(c.normalized())
+	var mn := INF
+	for L in axes:
+		var l: Vector3 = L
+		var ra := ha.x * absf(A.x.dot(l)) + ha.y * absf(A.y.dot(l)) + ha.z * absf(A.z.dot(l))
+		var rb := hb.x * absf(B.x.dot(l)) + hb.y * absf(B.y.dot(l)) + hb.z * absf(B.z.dot(l))
+		var pen := ra + rb - absf(T.dot(l))
+		if pen <= 0.0: return 0.0
+		mn = minf(mn, pen)
+	return mn
+
+static func _inside(box: Array, p: Vector3) -> bool:
+	var q: Vector3 = (box[1] as Basis).inverse() * (p - (box[0] as Vector3)); var h: Vector3 = box[2]
+	return absf(q.x) <= h.x and absf(q.y) <= h.y and absf(q.z) <= h.z
+
+## ⚠ 겹침: the camera goes to the next pair, the first of it selected
+func _ovl_next() -> void:
+	if _ovl.is_empty(): return
+	var pr: Array = _ovl[_ovl_i % _ovl.size()]; _ovl_i += 1
+	var a := _obb(int(pr[0]))[0] as Vector3; var b := _obb(int(pr[1]))[0] as Vector3
+	_target = (a + b) * 0.5; _dist = clampf(a.distance_to(b) * 3.0 + 10.0, 10.0, 40.0); _place_cam()
+	if _multi: _set_multi(false)
+	_sel = int(pr[0]); _update_sel()
+	WorkshopScreen.toast(self, "겹침 %d / %d · %s ↔ %s" % [(_ovl_i - 1) % _ovl.size() + 1, _ovl.size(),
+		MapKit.info(String(_d["objs"][pr[0]][0])).get("name", "?"), MapKit.info(String(_d["objs"][pr[1]][0])).get("name", "?")])
+
+# ---- 보기 방식: 보통 / 투시 (see-through) / 선만 (edges)
+func _set_vmode(m: String) -> void:
+	_vmode = m
+	for k in _vm_btns: _style_on(_vm_btns[k], k == m)
+	for n in _nodes: if is_instance_valid(n): _style_node(n)
+
+static var _xray_mat: StandardMaterial3D
+static var _line_mat: StandardMaterial3D
+func _style_node(n: Node3D) -> void:
+	for li in n.find_children("__line", "MeshInstance3D", true, false): li.get_parent().remove_child(li); li.queue_free()
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if not m.has_meta("vm0"): m.set_meta("vm0", [m.visible, m.material_override])
+		var v0: Array = m.get_meta("vm0")
+		m.visible = bool(v0[0]); m.material_override = v0[1]
+		if _vmode == "normal" or not m.visible or m.mesh == null: continue
+		if _xray_mat == null:
+			_xray_mat = StandardMaterial3D.new(); _xray_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_xray_mat.albedo_color = Color(0.95, 0.6, 0.3, 0.28); _xray_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			_xray_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_line_mat = StandardMaterial3D.new(); _line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _line_mat.albedo_color = Color(1.0, 0.75, 0.45)
+		var fv := m.mesh.get_faces()
+		if _vmode == "xray" or fv.size() > 60000:          # (a very big model: see-through instead of thousands of lines)
+			m.material_override = _xray_mat; continue
+		var pts := PackedVector3Array(); pts.resize(fv.size() * 2)
+		for t in range(0, fv.size(), 3):
+			var j := t * 2
+			pts[j] = fv[t]; pts[j + 1] = fv[t + 1]; pts[j + 2] = fv[t + 1]; pts[j + 3] = fv[t + 2]; pts[j + 4] = fv[t + 2]; pts[j + 5] = fv[t]
+		var am := ArrayMesh.new(); var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = pts
+		if pts.is_empty(): continue
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arr); am.surface_set_material(0, _line_mat)
+		var li := MeshInstance3D.new(); li.name = "__line"; li.mesh = am; li.transform = m.transform
+		li.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.get_parent().add_child(li)
+		m.visible = false
+
+## the new buttons: 여러 개 선택 (under the views), ⚠ 겹침 · 붙여넣기 (top bar), 보통/투시/선만 (top right), 숨김 chip
+func _build_ext_ui() -> void:
+	_multi_btn = WorkshopScreen.button("여러 개 선택", false, 15); _multi_btn.position = Vector2(12, 118); _multi_btn.size = Vector2(130, 38); add_child(_multi_btn)
+	_multi_btn.pressed.connect(func() -> void: Sfx.play("ui"); _set_multi(not _multi))
+	var hb := HBoxContainer.new(); hb.position = Vector2(628, 10); hb.add_theme_constant_override("separation", 6); add_child(hb)
+	_ovl_btn = WorkshopScreen.button("⚠ 겹침", false, 16); _ovl_btn.custom_minimum_size = Vector2(118, 44); hb.add_child(_ovl_btn)
+	_ovl_btn.add_theme_color_override("font_color", BAD)
+	for st in ["normal", "hover", "pressed"]: _ovl_btn.add_theme_stylebox_override(st, WorkshopScreen.sb(Color(0.05, 0.06, 0.08, 0.7), BAD, 2, 10))
+	_ovl_btn.pressed.connect(func() -> void: Sfx.play("ui"); _ovl_next()); _ovl_btn.visible = false
+	_paste_btn = WorkshopScreen.button("붙여넣기", false, 16); _paste_btn.custom_minimum_size = Vector2(118, 44); hb.add_child(_paste_btn)
+	_paste_btn.pressed.connect(func() -> void:
+		Sfx.play("ui"); _arm = "" if _arm == "@paste" else "@paste"; _catalog(); _hint_text(); _menu_place())
+	var vb := HBoxContainer.new(); vb.add_theme_constant_override("separation", 0); add_child(vb)
+	WorkshopScreen.fit(vb, Vector2(930, 10), Vector2(234, 44), "right")
+	for t in [["normal", "보통"], ["xray", "투시"], ["line", "선만"]]:
+		var b := WorkshopScreen.button(t[1], t[0] == "normal", 15); b.custom_minimum_size = Vector2(78, 44); vb.add_child(b); _vm_btns[t[0]] = b
+		var key: String = t[0]
+		b.pressed.connect(func() -> void: Sfx.play("ui"); _set_vmode(key))
+	_set_vmode(_vmode)
+	_hid_btn = WorkshopScreen.button("숨김", false, 14); _hid_btn.size = Vector2(200, 34); add_child(_hid_btn); _hid_btn.visible = false
+	_hid_btn.pressed.connect(func() -> void: Sfx.play("ui"); _show_all())
+	_paste_ui()
