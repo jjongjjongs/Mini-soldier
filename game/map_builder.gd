@@ -19,6 +19,10 @@ static func build(id: String, parent: Node3D) -> Dictionary:
 		var mc := MapCustom.new()
 		mc.root = parent
 		return mc.build_custom(id)
+	if BuiltinMaps.has(id):                         # built-in maps made of 제작 · 맵 pieces (철망 투기장 ...)
+		var bm := MapCustom.new()
+		bm.root = parent
+		return bm.build_custom(id)
 	match id:
 		"range":
 			var tr := MapTraining.new()

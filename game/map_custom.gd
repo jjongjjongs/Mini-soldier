@@ -21,6 +21,7 @@ func _made_nodes() -> Array:
 
 static func def_of(id: String) -> Dictionary:
 	if defs.has(id): return defs[id]
+	if BuiltinMaps.has(id): return BuiltinMaps.def(id)
 	var it := Workshop.get_item(id)
 	return it.get("data", {}) if it.get("kind", "") == "map" else {}
 

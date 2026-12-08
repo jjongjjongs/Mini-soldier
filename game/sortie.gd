@@ -55,6 +55,7 @@ const KIND_COL := {"street": "8c8678", "plaza": "b9b2a6", "siteA": "ff7a1a", "si
 
 static func map_name(id: String) -> String:
 	if Workshop.is_ws(id): return String(Workshop.get_item(id).get("name", "제작 맵"))
+	if BuiltinMaps.has(id): return String(BuiltinMaps.LIST[id]["name"])
 	for m in BOMB_MAPS + MAPS + TRAIN_MAPS + ZOMBIE_MAPS + MINI_MAPS:
 		if m["id"] == id: return m["name"]
 	return id
@@ -232,7 +233,7 @@ static func maps_for(k: String) -> Array:
 	if k == "training": return TRAIN_MAPS
 	if k == "minigame": return MINI_MAPS + custom_maps("minigame")
 	if k == "survival": return ZOMBIE_MAPS + custom_maps("survival")
-	return (BOMB_MAPS if k == "bomb" else MAPS) + custom_maps(k)
+	return (BOMB_MAPS if k == "bomb" else MAPS + BuiltinMaps.cards()) + custom_maps(k)
 
 ## maps made in 제작 · 맵 that have the markers this mode needs
 static func custom_maps(k: String) -> Array:
