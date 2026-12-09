@@ -42,7 +42,7 @@ func _break() -> void:
 	var at := global_position
 	FxCos.burst(get_parent(), at, {"n": 16, "life": 0.7, "size": 0.3, "vel": Vector2(2, 5), "grav": Vector3(0, -8, 0), "mat": FxCos.glow_mat("glow", false),
 		"ramp": FxCos.ramp([Color(0.6, 0.57, 0.52, 0.9), Color(0.45, 0.42, 0.4, 0.0)])})
-	Sfx.play_at("break", at)
+	Sfx.play_at("br_debris", at)
 	if is_instance_valid(target) and target.has_method("take_damage"):
 		var c: Vector3 = target.global_position + Vector3(0, 0.9, 0)
 		if at.distance_to(c) < 2.0:

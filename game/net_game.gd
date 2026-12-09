@@ -323,8 +323,7 @@ func on_zspawn(id: int, body: String, scale: float, pos: Vector3, title: String)
 	zmap[id] = z
 	if title != "":
 		if _bar == null: _bar = BossBar.new(); main.add_child(_bar)
-		_bar.add_boss(z, title)
-		Sfx.play_at("roar", pos, 4.0)
+		_bar.add_boss(z, title)          # (its roar: NetZombie._ready, the boss's own)
 
 func on_zsnap(d: PackedFloat32Array) -> void:
 	var i := 0

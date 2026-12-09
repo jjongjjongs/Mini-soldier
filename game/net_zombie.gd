@@ -21,13 +21,15 @@ var _loco := 0.0
 var _flash := 0.0
 var haste := 0.0
 var _jet: FlameJet
+var _voice: ZVoice
+var _last_p := Vector3.ZERO
 var _jet_until := 0.0
 var _jet_off := Vector3.ZERO
 var _jet_dir := Vector3.FORWARD
 
 ## boss flame from the host: nozzle (world) + aim, kept lit for 0.35 s (the host refreshes it 4x a second)
 func flame(nozzle: Vector3, aim: Vector3) -> void:
-	if _jet == null: _jet = FlameJet.new(); add_child(_jet)
+	if _jet == null: _jet = FlameJet.new(); _jet.snd3d = "fi_flame"; add_child(_jet)
 	_jet_off = global_transform.affine_inverse() * nozzle
 	_jet_dir = aim; _jet_until = Time.get_ticks_msec() / 1000.0 + 0.35
 
@@ -38,6 +40,8 @@ func _ready() -> void:
 	_body = Soldier.new(); _body.body = body_id; _body.cheap = true
 	add_child(_body); _body.scale = Vector3.ONE * body_scale
 	_body.setup(Color(0.35, 0.55, 0.28))
+	_voice = ZVoice.new(body_id)
+	if title != "": _voice.say(self, "roar", 4.0)
 	if title == "" or body_id in ["armor", "scream"]:
 		_body.set_weapon("pistol")
 		if _body._wmodel: _body._wmodel.visible = false
@@ -61,6 +65,11 @@ func _physics_process(dt: float) -> void:
 	if _dead: return
 	_lerp = minf(1.0, _lerp + dt * 15.0)
 	global_transform = _from.interpolate_with(_to, _lerp)
+	if _voice and dt > 0.0:                           # groans / feet, like the host's (cosmetic, local)
+		var sp := Vector2(global_position.x - _last_p.x, global_position.z - _last_p.z).length() / dt
+		_last_p = global_position
+		var cam := get_viewport().get_camera_3d()
+		_voice.tick(self, dt, sp if sp < 15.0 else 0.0, cam.global_position.distance_to(global_position) - 3.0 if cam else 99.0)
 	_body.drive(_loco, title == "" or body_id in ["armor", "scream"])
 	if _jet and Time.get_ticks_msec() / 1000.0 < _jet_until: _jet.feed(global_transform * _jet_off, _jet_dir)
 	if _flash > 0.0:
@@ -72,7 +81,9 @@ func _physics_process(dt: float) -> void:
 
 func event(kind: String, a: Array) -> void:
 	match kind:
-		"throw": _body.throw()
+		"throw":
+			_body.throw()
+			if title == "": _voice.say(self, "attack")       # (bosses send their own attack sounds)
 		"die": _die()
 		"tilt": _body.rotation.x = float(a[0]) if a.size() else 0.0
 		"fx": NetFx.play(self, a)
@@ -90,6 +101,7 @@ func hit(dmg: int, is_head: bool = false, _attacker = null) -> void:
 	dbg_hits += 1
 	if _dead: return
 	_flash = 1.0
+	if _voice: _voice.hurt(self)
 	Net.z_hit.rpc_id(1, net_id, "hit", [dmg, is_head])
 func burn(t: float, dps: float, _by: Node = null) -> void:
 	if not _dead: Net.z_hit.rpc_id(1, net_id, "burn", [t, dps])
@@ -119,7 +131,7 @@ func _die() -> void:
 	hp_changed.emit(0.0)
 	for c in get_children():
 		if c is CollisionShape3D: (c as CollisionShape3D).disabled = true
-	Sfx.play_at("die", global_position)
+	if _voice: _voice.say(self, "die")
 	_body.rotation.x = 0.0
 	_body.set_dead(true)
 	var t := create_tween()

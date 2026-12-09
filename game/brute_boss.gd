@@ -34,9 +34,9 @@ func _pick(to_p: Vector3, dist: float, dy: float, clear: bool) -> bool:
 	if dist <= SWING_DIST and dy < 0.8 and dy > -1.6 and ready_cd("swing") and clear:
 		state = "swing"; _t = 0.75; cd["swing"] = 2.2; _done = false; _anim_throw(); return true
 	if dist < 5.5 and dist > 1.5 and ready_cd("slam") and absf(dy) < 0.5:
-		state = "slam_wind"; _t = 0.8; Sfx.play_at("roar", global_position, -2.0); return true
+		state = "slam_wind"; _t = 0.8; _snd("br_slam_wind"); return true
 	if dist > 6.5 and dist < 20.0 and ready_cd("charge") and absf(dy) < 0.8 and _line_clear():
-		state = "charge_wind"; _t = 0.9; cd["charge"] = 3.0; Sfx.play_at("roar", global_position, 2.0); return true
+		state = "charge_wind"; _t = 0.9; cd["charge"] = 3.0; _snd("br_charge_wind", 2.0); return true
 	if _unreach > 6.0 and ready_cd("debris") and dist < 26.0:
 		state = "throw"; _t = 0.7; cd["debris"] = 4.5; _done = false; _anim_throw(); return true
 	return false
@@ -47,16 +47,15 @@ func _act(_delta: float, to_p: Vector3, dist: float, dy: float) -> void:
 			_hold()
 			if _t <= 0.25 and not _done:                # the blow lands near the end of the wind-up
 				_done = true
+				_snd("br_swing")
 				if dist <= SWING_DIST + 0.4 and dy < 0.8 and dy > -1.6 and _reach_clear():
-					_hurt(SWING_DMG, to_p.normalized() * 6.0); _unreach = 0.0
-				Sfx.play_at("axe_swing", global_position)
+					_hurt(SWING_DMG, to_p.normalized() * 6.0); _unreach = 0.0; _snd("br_hit")
 			if _t <= 0.0: state = "walk"
 		"charge_wind":                                  # roar, face the player, lock the direction
 			_hold(); _face(to_p)
 			_body.rotation.x = 0.25
 			if _t <= 0.0:
 				_charge_dir = to_p.normalized(); state = "charge"; _t = 1.7; _done = false; _body.rotation.x = 0.0
-				NetFx.send(self, ["roar"])
 		"charge":
 			velocity.x = _charge_dir.x * 9.5; velocity.z = _charge_dir.z * 9.5
 			_body.drive(0.9, false)
@@ -103,7 +102,7 @@ func _crash() -> void:
 	state = "stunned"; _t = 2.2; cd["charge"] = 7.0
 	velocity = Vector3.ZERO
 	NetFx.send(self, ["crash"])
-	Sfx.play_at("slam", global_position, -4.0); Controls.shake = maxf(Controls.shake, 0.4)
+	_snd("br_crash"); Controls.shake = maxf(Controls.shake, 0.4)
 	FxCos.burst(get_parent(), global_position + Vector3(0, 1.4, 0) + _charge_dir * 0.8,
 		{"n": 18, "life": 0.7, "size": 0.35, "vel": Vector2(1.5, 4), "grav": Vector3(0, -6, 0), "mat": FxCos.glow_mat("glow", false),
 		 "ramp": FxCos.ramp([Color(0.6, 0.57, 0.52, 0.9), Color(0.45, 0.42, 0.4, 0.0)])})
@@ -115,7 +114,7 @@ func _crash() -> void:
 
 ## ground pound: a ring along the floor. Misses a player in the air or standing up on something.
 func _slam() -> void:
-	Sfx.play_at("slam", global_position, 2.0)
+	Sfx.play_at("br_slam", global_position, 2.0)
 	Controls.shake = maxf(Controls.shake, 0.9)
 	FxCos.shock(get_parent(), global_position + Vector3(0, 0.12, 0), Color(0.85, 0.7, 0.5), SLAM_R, 0.5)
 	FxCos.burst(get_parent(), global_position + Vector3(0, 0.3, 0),
@@ -140,7 +139,7 @@ func _throw_debris() -> void:
 	var from := global_position + Vector3(0, 3.2, 0) - global_transform.basis.z * 0.6
 	rock.launch(from, player.global_position + Vector3(0, 0.9, 0), [get_rid()])
 	NetFx.world(["rock", from, player.global_position + Vector3(0, 0.9, 0)])
-	Sfx.play_at("throw", global_position)
+	_snd("br_throw")
 
 func _die() -> void:
 	if _stars: _stars.emitting = false

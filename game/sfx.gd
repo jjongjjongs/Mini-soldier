@@ -86,18 +86,30 @@ func _ready() -> void:
 	for n in FILES:                                      # made offline (tools/sfx/zsfx.py) - imported wavs
 		var st = load("res://assets/sfx/z/%s.wav" % n)
 		if st: _bank[n] = st
+		if st is AudioStreamWAV and n in LOOPS:          # (boss flame jet: a seamless loop)
+			var w := st as AudioStreamWAV
+			w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_begin = 0; w.loop_end = int(w.get_length() * w.mix_rate) - 1
 	for i in 8:
 		var p := AudioStreamPlayer.new()
 		p.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(p); _pool.append(p)
 
 ## tools/sfx/zsfx.py output in assets/sfx/z (a fixed list: an exported build can't list res:// folders)
-const FILES := ["hit_flesh1", "hit_flesh2", "hit_flesh3", "hit_flesh4", "hit_head1", "hit_head2", "hit_head3",
-	"hit_shield1", "hit_shield2", "hit_shield3", "hit_weak1", "hit_weak2", "hit_tank", "hit_ice1", "hit_ice2"]
+const FILES := [
+	"ar_bash", "ar_block1", "ar_block2", "ar_block3", "ar_die", "ar_nade", "ar_pin", "ar_radio1", "ar_radio2", "ar_roar", "ar_step",
+	"br_charge_wind", "br_crash", "br_debris", "br_die", "br_hit", "br_roar", "br_slam", "br_slam_wind", "br_step", "br_swing",
+	"br_throw", "fi_breath", "fi_die", "fi_flame", "fi_hit", "fi_ignite", "fi_roar", "fi_swat", "fi_tank", "fi_wind", "hit_flesh1",
+	"hit_flesh2", "hit_flesh3", "hit_flesh4", "hit_head1", "hit_head2", "hit_head3", "hit_ice1", "hit_ice2", "hit_shield1",
+	"hit_shield2", "hit_shield3", "hit_tank", "hit_weak1", "hit_weak2", "sc_chitter1", "sc_chitter2", "sc_claw", "sc_die",
+	"sc_roar", "sc_scream", "sc_wind", "z_attack1", "z_attack2", "z_die1", "z_die2", "z_groan1", "z_groan2", "z_groan3", "z_groan4",
+	"z_hurt1", "z_hurt2", "z_snarl1", "z_snarl2", "z_step1", "z_step2"]
+const LOOPS := ["fi_flame"]
 const IMPACT_N := {"flesh": 4, "head": 3, "shield": 3, "weak": 2, "tank": 1, "ice": 2}
 const IMPACT_DB := {"flesh": -1.0, "head": 1.0, "shield": -3.0, "weak": 0.0, "tank": -1.0, "ice": -2.0}
 var _imp_last := {}
 var last_impact := ""          # (tests read it)
+var log_on := false            # (tests: every 3D sound that actually started, by name)
+var heard: Array = []
 
 ## the shooter hears the round land (replaces the old beep): flesh / head / shield / weak / tank / ice.
 ## Not positional (it is feedback) but quieter the farther the target; a random take, slightly re-pitched.
@@ -132,17 +144,36 @@ const RANGE := {"shot": [9.0, 90.0], "boom": [14.0, 120.0], "step": [2.2, 24.0],
 	"jump": [2.5, 24.0], "land": [2.5, 26.0], "key": [2.0, 30.0], "beep": [4.0, 70.0], "armed": [5.0, 80.0],
 	"defuse": [2.0, 26.0], "defused": [5.0, 70.0], "ding": [8.0, 80.0], "roar": [10.0, 90.0], "scream": [16.0, 120.0], "slam": [12.0, 100.0], "bigboom": [16.0, 130.0], "molotov": [7.0, 60.0], "decoy_beep": [5.0, 60.0],
 	"cryo_burst": [9.0, 80.0], "shock_burst": [9.0, 80.0], "flash_bang": [10.0, 90.0], "clay_boom": [14.0, 120.0], "smoke_hiss": [5.0, 50.0], "harpoon_fire": [8.0, 60.0]}
-func play_at(name: String, pos: Vector3, vol_db: float = 0.0) -> void:
+## zombie / boss sounds (tools/sfx/zsfx.py) by prefix: [unit, max distance]; the exact names in RANGE win
+const ZRANGE := {"z_step": [2.0, 16.0], "z_": [5.0, 40.0], "br_step": [7.0, 60.0], "br_": [12.0, 110.0], "fi_breath": [3.0, 22.0],
+	"fi_flame": [7.0, 60.0], "fi_tank": [14.0, 120.0], "fi_": [9.0, 90.0], "ar_radio": [4.0, 30.0], "ar_step": [3.0, 26.0], "ar_nade": [14.0, 120.0],
+	"ar_": [9.0, 90.0], "sc_chitter": [4.0, 28.0], "sc_": [14.0, 120.0]}
+## shared slots so a horde stays a few voices, not forty: group -> max playing at once
+const SLOTS := {"voice": 5, "step": 6, "death": 4}
+var _slot := {}
+func _range_of(name: String) -> Array:
+	if RANGE.has(name): return RANGE[name]
+	if name.begins_with("shot_"): return RANGE["shot"]
+	for k in ZRANGE:
+		if name.begins_with(k): return ZRANGE[k]
+	return [8.0, 60.0]
+func play_at(name: String, pos: Vector3, vol_db: float = 0.0, pitch: float = 1.0, group: String = "") -> void:
 	if not Controls.sfx_on or not _bank.has(name):
 		return
 	var tree := get_tree()
 	if tree == null or tree.current_scene == null:
 		return
-	var r: Array = RANGE.get(name, RANGE["shot"] if name.begins_with("shot_") else [8.0, 60.0])
+	var r: Array = _range_of(name)
 	var cam := tree.root.get_viewport().get_camera_3d()
 	if cam and cam.global_position.distance_to(pos) > float(r[1]): return
+	if group != "":
+		var live: Array = (_slot.get(group, []) as Array).filter(func(q) -> bool: return is_instance_valid(q))
+		_slot[group] = live
+		if live.size() >= int(SLOTS.get(group, 4)): return
+	if log_on: heard.append(name)
 	var p := AudioStreamPlayer3D.new()
-	p.stream = _bank[name]; p.volume_db = vol_db
+	if group != "": (_slot[group] as Array).append(p)
+	p.stream = _bank[name]; p.volume_db = vol_db; p.pitch_scale = pitch
 	p.unit_size = float(r[0]); p.max_distance = float(r[1])
 	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 	tree.current_scene.add_child(p)

@@ -31,7 +31,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	super._ready()
-	_jet = FlameJet.new(); add_child(_jet)
+	_jet = FlameJet.new(); _jet.snd3d = "fi_flame"; add_child(_jet)
 
 func _damage_mul(attacker, _is_head: bool) -> float:
 	if _side_dot(attacker) < -0.35:
@@ -53,10 +53,10 @@ func _nozzle() -> Vector3:
 func _pick(to_p: Vector3, dist: float, dy: float, _clear: bool) -> bool:
 	var rng := FLAME_RANGE * (1.0 if _tanks_ok else 0.6)
 	if dist < 2.2 and dy < 0.8 and ready_cd("swat"):
-		state = "swat"; _t = 0.6; cd["swat"] = 2.0; _done = false; _anim_throw(); return true
+		state = "swat"; _t = 0.6; cd["swat"] = 2.0; _done = false; _anim_throw(); _snd("fi_swat"); return true
 	# in range (horizontal + height: he can spray up at a roof) and a clear line from the nozzle
 	if ready_cd("flame") and Vector2(dist, dy).length() < rng - 0.5 and not _blocked(_nozzle(), player.global_position + Vector3(0, 1.0, 0)):
-		state = "flame_wind"; _t = 0.5; Sfx.play_at("roar", global_position, -4.0); return true
+		state = "flame_wind"; _t = 0.5; _snd("fi_wind"); return true
 	return false
 
 func _stop_dist() -> float: return 3.0          # stands off a little: he wants the player in his cone, not in his arms
@@ -67,7 +67,7 @@ func _act(delta: float, to_p: Vector3, dist: float, dy: float) -> void:
 			_hold(); _face(to_p)
 			if _t <= 0.3 and not _done:
 				_done = true
-				if dist < 2.6 and dy < 0.8 and _reach_clear(): _hurt(SWAT_DMG, to_p.normalized() * 8.0)
+				if dist < 2.6 and dy < 0.8 and _reach_clear(): _hurt(SWAT_DMG, to_p.normalized() * 8.0); _snd("fi_hit")
 			if _t <= 0.0: state = "walk"
 		"flame_wind":
 			_hold(); _face(to_p)
@@ -125,6 +125,7 @@ func _drop_patch(rng: float) -> void:
 	if gh.is_empty(): return
 	var p := FirePatch.new(); p.target = player; p.dps = PATCH_DPS
 	get_parent().add_child(p); p.global_position = gh.position + Vector3(0, 0.05, 0)
+	Sfx.play_at("fi_ignite", p.global_position, -8.0)
 	NetFx.world(["patch", p.global_position])
 
 func _blow_tanks() -> void:
@@ -134,7 +135,7 @@ func _blow_tanks() -> void:
 	FxCos.burst(get_parent(), at, {"n": 40, "life": 0.9, "size": 0.9, "vel": Vector2(3, 8), "grav": Vector3(0, 2, 0), "mat": FxCos.glow_mat("glow"),
 		"ramp": FxCos.ramp([Color(1, 0.9, 0.5, 1), Color(1, 0.45, 0.1, 0.8), Color(0.3, 0.1, 0.05, 0.0)])})
 	FxCos.shock(get_parent(), global_position + Vector3(0, 0.1, 0), Color(1, 0.55, 0.2), 4.0, 0.4)
-	Sfx.play_at("boom", at, 3.0); Controls.shake = maxf(Controls.shake, 0.8)
+	Sfx.play_at("fi_tank", at, 3.0); Controls.shake = maxf(Controls.shake, 0.8)
 	NetFx.world(["boom", at])
 	super.hit(int(_max * 0.25), false, null)
 	hp_changed.emit(hp_frac())

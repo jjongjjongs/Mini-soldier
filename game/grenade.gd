@@ -49,6 +49,7 @@ static func smoke_blocks(a: Vector3, b: Vector3) -> bool:
 		if (a + ab * t).distance_to(c) < r: return true
 	return false
 
+var boom_snd := "boom"                # the checkpoint soldier's grenades: "ar_nade"
 var kind := "frag"
 var _throw_dir := Vector3.ZERO
 var thrower: Node = null
@@ -234,7 +235,7 @@ func _fx(at: Vector3) -> void:
 	tw.tween_property(light, "light_energy", 0.0, 0.35)
 	tw.chain().tween_callback(func() -> void:
 		ball.queue_free(); light.queue_free())
-	Sfx.play_at("boom", at)
+	Sfx.play_at(boom_snd, at)
 	# shake/vibrate scaled by how close the local player is
 	var p: Node3D = null
 	for n in get_tree().get_nodes_in_group("combatant"):

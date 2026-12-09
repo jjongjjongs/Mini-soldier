@@ -44,7 +44,7 @@ func _pick(to_p: Vector3, dist: float, dy: float, clear: bool) -> bool:
 	if dist < 2.6 and dy < 0.8 and dy > -1.6 and ready_cd("bash") and clear:
 		state = "bash"; _t = 0.55; cd["bash"] = 1.8; _done = false; return true
 	if dist > 4.0 and dist < 22.0 and ready_cd("nade"):
-		state = "nade"; _t = 0.7; cd["nade"] = 5.5 if _unreach < 3.0 else 4.0; _done = false; _anim_throw(); return true
+		state = "nade"; _t = 0.7; cd["nade"] = 5.5 if _unreach < 3.0 else 4.0; _done = false; _anim_throw(); _snd("ar_pin"); return true
 	return false
 
 func _stop_dist() -> float: return 2.0
@@ -56,7 +56,7 @@ func _act(_delta: float, to_p: Vector3, dist: float, dy: float) -> void:
 			_body.rotation.x = 0.2 * (1.0 - _t / 0.55)
 			if _t <= 0.2 and not _done:
 				_done = true
-				Sfx.play_at("axe_hit", global_position)
+				_snd("ar_bash")
 				if dist < 2.9 and dy < 0.8 and _reach_clear(): _hurt(BASH_DMG, to_p.normalized() * 10.0)
 			if _t <= 0.0: state = "walk"; _body.rotation.x = 0.0
 		"nade":
@@ -76,6 +76,5 @@ func _throw_nade() -> void:
 	var g := Grenade.G
 	var v := Vector3(d.x / t, (d.y + 0.5 * g * t * t) / t, d.z / t)
 	var gr := Grenade.spawn(get_parent(), from, v, self)
-	gr.dmg_k = 0.4
+	gr.dmg_k = 0.4; gr.boom_snd = "ar_nade"
 	NetFx.world(["nade", from, v])
-	Sfx.play_at("throw", global_position)

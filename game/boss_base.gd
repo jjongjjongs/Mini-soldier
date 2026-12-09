@@ -28,7 +28,7 @@ func _ready() -> void:
 	_max = hp
 	add_to_group("boss")
 	_agent.target_desired_distance = 1.6
-	Sfx.play_at("roar", global_position, 4.0)
+	_voice.say(self, "roar", 4.0)
 
 func hp_frac() -> float: return clampf(hp / _max, 0.0, 1.0)
 
@@ -95,6 +95,7 @@ func _physics_process(delta: float) -> void:
 	for k in cd.keys(): cd[k] = maxf(0.0, float(cd[k]) - delta)
 	_retarget(delta)
 	if player == null: return
+	_voice.tick(self, delta, Vector2(velocity.x, velocity.z).length(), global_position.distance_to(player.global_position))
 	if global_position.y < -8.0 and not respawn_pts.is_empty():
 		global_position = _free_spawn(); velocity = Vector3.ZERO
 	var to_p: Vector3 = player.global_position - global_position
@@ -156,6 +157,11 @@ func _all_targets() -> Array:
 static func grounded(p: Node) -> bool:
 	if p is RemotePlayer: return (p as RemotePlayer).net_floor
 	return (p as CharacterBody3D).is_on_floor() if p is CharacterBody3D else true
+
+## an attack sound, at the boss, heard on every co-op phone
+func _snd(name: String, db := 0.0) -> void:
+	Sfx.play_at(name, global_position + Vector3(0, 1.5, 0), db)
+	NetFx.send(self, ["snd", name, db])
 
 ## the attack wind-up animation, mirrored on co-op clients
 func _anim_throw() -> void:

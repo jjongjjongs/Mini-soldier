@@ -31,6 +31,7 @@ var _dead := false
 var _last_head := false
 var _repath_t := 0.0
 var _agent: NavigationAgent3D
+var _voice: ZVoice                    # groans / snarls / attack / hurt / death / feet (bosses: their own set)
 var _body: Soldier
 var _flash := 0.0
 var _knock := Vector3.ZERO           # heavy hits (axe): shoved back, no walking for a moment
@@ -66,6 +67,7 @@ func _ready() -> void:
 	add_to_group("zombie")
 	StepUp.setup(self)                  # the same walking rules as the players: slopes at full speed, steps, edges
 	hp = max_hp * hp_scale * Difficulty.v("z_hp")
+	_voice = ZVoice.new(body_id)
 	# body: the soldier rig with the zombie mesh, arms reaching forward (the pistol-ready pose, gun hidden)
 	_body = Soldier.new(); _body.body = body_id; _body.cheap = true
 	add_child(_body); _body.scale = Vector3.ONE * body_scale
@@ -123,6 +125,8 @@ func _physics_process(delta: float) -> void:
 	_warmup = maxf(0.0, _warmup - delta)
 	if player == null:
 		return
+	if not practice and _warmup <= 0.0:
+		_voice.tick(self, delta, Vector2(velocity.x, velocity.z).length(), global_position.distance_to(player.global_position))
 	if global_position.y < -8.0 and not respawn_pts.is_empty():   # fell out of the world: back to a spawn
 		global_position = _free_spawn(); velocity = Vector3.ZERO
 	var to_player := player.global_position - global_position
@@ -134,6 +138,7 @@ func _physics_process(delta: float) -> void:
 		if _atk_cd <= 0.0:
 			_atk_cd = ATTACK_COOL
 			_body.throw()                  # overhead swipe
+			_voice.say(self, "attack")
 			if Net.game: Net.game.zombie_event(self, "throw")
 			if player.has_method("take_damage"):
 				player.take_damage(int(ATTACK_DMG * Difficulty.v("z_dmg")))
@@ -264,6 +269,7 @@ func hit(dmg: int, is_head: bool = false, _attacker = null) -> void:
 	_flash = 1.0
 	if hp <= 0.0:
 		_die()
+	elif _frozen_t <= 0.0 and _voice: _voice.hurt(self)
 
 ## 미끼 폭탄: head for `pos` for `t` s
 func lure(pos: Vector3, t: float) -> void:
@@ -357,7 +363,7 @@ func _die() -> void:
 	if Net.game:
 		Net.game.earn(kill_points + (5 if _last_head else 0)); Net.game.credit(_last_by, _last_head, global_position)
 		Net.game.zombie_event(self, "die")
-	Sfx.play_at("die", global_position)
+	if _voice: _voice.say(self, "die")
 	died.emit()
 	# death animation, then sink into the floor
 	_body.rotation.x = 0.0
