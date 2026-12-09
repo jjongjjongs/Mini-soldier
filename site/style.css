@@ -49,7 +49,7 @@ h2{font-size:clamp(26px,4.5vw,36px);font-weight:800;margin:4px 0 8px;letter-spac
 .gal figcaption{font-size:14px;color:var(--soft);padding:10px 14px}
 .gal img{aspect-ratio:2340/1080;object-fit:cover;width:100%}
 /* list of facts */
-.facts{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-top:8px}
+.facts{display:grid;gap:10px;grid-template-columns:repeat(3,1fr);margin-top:8px}
 .fact{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .fact b{display:block;font-size:22px;color:var(--accent2)}
 .fact span{font-size:14px;color:var(--soft)}
@@ -91,3 +91,4 @@ footer a{color:var(--soft)}
  .btn{width:100%}
  .nav a:not(.dl){display:none}
 }
+@media(max-width:700px){.facts{grid-template-columns:repeat(2,1fr)}}
