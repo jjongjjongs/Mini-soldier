@@ -302,7 +302,13 @@ if globals().get("FINGERS"):
         if "KNUCKLE_K" in globals(): xk = wrist_x + hl * KNUCKLE_K
         tipz = [co[i].z for i in hand if sg * co[i].x > tip - hl * 0.2]
         zlo = min(tipz) - 0.01
-        fset = [i for i in hand if sg * co[i].x > xk]        # everything past the knuckle line bends (no point left behind -> no shards)
+        # everything past the knuckle line bends, except the thumb: it sticks out to the side and does not reach the
+        # finger tips, so the four fingers' band across the hand is measured near the tips and the thumb (outside
+        # that band) stays rigid on the palm instead of being folded in with the fingers
+        far = [co[i].y for i in hand if sg * co[i].x > xk + (tip - xk) * 0.6]
+        b0, b1 = min(far) - 0.004, max(far) + 0.004
+        fset = [i for i in hand if sg * co[i].x > xk and b0 <= co[i].y <= b1]
+        log.append("fingers %s: finger band y %.3f..%.3f, hand y %.3f..%.3f" % (side, b0, b1, min(co[i].y for i in hand), max(co[i].y for i in hand)))
         # the fingers touch: split them across the hand width at the 3 emptiest bands of vertices half way out
         mid = [co[i].y for i in fset if xk + (tip - xk) * 0.3 < sg * co[i].x < tip - (tip - xk) * 0.15]
         y0, y1 = min(mid), max(mid); nb = 48
@@ -366,11 +372,14 @@ if globals().get("FINGERS"):
                 if gname not in mesh.vertex_groups: mesh.vertex_groups.new(name=gname)
             for r in c:
                 t = max(0.0, min(0.999, (co[r] - base).dot(ax) / L2)) * n
-                j = int(t); f = t - j
-                ws = {gnames[j]: 1.0}                                       # blend +-0.25 of a segment round each joint (continuous)
-                if f > 0.75 and j + 1 < n: ws = {gnames[j]: 1.0 - (f - 0.75) * 2.0, gnames[j + 1]: (f - 0.75) * 2.0}
-                elif f < 0.25 and j > 0: ws = {gnames[j]: 0.5 + f * 2.0, gnames[j - 1]: 0.5 - f * 2.0}
-                if t < 0.35: ws = {gnames[0]: t / 0.35, "Hand." + side: 1.0 - t / 0.35}       # soft root into the palm
+                # smooth all the way: each segment is full at its middle and fades linearly to its neighbours (the palm
+                # counts as a neighbour at the knuckle line), so the fused glove bends in an arc instead of folding
+                nodes = [("Hand." + side, 0.0)] + [(gnames[k], k + 0.5) for k in range(n)]
+                ws = {nodes[-1][0]: 1.0}
+                for k in range(len(nodes) - 1):
+                    if t <= nodes[k + 1][1]:
+                        f = max(0.0, (t - nodes[k][1]) / (nodes[k + 1][1] - nodes[k][1]))
+                        ws = {nodes[k][0]: 1.0 - f, nodes[k + 1][0]: f}; break
                 tot = sum(ws.values())
                 for vi in inv[r]:
                     for g in mesh.vertex_groups: g.remove([vi])
