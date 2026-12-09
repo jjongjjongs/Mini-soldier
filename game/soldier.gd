@@ -829,9 +829,8 @@ var fp_shift := Vector3.ZERO      # first person: how far the body must move tow
 func _fit_reach(targets: Array) -> void:
 	var back := _gun_s.basis.z.normalized()           # gun +Z = toward the butt / shooter
 	var o0 := _gun_s.origin
-	if not fp_gun: _clear_body()
 	_fit_loop(targets, back)
-	if not fp_gun: _clear_body()
+	if not fp_gun: _clear_body()          # last: a solid body wins over reach (arms stretch rather than the gun sinking in)
 	if fp_gun:                                        # the gun is fixed on screen: move the arms instead
 		fp_shift = fp_shift + (_gun_s.origin - o0)
 		var cap := _reach("R") * 0.8                  # never let the arms run away (unreachable -> settle)
@@ -1291,22 +1290,22 @@ func _gun_samples(m: Node3D) -> PackedVector3Array:
 ## shooting shoulder - short arms must still reach it
 func _clear_body() -> void:
 	clear_push = 0.0
-	if _bmaps.is_empty() or _gun_pts.is_empty(): return
+	if _bmaps.is_empty() or _gun_pts.is_empty() or OS.get_environment("NOCLEAR") != "": return
 	var frames := []                                   # per map: [origin, inverse rotation, map]
-	var fwd := Vector3.FORWARD; var up := Vector3.UP
+	var fwd := Vector3.FORWARD; var up := Vector3.UP; var right := Vector3.RIGHT
 	for bm in _bmaps:
 		var bi: int = bm[0]
 		var now := _rel(_tgt) * _tgt.get_bone_global_pose(bi)
 		var rst := _rel(_tgt) * _tgt.get_bone_global_rest(bi)
 		var rot := now.basis.orthonormalized() * rst.basis.orthonormalized().inverse()
-		if frames.is_empty(): fwd = rot * Vector3(0, 0, -1); up = rot * Vector3(0, 1, 0)
+		if frames.is_empty(): fwd = rot * Vector3(0, 0, -1); up = rot * Vector3(0, 1, 0); right = rot * Vector3(1, 0, 0)
 		frames.append([now.origin + rot * ((bm[1] as Transform3D).origin - rst.origin), rot.inverse(), bm[2]])
 	var o0 := _gun_s.origin
 	if _pen(frames, o0) <= 0.001: return
 	var sh := _bone_s(_arm["UpperArm.R"])
 	var best := o0; var best_d := INF
-	for k in [0.0, 0.6, 1.3, -0.5, -1.0, -1.8]:
-		var dir: Vector3 = (fwd + up * float(k)).normalized()
+	for kk in [Vector2(0, 0), Vector2(0.6, 0), Vector2(1.3, 0), Vector2(-0.5, 0), Vector2(-1.0, 0), Vector2(-1.8, 0), Vector2(0, 1.0), Vector2(-0.6, 1.0), Vector2(0, 2.5)]:
+		var dir: Vector3 = (fwd + up * kk.x + right * kk.y).normalized()        # forward, + up / down, + out to the right side
 		var o := o0
 		for it in 5:
 			var p := _pen(frames, o)
