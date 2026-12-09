@@ -1216,7 +1216,7 @@ var clear_push := 0.0                                # last frame's push (debug 
 func _build_body_map() -> void:
 	_bmaps.clear()
 	if _tgt == null: return
-	var groups := {"Chest": ["Abdomen", "Torso", "Chest", "Neck", "Shoulder.L", "Shoulder.R", "Spine", "Spine1", "Spine2"], "Head": ["Head"], "UpperArm.R": ["UpperArm.R"], "UpperArm.L": ["UpperArm.L"], "LowerArm.R": ["LowerArm.R"], "LowerArm.L": ["LowerArm.L"]}
+	var groups := {"Chest": ["Abdomen", "Torso", "Chest", "Neck", "Shoulder.L", "Shoulder.R", "Spine", "Spine1", "Spine2"], "Head": ["Head"]}
 	var maps := {}
 	for g in groups: maps[g] = {}
 	var rest := {}
@@ -1283,7 +1283,7 @@ func _gun_samples(m: Node3D) -> PackedVector3Array:
 			cur = cur.get_parent()
 		for si in g.mesh.get_surface_count():
 			var vs: PackedVector3Array = g.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
-			var step := maxi(1, vs.size() / 40)
+			var step := maxi(1, vs.size() / 120)
 			for i in range(0, vs.size(), step): out.append(t * vs[i])
 	return out
 
@@ -1305,7 +1305,7 @@ func _clear_body() -> void:
 	if _pen(frames, o0) <= 0.001: return
 	var sh := _bone_s(_arm["UpperArm.R"])
 	var best := o0; var best_d := INF
-	for k in [0.0, 0.6, 1.3]:
+	for k in [0.0, 0.6, 1.3, -0.5, -1.0, -1.8]:
 		var dir: Vector3 = (fwd + up * float(k)).normalized()
 		var o := o0
 		for it in 5:
