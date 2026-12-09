@@ -36,7 +36,6 @@ func _damage_mul(attacker, _is_head: bool) -> float:
 	var d := _side_dot(attacker)
 	if d > 0.35:                                    # into the shield
 		_spark(global_position + Vector3(0, 1.8, 0) - global_transform.basis.z * 0.9, Color(0.85, 0.95, 1.0))
-		if randf() < 0.3: Sfx.play_at("ding", global_position, -8.0)
 		return 0.3
 	if d < -0.35: return 1.3
 	return 1.0

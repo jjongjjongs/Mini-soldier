@@ -83,10 +83,40 @@ func _ready() -> void:
 	_bank["clay_boom"] = _clay_boom()
 	_bank["pump"] = _make_seq([[0.0, 0.8, 700.0], [0.12, 1.0, 1400.0]])
 	_bank["bolt"] = _make_seq([[0.0, 0.7, 1800.0], [0.09, 0.6, 900.0], [0.25, 0.7, 1100.0], [0.33, 0.9, 2200.0]])
+	for n in FILES:                                      # made offline (tools/sfx/zsfx.py) - imported wavs
+		var st = load("res://assets/sfx/z/%s.wav" % n)
+		if st: _bank[n] = st
 	for i in 8:
 		var p := AudioStreamPlayer.new()
 		p.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(p); _pool.append(p)
+
+## tools/sfx/zsfx.py output in assets/sfx/z (a fixed list: an exported build can't list res:// folders)
+const FILES := ["hit_flesh1", "hit_flesh2", "hit_flesh3", "hit_flesh4", "hit_head1", "hit_head2", "hit_head3",
+	"hit_shield1", "hit_shield2", "hit_shield3", "hit_weak1", "hit_weak2", "hit_tank", "hit_ice1", "hit_ice2"]
+const IMPACT_N := {"flesh": 4, "head": 3, "shield": 3, "weak": 2, "tank": 1, "ice": 2}
+const IMPACT_DB := {"flesh": -1.0, "head": 1.0, "shield": -3.0, "weak": 0.0, "tank": -1.0, "ice": -2.0}
+var _imp_last := {}
+var last_impact := ""          # (tests read it)
+
+## the shooter hears the round land (replaces the old beep): flesh / head / shield / weak / tank / ice.
+## Not positional (it is feedback) but quieter the farther the target; a random take, slightly re-pitched.
+func impact(kind: String, dist: float = 0.0, vol_db: float = 0.0) -> void:
+	if not Controls.sfx_on: return
+	if not IMPACT_N.has(kind): kind = "flesh"
+	var n := int(IMPACT_N[kind])
+	var k := randi() % n
+	if n > 1 and k == int(_imp_last.get(kind, -1)): k = (k + 1) % n
+	_imp_last[kind] = k
+	var name := "hit_" + kind + (str(k + 1) if n > 1 else "")
+	last_impact = name
+	if not _bank.has(name): play("hit", vol_db); return
+	var p: AudioStreamPlayer = _pool[_pi]
+	_pi = (_pi + 1) % _pool.size()
+	p.stream = _bank[name]
+	p.volume_db = vol_db + float(IMPACT_DB[kind]) - clampf((dist - 6.0) / 40.0, 0.0, 1.0) * 9.0
+	p.pitch_scale = randf_range(0.92, 1.08)
+	p.play()
 
 # ---- playback -------------------------------------------------------------
 func play(name: String, vol_db: float = 0.0) -> void:
@@ -94,7 +124,7 @@ func play(name: String, vol_db: float = 0.0) -> void:
 		return
 	var p: AudioStreamPlayer = _pool[_pi]
 	_pi = (_pi + 1) % _pool.size()
-	p.stream = _bank[name]; p.volume_db = vol_db; p.play()
+	p.stream = _bank[name]; p.volume_db = vol_db; p.pitch_scale = 1.0; p.play()
 
 ## positional: full volume within `unit` metres, fading with distance, silent past `max_d`
 ## (gunshots carry far, footsteps only nearby, the bomb beeps across a site)

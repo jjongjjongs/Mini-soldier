@@ -105,6 +105,13 @@ func _sync_hud() -> void:
 		var bn := _soldier._wmodel.find_child("Bolt", true, false) as Node3D
 		if bn: bn.visible = Controls.ammo > 0
 
+const IMPACT_RANK := {"flesh": 0, "ice": 1, "shield": 1, "tank": 2, "weak": 2, "head": 3}
+## what our round lands in, for the impact sound (zombies / bosses by body + side; people = flesh; props keep their own)
+func _impact_mat(col: Node, is_head: bool) -> String:
+	if col is Node3D and col.is_in_group("zombie"): return BossBase.impact_mat(col, self, is_head)
+	if col.is_in_group("combatant") or col.is_in_group("teammate"): return "head" if is_head else "flesh"
+	return ""                                  # targets / plates / doors: the old click (they add their own sound)
+
 func hit(dmg: int, _is_head: bool = false, attacker = null) -> void:
 	if not alive or invuln_t > 0.0:
 		return
@@ -480,6 +487,8 @@ func _shoot(w: Dictionary) -> void:
 	var space := get_world_3d().direct_space_state
 	var s := deg_to_rad(Controls.spread_deg)
 	var any_hit := false
+	var imp := ""                        # the loudest material this shot found (one impact sound per shot)
+	var imp_d := 0.0
 	var last_end := from + fwd * 200.0
 	var shoved := {}                     # zombie -> pellets that landed (knock-back scales with them)
 	var npel := int(w.get("pellets", 1))
@@ -508,9 +517,11 @@ func _shoot(w: Dictionary) -> void:
 				if randf() < CRIT_CHANCE:
 					dmg = int(dmg * CRIT_MULT)
 				dmg = int(dmg * Controls.dmg_mult)
+				var m := _impact_mat(col, is_head)
 				col.hit(dmg, is_head, self)
 				Profile.bump("hits")
 				any_hit = true
+				if IMPACT_RANK.get(m, -1) >= IMPACT_RANK.get(imp, -1): imp = m; imp_d = from.distance_to(hit.position)
 				if w.has("knock") and col.has_method("knock"):
 					shoved[col] = int(shoved.get(col, 0)) + 1
 					if int(shoved[col]) == 1: _blood_fx(hit.position, dir)
@@ -524,7 +535,8 @@ func _shoot(w: Dictionary) -> void:
 			z.knock(push.normalized() * float(w["knock"]) * float(shoved[z]), 0.25 + 0.04 * float(shoved[z]))
 	if any_hit:
 		Fx.hitmarker()
-		Sfx.play("hit")
+		if imp == "": Sfx.play("hit")
+		else: Sfx.impact(imp, imp_d, 1.5 if npel > 1 else 0.0)
 	_muzzle_flash()
 	if w.get("big_flash", false): _big_flash()
 
@@ -563,9 +575,11 @@ func _stab() -> void:
 			if dz < bd: bd = dz; best = z
 	if best == null or not best.has_method("hit"): return
 	var dmg := int(Weapons.knife_damage(self, best) * Controls.dmg_mult)
+	var km := _impact_mat(best, false)
 	best.hit(dmg, false, self)
 	Fx.hitmarker()
-	Sfx.play("hit")
+	if km == "": Sfx.play("hit")
+	else: Sfx.impact("flesh" if km == "head" else km)
 
 ## heavy melee (axe): wind-up + swing; at `hit_at` the blade crosses the front: up to `hits` targets in
 ## a wide cone are hit, shoved back and splashed; a whiff only whooshes
@@ -623,7 +637,7 @@ func _swing_hit(w: Dictionary) -> void:
 		_melee_fx(at, push.normalized())
 		n += 1
 	if n > 0:
-		Fx.hitmarker(); Sfx.play(String(w.get("snd", "axe")) + "_hit", 1.0); Sfx.play("hit", -6.0); Controls.add_shake(0.35); Controls.vibrate(40)
+		Fx.hitmarker(); Sfx.play(String(w.get("snd", "axe")) + "_hit", 1.0); Sfx.impact("flesh", 0.0, -4.0); Controls.add_shake(0.35); Controls.vibrate(40)
 
 ## flamethrower tick (every 0.08 s while held): a burst of fire rolling out of the nozzle, and every
 ## zombie inside the cone (range / half-angle) that the wall does not hide is singed and set alight
@@ -705,7 +719,7 @@ func _nail(w: Dictionary) -> void:
 	_fly_nail(mz, end)
 	FxCos.pop(sc, mz, Color(1.0, 0.9, 0.6), 0.35, 0.05)
 	if any:
-		Fx.hitmarker(); Sfx.play("hit", -8.0)
+		Fx.hitmarker(); Sfx.impact("flesh", 0.0, -3.0)
 
 ## explosive crossbow: the bolt leaves the bow toward what the crosshair is on (the camera ray), flies on its own
 func _bolt(w: Dictionary) -> void:
@@ -798,7 +812,7 @@ func _tesla(w: Dictionary) -> void:
 		if nxt == null: break
 		hit.append(nxt); from = at; cur = nxt; dmg *= float(w["falloff"])
 	FxCos.flash(sc, mz, Color(0.5, 0.7, 1.0), 3.0, 6.0, 0.12)
-	Fx.hitmarker(); Sfx.play("hit", -6.0)
+	Fx.hitmarker(); Sfx.impact("flesh", 0.0, -6.0)
 
 # ------------------------------------------------------------------ 좀비 모드 신무기
 var _spin := 0.0

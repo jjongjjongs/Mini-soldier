@@ -492,6 +492,38 @@ def screamer():
     put("sc_die", mix((0, dv), (0.9, gurgle(1.0, 30, (250, 800), 0.7)), (1.5, thud(0.4, 110, 50), 0.6)))
 
 
+def hits():
+    """what the shooter hears when a round lands (replaces the old electronic beep): impacts, not UI"""
+    def thup(f=130, dec=0.035, d=0.2):
+        t = tt(d); return np.sin(2 * np.pi * np.cumsum(np.interp(t, [0, d], [f, f * 0.55])) / SR) * np.exp(-t / dec)
+    def smack(lo=900, hi=3200, dec=0.008, d=0.08):
+        return bp(noise(d), lo, hi) * np.exp(-tt(d) / dec)
+    def wet(d=0.18, lo=350, hi=1400, rate=60):
+        g = gurgle(d, rate, (lo, hi), 1.0) * np.exp(-tt(d) / (d * 0.35))
+        return g + bp(noise(d), lo, hi * 1.5) * np.exp(-tt(d) / (d * 0.25)) * 0.6
+    for i in range(1, 5):
+        f = RNG.uniform(105, 160)
+        put(f"hit_flesh{i}", mix((0, thup(f), 1.0), (0, smack(RNG.uniform(700, 1100), RNG.uniform(2600, 3600)), 0.9), (0.006, wet(RNG.uniform(0.12, 0.2)), 0.22)))
+    for i in range(1, 4):
+        crack = hp(noise(0.02), 2500) * np.exp(-tt(0.02) / 0.0015)
+        imp = np.r_[1.0, np.zeros(N(0.12) - 1)]
+        knock = norm(reso(imp, RNG.uniform(650, 850), 12) + reso(imp, RNG.uniform(1250, 1500), 14) * 0.6) * np.exp(-tt(0.12) / 0.025)
+        splat = bp(noise(0.25), 700, 4500) * (crumble(0.25, 160, 600, 4500, 3) * 0.7 + 0.3) * np.exp(-tt(0.25) / 0.07)
+        put(f"hit_head{i}", mix((0, crack, 1.2), (0.001, knock, 0.9), (0.004, thup(170, 0.03), 0.7), (0.01, splat, 0.8), (0.03, wet(0.22, 400, 1600, 90), 0.2)))
+    for i in range(1, 4):                              # rounds on a steel shield: hard tick + short ring
+        put(f"hit_shield{i}", mix((0, hp(noise(0.01), 3000) * np.exp(-tt(0.01) / 0.0012), 1.4),
+                                   (0, clang(RNG.uniform(1100, 1700), 0.35, decay=0.09, hit=0.4), 0.8),
+                                   (0.0, thup(220, 0.015, 0.06), 0.4)))
+    for i in range(1, 3):                              # a weak point: deeper crunch, cracks, more meat
+        put(f"hit_weak{i}", mix((0, hp(noise(0.02), 2000) * np.exp(-tt(0.02) / 0.002), 1.1), (0, thup(90, 0.06, 0.3), 1.0),
+                                 (0.005, crumble(0.2, 200, 500, 3000, 3), 0.7), (0.01, wet(0.3, 250, 1100, 70), 0.3)))
+    hiss = bp(noise(0.5), 2500, 9000) * env(0.5, 0.005, 0.35)
+    put("hit_tank", mix((0, clang(780, 0.4, decay=0.07, hit=0.7), 0.9), (0.005, hiss, 0.6), (0, thup(160, 0.02, 0.1), 0.5)))
+    for i in range(1, 3):
+        put(f"hit_ice{i}", mix((0, hp(noise(0.015), 3000) * np.exp(-tt(0.015) / 0.0015), 1.0), (0, crumble(0.3, 260, 1800, 7000, 4), 0.9),
+                                (0, clang(RNG.uniform(2400, 3200), 0.25, (1, 2.3, 3.7), decay=0.05, hit=0.2), 0.35)))
+
+
 def write(outdir):
     os.makedirs(outdir, exist_ok=True)
     for k, x in OUT.items():
@@ -504,5 +536,7 @@ def write(outdir):
 
 
 if __name__ == "__main__":
-    zombies(); brute(); fire(); armor(); screamer()
+    zombies(); brute(); fire(); armor(); screamer(); hits()
+    only = os.environ.get("ONLY")                     # e.g. ONLY=hit_  (prefixes, comma separated)
+    if only: OUT = {k: v for k, v in OUT.items() if any(k.startswith(p) for p in only.split(","))}
     write(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "../../game/assets/sfx/z"))

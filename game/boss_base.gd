@@ -43,6 +43,22 @@ func hit(dmg: int, is_head: bool = false, attacker = null) -> void:
 	super.hit(maxi(1, int(dmg * mul)), false, attacker)
 	hp_changed.emit(hp_frac())
 
+## what a round sounds like on `z` (a Zombie, a boss or a co-op NetZombie): flesh / head / shield / weak / tank / ice
+static func impact_mat(z: Node3D, attacker, is_head: bool) -> String:
+	if z.get("_frozen_t") != null and float(z.get("_frozen_t")) > 0.0: return "ice"
+	var bid := String(z.get("body_id")) if z.get("body_id") != null else ""
+	var d := 0.0
+	if attacker is Node3D:
+		var to_a: Vector3 = (attacker as Node3D).global_position - z.global_position; to_a.y = 0.0
+		var fwd := -z.global_transform.basis.z; fwd.y = 0.0
+		if to_a.length() > 0.1 and fwd.length() > 0.01: d = fwd.normalized().dot(to_a.normalized())
+	match bid:
+		"armor": if d > 0.35: return "shield"
+		"brute": if d < -0.35: return "weak"
+		"fire": if d < -0.35 and z.get("_tanks_ok") != false: return "tank"
+		"scream": if d > 0.35 and is_head: return "weak"
+	return "head" if is_head else "flesh"
+
 ## the attacker's side relative to the facing: 1 = straight in front, -1 = straight behind
 func _side_dot(attacker) -> float:
 	if not (attacker is Node3D): return 0.0
