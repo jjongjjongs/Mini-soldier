@@ -41,6 +41,17 @@ that were made and reported more than once. Follow them on every task.
 - Skins = material colour sets (Profile ITEMS cat "skin", "mats": material -> colour; Soldier.skin applied in
   _team_tint). One equipped skin per character (equip key "skin_<class>"); a skin needs its character owned.
 
+## Zombies / bosses (owner's reference sheet, 2026-12)
+- Bosses follow the owner's "보스 좀비 시안" sheet (철근 거한 / 소방관 / 검문소 군인 / 비명꾼): same silhouette, gear,
+  colours and props, but built in OUR style (build_zombie_v3.py, v3 clay look like the players), not realistic.
+  Do not invent a different design; when unsure, compare side by side with the sheet.
+- Silhouette first (readable as a solid black shape, also small / far away), then colours, then details.
+  Brute = square/heavy, scream = thin/angular, fire + armor = stocky.
+- Thumb: starts low on the palm near the wrist on the index side, angled ~45 deg toward the fingers and lying beside
+  / in front of the index finger. In a fist it wraps across the middle segments of index + middle finger. It never
+  points up or backward, and never sticks straight out sideways. Check hand close-ups (front + side) every time.
+- Show bosses posed (rigged through the game pipeline: rig_tripo) next to the reference, not only T-pose.
+
 ## Maps: every object goes into 제작 · 맵 too
 - Any object a new built-in map is made of (a Blender builder piece or a prop placed in code) is also added to the
   editor catalogue in the same task: Blender pieces -> `tools/blender/build_mapkit_extra.py` (P dict) or

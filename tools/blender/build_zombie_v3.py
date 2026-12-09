@@ -221,7 +221,7 @@ def hands(s, claw=False, big=1.0, long_=1.0, xe=0.565):
         if claw: cap(c, c + Vector((0.008 * s, 0, -0.04 * long_)), 0.01, BLACK, None, 0.003)
     tube([Vector((x0 + 0.04 * s * big, -0.06 * big, 1.13)), Vector((x0 + 0.08 * s * big, -0.085 * big, 1.115)), Vector((x0 + 0.11 * s * big, -0.08 * big, 1.10))], 0.022 * big, SK, soft="skin")
 
-HEAD_SCALE = 0.86; HEAD_PIVOT = Vector((0, -0.01, 1.30))
+HEAD_SCALE = {"brute": 0.78, "scream": 0.98}.get(NAME, 0.86); HEAD_PIVOT = Vector((0, -0.01, 1.30))
 def scale_head(objs):
     M = Matrix.Translation(HEAD_PIVOT) @ Matrix.Scale(HEAD_SCALE, 4) @ Matrix.Translation(-HEAD_PIVOT)
     for o in objs: o.data.transform(M); o.data.update()
@@ -237,7 +237,7 @@ def head_parts(fn):
 def build_zombie():
     shirt = mat("Z_Shirt", (0.42, 0.55, 0.62), 0.9); pants = mat("Z_Jeans", (0.30, 0.36, 0.52), 0.9)
     base_body(shirt=shirt, pants=pants, sleeve="short", hunch=-0.02)
-    mirror_x(lambda s: hands(s, claw=True))
+    mirror_x(lambda s: hand2(s, "claw", claw=True))
     sneaker(1); sneaker(-1, bare=True)
     torn_hem(0.83, 0.24, 0.17, shirt, n=16, depth=0.08, soft="uni")                           # ragged shirt hem
     # torn chest: hole in the shirt showing ribs
@@ -257,200 +257,285 @@ def build_zombie():
         ell((0.30, -0.02, 1.55), (0.02, 0.03, 0.03), FLESH)
     head_parts(hp)
 
+def hand2(s, kind="relaxed", big=1.0, long_=1.0, xe=0.565, claw=False, m=None, soft="skin"):
+    """T-pose hand (arm along +X*s, palm facing down -Z, thumb side = front -Y).
+    Palm fuses with the arm; fingers + thumb are separate pieces (never fuse into a paddle), round tips.
+    Thumb: root low on the palm by the wrist on the index side, angled ~45 deg toward the fingers and lying along /
+    under the index finger; in a fist it wraps across the middle segments of index + middle. Never up (+Z) or back (+Y)."""
+    m = m or SK
+    x0 = (xe + 0.01) * s
+    ell((x0 + 0.055 * s * big, 0.0, 1.14), (0.075 * big, 0.074 * big, 0.04 * big), m, soft)          # palm
+    ell((x0 + 0.035 * s * big, -0.048 * big, 1.126), (0.045 * big, 0.032 * big, 0.032 * big), m, soft)  # thumb pad
+    curl = {"relaxed": (24, 32, 24), "claw": (32, 44, 32), "fist": (88, 95, 80), "grip": (65, 75, 45)}[kind]
+    seg = (0.046 * big * long_, 0.033 * big * long_, 0.027 * big * long_)
+    r = 0.0165 * big
+    for i, y in enumerate((-0.054, -0.018, 0.018, 0.052)):
+        k_len = (0.95, 1.0, 0.95, 0.78)[i]
+        p = Vector((x0 + 0.112 * s * big - (0.008 if i == 3 else 0.0) * s, y * big, 1.147)); pts = [p.copy()]; ang = 0.0
+        for k in range(3):
+            ang += math.radians(curl[k]); d = Vector((math.cos(ang) * s, 0, -math.sin(ang)))
+            p = p + d * seg[k] * k_len; pts.append(p.copy())
+        rr = r * (0.88 if i == 3 else 1.0)
+        tube(pts, rr, m, taper=[1.05, 1.0, 0.95, 0.9])
+        ell(p, (rr * 0.9, rr * 0.9, rr * 0.9), m)
+        for q in pts[1:3]: ell(q, (rr * 1.08, rr * 1.08, rr * 1.08), m)                     # knuckles
+        if claw: cap(p, p + d * 0.035 * long_ + Vector((0, 0, -0.01)), 0.009 * big, BLACK, None, 0.002)
+    b = Vector((x0 + 0.025 * s * big, -0.052 * big, 1.128))
+    if kind == "fist":       # across the front of the curled index + middle fingers
+        pts = [b, b + Vector((0.040 * s, -0.024, -0.030)) * big, b + Vector((0.074 * s, -0.008, -0.050)) * big, b + Vector((0.084 * s, 0.030, -0.054)) * big]
+    else:
+        t = {"relaxed": 0.0, "claw": 0.3, "grip": 0.8}[kind]
+        pts = [b, b + Vector((0.045 * s, -0.022, -0.022)) * big, b + Vector((0.088 * s, -0.020 + 0.02 * t, -0.036 - 0.02 * t)) * big,
+               b + Vector((0.112 * s, -0.012 + 0.03 * t, -0.040 - 0.03 * t)) * big]
+    tube(pts, 0.019 * big, m, taper=[1.15, 1.05, 0.95, 0.9])
+    ell(pts[-1], (0.017 * big,) * 3, m)
+    if claw: cap(pts[-1], pts[-1] + (pts[-1] - pts[-2]).normalized() * 0.03, 0.009 * big, BLACK, None, 0.002)
+
+def fx_on(tree, at, size, m, out=0.004, spin=0.0, d=(0, 1, 0), far=2.0):
+    """flat decal-ish blob on the surface (stains, patches) shot from -d"""
+    dv = Vector(d).normalized(); loc, nrm = hit(tree, Vector(at) - dv * far, dv)
+    if loc is None: return None
+    return onto(ell((0, 0, 0), size, m), loc, nrm, out, spin=spin)
+
+def band_ring(z, rx, ry, w, m, m2=None, sy=None, soft=None):
+    """reflective band round a cylinder-ish part: yellow ring with a silver middle line"""
+    torus((0, 0.0, z), rx, w, m, sx=1.0, sy=ry / rx)
+    if m2: torus((0, 0.0, z), rx + w * 0.55, w * 0.35, m2, sx=1.0, sy=(ry + w * 0.55) / (rx + w * 0.55))
+
+def stains(tree, n, m, zr=(0.6, 1.2), xr=0.25, size=(0.025, 0.05), seed=3, sides=(1, -1)):
+    """irregular flat smears: a few overlapping thin blobs per stain"""
+    rnd = random.Random(seed)
+    for i in range(n):
+        side = rnd.choice(sides); c = Vector((rnd.uniform(-xr, xr), 0, rnd.uniform(*zr)))
+        for k in range(3):
+            r = rnd.uniform(*size) * (1.0 - 0.25 * k)
+            fx_on(tree, c + Vector((rnd.uniform(-0.03, 0.03), 0, rnd.uniform(-0.04, 0.02))), (r, 0.003, r * rnd.uniform(0.5, 0.9)), m, 0.0015, rnd.random() * 3, d=(0, side, 0))
+
+# ------------------------------------------------------------------ 01 철근 거한
 def build_brute():
-    # 철근 거한: construction worker grown huge. Hi-vis vest, hard hat, concrete-crusted right fist with rebar,
-    # rebar rods stuck through the back with the glowing spine between them (the weak point).
-    vest = mat("Z_HiVis", (0.95, 0.45, 0.10), 0.7); refl = mat("Z_Reflect", (0.88, 0.90, 0.86), 0.3, 0.3)
-    jeans = mat("Z_Jeans", (0.26, 0.32, 0.50), 0.9); shirt = mat("Z_Tee", (0.45, 0.45, 0.44), 0.9)
-    base_body(torso=1.25, arm_r=1.45, leg_r=1.2, neck=0.12, shirt=shirt, pants=jeans, sleeve="short", gut=0.05, hunch=-0.05)
-    for s in (1, -1):                                                                           # huge shoulders / traps / forearms
-        ell((0.27 * s, 0.0, 1.21), (0.17, 0.16, 0.14), SK, "skin")
-        ell((0.10 * s, 0.02, 1.28), (0.12, 0.12, 0.08), SK, "skin")
-        ell((0.48 * s, 0.0, 1.14), (0.12, 0.11, 0.11), SK, "skin")
-    # vest: front panels + back, two reflective bands, open in the middle
+    # owner sheet: huge hunched worker, yellow hard hat, orange hi-vis vest (silver bands) over a torn charcoal tee,
+    # belt + buckle, ripped jeans, brown work boots, fists; concrete block with rebar in the LEFT hand;
+    # back: vest torn open over a glowing spine (weak point).
+    vest = mat("Z_HiVis", (0.98, 0.42, 0.08), 0.7); refl = mat("Z_Reflect", (0.86, 0.88, 0.86), 0.3, 0.3)
+    jeans = mat("Z_Jeans", (0.24, 0.32, 0.52), 0.9); shirt = mat("Z_Tee", (0.30, 0.30, 0.31), 0.9)
+    base_body(torso=1.38, arm_r=1.55, leg_r=1.28, neck=0.14, shirt=shirt, pants=jeans, sleeve="short", gut=0.07, hunch=-0.06)
+    for s in (1, -1):                                                                          # traps, delts, Popeye forearms
+        ell((0.29 * s, 0.0, 1.22), (0.19, 0.18, 0.16), SK, "skin")
+        ell((0.12 * s, 0.03, 1.31), (0.14, 0.13, 0.09), SK, "skin")
+        ell((0.48 * s, 0.0, 1.13), (0.13, 0.125, 0.125), SK, "skin")
+        ell((0.31 * s, 0.0, 1.17), (0.13, 0.12, 0.12), shirt, "uni")                         # torn sleeve stub
+        torn_hem(1.17, 0.12, 0.12, shirt, n=0)
+    # vest: two front panels (open middle shows the tee) + back panel; silver bands; thick shoulder straps
     for s in (1, -1):
-        box((0.13 * s, -0.20, 1.04), (0.19, 0.05, 0.40), vest, bev=0.04, soft=None)
-        for z in (0.95, 1.08): box((0.13 * s, -0.228, z), (0.19, 0.012, 0.035), refl, bev=0.006)
-        box((0.12 * s, 0.0, 1.235), (0.11, 0.34, 0.05), vest, bev=0.02)
-    box((0, 0.21, 1.04), (0.50, 0.05, 0.40), vest, bev=0.04)
-    for z in (0.95, 1.08): box((0, 0.238, z), (0.50, 0.012, 0.035), refl, bev=0.006)
-    # torn back: a ragged hole over the spine, glowing vertebrae, rebar rods sticking out
-    box((0, 0.236, 1.10), (0.14, 0.02, 0.26), GORE, bev=0.02)
-    for k in range(4): ell((0, 0.25, 1.00 + k * 0.065), (0.035, 0.025, 0.024), GLOW)
-    rust = mat("Z_Rebar", (0.42, 0.24, 0.14), 0.6, 0.4)
-    for (x, z, ax, az) in ((0.12, 1.12, 0.5, 0.3), (-0.10, 1.02, -0.4, 0.6), (0.05, 0.92, 0.2, -0.3), (-0.16, 1.16, -0.6, 0.2)):
-        a = Vector((x, 0.20, z)); b = a + Vector((ax * 0.25, 0.42, az * 0.3))
-        cyl((a + b) / 2, 0.016, (b - a).length, rust, rot=(b - a).to_track_quat("Z", "Y").to_euler())
-        for k in range(5): torus(a + (b - a) * (0.2 + k * 0.15), 0.018, 0.005, rust, rot=(b - a).to_track_quat("Z", "Y").to_euler())
-    # concrete fist (right = -X) with rebar poking out, the left a big bare hand
-    conc = mat("Z_Concrete", (0.66, 0.65, 0.62), 0.95)
-    box((-0.70, 0.0, 1.14), (0.30, 0.30, 0.28), conc, bev=0.06, rot=(0.2, 0.1, 0.15))
-    for k in range(5):
-        a = Vector((-0.70 + random.uniform(-0.1, 0.1), random.uniform(-0.1, 0.1), 1.14 + random.uniform(-0.08, 0.08)))
-        d = Vector((random.uniform(-0.6, 0.6), random.uniform(-1, 1), random.uniform(-0.6, 1))).normalized()
-        b = a + d * random.uniform(0.22, 0.34)
-        cyl((a + b) / 2, 0.012, (b - a).length, rust, rot=(b - a).to_track_quat("Z", "Y").to_euler())
-    for k in range(6):                                                                           # crumbs on the arm
-        ell((-0.55 + random.uniform(-0.05, 0.05), random.uniform(-0.07, 0.07), 1.14 + random.uniform(-0.07, 0.07)), (0.04, 0.035, 0.03), conc)
-    hands(1, big=1.5, xe=0.60)
-    torus((0.0, 0.0, 0.875), 0.29, 0.035, mat("Z_Belt", (0.28, 0.20, 0.14), 0.7), sx=1.0, sy=0.78)
-    box((0.22, -0.12, 0.84), (0.10, 0.08, 0.12), mat("Z_ToolPouch", (0.45, 0.32, 0.18), 0.8), bev=0.03)   # tool pouch + hammer
-    cyl((0.24, -0.12, 0.93), 0.012, 0.16, mat("Z_Wood", (0.55, 0.38, 0.22), 0.7))
-    box((0.24, -0.12, 1.01), (0.08, 0.025, 0.03), DARK, bev=0.008)
-    mirror_x(lambda s: work_boot(s, big=1.15))
-    for s in (1, -1): box((0.158 * s, -0.15, 0.50), (0.12, 0.03, 0.10), GORE, bev=0.03)            # torn knees
+        box((0.16 * s, -0.215, 1.02), (0.20, 0.06, 0.42), vest, bev=0.045)
+        for z in (0.93, 1.06): box((0.16 * s, -0.247, z), (0.20, 0.012, 0.035), refl, bev=0.006)
+        box((0.15 * s, -0.247, 1.17), (0.035, 0.012, 0.14), refl, bev=0.006)
+        box((0.15 * s, 0.0, 1.25), (0.13, 0.42, 0.06), vest, bev=0.025)
+        box((0.15 * s, 0.0, 1.282), (0.035, 0.42, 0.012), refl, bev=0.005)
+    for s in (1, -1): box((0.19 * s, 0.23, 1.02), (0.18, 0.06, 0.42), vest, bev=0.045)             # back panels, torn apart in the middle
+    for s in (1, -1):
+        for z in (0.93, 1.06): box((0.19 * s, 0.262, z), (0.18, 0.012, 0.035), refl, bev=0.006)
+        for k in range(5):                                                                     # ragged tear edge
+            box((0.10 * s, 0.25, 0.86 + k * 0.08), (0.035, 0.03, 0.05), vest, bev=0.012, rot=(0, 0.5 * s * (1 if k % 2 else -1), 0))
+    box((0, 0.22, 1.04), (0.17, 0.03, 0.42), GORE, bev=0.03)                                       # raw back
+    for k in range(6):                                                                         # glowing vertebrae
+        box((0, 0.245, 0.88 + k * 0.064), (0.065, 0.035, 0.040), GLOW, bev=0.014)
+    for k in range(5): ell((0.05 * (1 if k % 2 else -1), 0.24, 0.90 + k * 0.07), (0.025, 0.012, 0.02), FLESH)
+    # belt, buckle, pouch
+    torus((0.0, 0.0, 0.875), 0.31, 0.036, mat("Z_Belt", (0.32, 0.22, 0.14), 0.7), sx=1.0, sy=0.80)
+    box((0, -0.265, 0.875), (0.09, 0.025, 0.065), mat("Z_Buckle", (0.75, 0.70, 0.55), 0.3, 0.8), bev=0.008)
+    box((0.27, -0.10, 0.83), (0.11, 0.09, 0.13), mat("Z_ToolPouch", (0.45, 0.32, 0.18), 0.8), bev=0.03)
+    # fists; the left holds a concrete block with rebar
+    hand2(1, "grip", big=1.75, xe=0.60); hand2(-1, "fist", big=1.75, xe=0.60)
+    conc = mat("Z_Concrete", (0.68, 0.67, 0.64), 0.95); rust = mat("Z_Rebar", (0.50, 0.28, 0.16), 0.6, 0.4)
+    bc = Vector((0.82, 0.0, 0.93))
+    box(bc, (0.30, 0.34, 0.34), conc, bev=0.04, rot=(0.15, 0.0, 0.1))
+    for k in range(6): box(bc + Vector((random.uniform(-0.1, 0.1), -0.172, random.uniform(-0.12, 0.12))), (0.05, 0.01, 0.03), mat("Z_ConcDark", (0.52, 0.51, 0.49), 0.95), bev=0.006)
+    for k in range(4):
+        a = bc + Vector((random.uniform(-0.08, 0.08), random.uniform(-0.1, 0.1), random.uniform(-0.12, 0.05)))
+        d = Vector((random.uniform(0.2, 1.0), random.uniform(-0.6, 0.6), random.uniform(-1, -0.2))).normalized()
+        b2 = a + d * random.uniform(0.26, 0.36)
+        cyl((a + b2) / 2, 0.011, (b2 - a).length, rust, rot=(b2 - a).to_track_quat("Z", "Y").to_euler())
+    mirror_x(lambda s: work_boot(s, big=1.2))
+    # jeans: ripped knees, blood
+    tree = bvh_of([o for k, v in SOFT.items() if k.startswith("uni") for o in v] + SOFT["skin"])
+    for s in (1, -1):
+        fx_on(tree, (0.158 * s, 0, 0.50), (0.07, 0.01, 0.055), GORE, 0.004)
+        fx_on(tree, (0.158 * s, 0, 0.50), (0.05, 0.01, 0.035), SK, 0.008)
+    stains(tree, 5, mat("Z_Blood", (0.36, 0.09, 0.07), 0.6), zr=(0.3, 0.8), xr=0.28, seed=5)
+    stains(tree, 5, mat("Z_Blood", (0.36, 0.09, 0.07), 0.6), zr=(0.85, 1.2), xr=0.06, seed=9, sides=(1,))
+    for at in ((0.42, 1.14), (-0.40, 1.14)): wound(bvh_of(SOFT["skin"]), Vector((at[0], 0, at[1])), 0.03)
     def hp(tree):
-        face(tree, jaw=0.9, eyes="mean", eye_z=1.515)
-        # hard hat (cracked, dented) with a headlamp
+        face(tree, jaw=1.15, eyes="mean", eye_z=1.515)
         hat = mat("Z_HardHat", (0.98, 0.78, 0.12), 0.4)
-        shell = ell((0, -0.0, 1.69), (0.33, 0.34, 0.22), hat, seg=48, rings=24)
-        cut(shell, (0, 0, 1.66), (0, 0, -1))
-        ell((0, -0.02, 1.665), (0.40, 0.42, 0.02), hat)                                       # brim
-        box((0, 0, 1.86), (0.06, 0.40, 0.05), hat, bev=0.02)                                    # ridge
-        for k in range(4): box((0.12 - k * 0.03, -0.25 + k * 0.03, 1.80 - k * 0.02), (0.03, 0.01, 0.008), BLACK, bev=0.003, rot=(0, 0, 0.7))   # crack
-        cyl((0, -0.33, 1.75), 0.04, 0.05, DARK, rot=(math.pi / 2, 0, 0)); cyl((0, -0.36, 1.75), 0.032, 0.01, mat("Z_Lamp", (1, 0.95, 0.7), 0.2, emit=2.0), rot=(math.pi / 2, 0, 0))
-        hair_tufts(tree, 3)
+        sh_ = ell((0, -0.01, 1.70), (0.33, 0.35, 0.23), hat, seg=48, rings=24)
+        cut(sh_, (0, 0, 1.665), (0, 0, -1))
+        brim = ell((0, -0.06, 1.67), (0.36, 0.44, 0.022), hat); cut(brim, (0, 0.10, 0), (0, 1, 0))   # short front peak
+        torus((0, -0.01, 1.668), 0.335, 0.02, hat, sx=1.0, sy=1.04)
+        box((0, 0, 1.885), (0.07, 0.42, 0.05), hat, bev=0.022)                                       # ridge
+        for k in range(4): box((0.12 - k * 0.03, -0.25 + k * 0.03, 1.80 - k * 0.02), (0.03, 0.01, 0.008), BLACK, bev=0.003, rot=(0, 0, 0.7))
+        hair_tufts(tree, 2)
     head_parts(hp)
 
+# ------------------------------------------------------------------ 02 소방관 좀비
 def build_fire():
-    # 소방관: turnout coat (tan, yellow/silver bands), red helmet with front shield, SCBA mask + hose, two red tanks
-    # on the back with a glowing valve (weak point), flame nozzle in the right hand, scorch marks.
-    coat = mat("Z_Turnout", (0.70, 0.60, 0.40), 0.9); band = mat("Z_Band", (0.95, 0.85, 0.20), 0.5); silv = mat("Z_Silver", (0.85, 0.87, 0.85), 0.3, 0.3)
-    red = mat("Z_FireRed", (0.80, 0.12, 0.10), 0.45); char = mat("Z_Char", (0.12, 0.10, 0.09), 0.9)
-    base_body(torso=1.12, arm_r=1.12, leg_r=1.12, shirt=coat, pants=coat, sleeve="long", gut=0.02)
-    ell((0, 0.0, 0.80), (0.27, 0.20, 0.14), coat, "uni")                                        # coat skirt over the hips
-    for z in (0.80, 0.97): torus((0, 0.0, z), 0.272, 0.022, band, sx=1.0, sy=0.76)               # bands round the coat
+    # owner sheet: stocky firefighter. Red helmet + gold shield, black gas mask (round lenses, red glowing eyes, filter),
+    # tan turnout coat with yellow/silver bands (chest, waist, hem, arms), black gloves, tan trousers with bands,
+    # black boots, twin red tanks with hazard labels + glowing valve on the back. Nozzle + hose = prop.
+    coat = mat("Z_Turnout", (0.74, 0.62, 0.40), 0.9); yel = mat("Z_Band", (0.98, 0.84, 0.18), 0.5); silv = mat("Z_Silver", (0.85, 0.87, 0.85), 0.3, 0.3)
+    red = mat("Z_FireRed", (0.82, 0.12, 0.10), 0.45); char = mat("Z_Char", (0.16, 0.13, 0.11), 0.9)
+    glove = mat("Z_Glove", (0.13, 0.12, 0.12), 0.6)
+    base_body(torso=1.22, arm_r=1.22, leg_r=1.22, neck=0.11, shirt=coat, pants=coat, sleeve="long", gut=0.04)
+    ell((0, 0.0, 0.76), (0.30, 0.23, 0.17), coat, "uni")                                        # coat skirt to mid-thigh
+    torn_hem(0.62, 0.29, 0.22, coat, n=0)
+    torus((0, -0.01, 1.25), 0.16, 0.06, coat, sx=1.0, sy=0.95, soft="cuff")                      # high collar
+    for z, rx, ry in ((1.03, 0.295, 0.215), (0.86, 0.305, 0.225), (0.64, 0.31, 0.24)):
+        band_ring(z, rx, ry, 0.024, yel, silv)
     for s in (1, -1):
-        for x in (0.30, 0.48): torus((x * s, 0, 1.14), 0.11, 0.018, band, rot=(0, math.pi / 2, 0))
-        torus((0.158 * s, -0.008, 0.36), 0.135, 0.02, band, rot=(0.15, 0, 0))
-        torus((0.158 * s, -0.008, 0.40), 0.135, 0.008, silv, rot=(0.15, 0, 0))
-    box((0, -0.205, 1.02), (0.05, 0.03, 0.40), DARK, bev=0.01)                                  # zip flap + clips
-    for k in range(4): box((0.05, -0.22, 0.88 + k * 0.1), (0.04, 0.02, 0.02), silv, bev=0.006)
-    torus((0, -0.01, 1.25), 0.15, 0.05, coat, sx=1.0, sy=0.95, soft="cuff")                     # high collar
-    # SCBA: harness straps, two tanks, valve, hose to the mask
-    for s in (1, -1): box((0.13 * s, 0.0, 1.10), (0.06, 0.40, 0.04), BLACK, bev=0.01, rot=(0.05, 0, 0))
-    box((0, 0.22, 1.02), (0.40, 0.05, 0.40), DARK, bev=0.03)                                     # backplate
+        for x in (0.30, 0.50): torus((x * s, 0, 1.14), 0.118, 0.02, yel, rot=(0, math.pi / 2, 0)); torus((x * s, 0, 1.14), 0.13, 0.008, silv, rot=(0, math.pi / 2, 0))
+        torus((0.158 * s, -0.008, 0.34), 0.14, 0.022, yel, rot=(0.12, 0, 0)); torus((0.158 * s, -0.008, 0.34), 0.153, 0.008, silv, rot=(0.12, 0, 0))
+        torus((0.158 * s, -0.008, 0.42), 0.14, 0.018, yel, rot=(0.12, 0, 0))
+    box((0, -0.235, 0.95), (0.05, 0.03, 0.46), DARK, bev=0.01)                                   # closure flap + clips
+    for k in range(4): box((0.05, -0.25, 0.80 + k * 0.11), (0.045, 0.02, 0.022), silv, bev=0.006)
+    tree = bvh_of([o for k, v in SOFT.items() if k.startswith("uni") for o in v])
+    stains(tree, 7, char, zr=(0.55, 1.2), xr=0.3, size=(0.03, 0.06), seed=4)                       # soot
+    # SCBA: black harness straps, backplate, twin tanks with hazard labels, brass valve with the glowing weak point
+    for s in (1, -1): box((0.12 * s, -0.01, 1.12), (0.07, 0.46, 0.04), BLACK, bev=0.012, rot=(0.05, 0, 0))
+    box((0, 0.255, 1.02), (0.42, 0.05, 0.44), BLACK, bev=0.03)
     for s in (1, -1):
-        cyl((0.09 * s, 0.30, 1.03), 0.085, 0.46, red, bev=0.02)
-        ell((0.09 * s, 0.30, 1.26), (0.085, 0.085, 0.05), red)
-        torus((0.09 * s, 0.30, 0.94), 0.088, 0.01, silv)
-    cyl((0.0, 0.33, 1.30), 0.025, 0.08, silv, rot=(0, math.pi / 2, 0))
-    ell((0.0, 0.36, 1.31), (0.045, 0.03, 0.045), GLOW)                                           # glowing valve (weak point)
-    tube([Vector((0.12, 0.30, 1.30)), Vector((0.24, 0.10, 1.30)), Vector((0.20, -0.15, 1.33)), Vector((0.08, -0.30, 1.40))], 0.018, BLACK)
-    # gloves + nozzle (right hand = -X)
-    glove = mat("Z_Glove", (0.45, 0.36, 0.24), 0.8)
-    for s in (1, -1):
-        cyl((0.57 * s, 0, 1.14), 0.085, 0.08, glove, rot=(0, math.pi / 2, 0), bev=0.015)
-        box((0.64 * s, 0.0, 1.14), (0.13, 0.15, 0.10), glove, bev=0.045)
-    cyl((-0.72, -0.10, 1.12), 0.03, 0.30, silv, rot=(math.pi / 2, 0, 0), bev=0.005)             # nozzle pipe forward
-    cyl((-0.72, -0.27, 1.12), 0.045, 0.06, DARK, rot=(math.pi / 2, 0, 0), bev=0.008)
-    tube([Vector((-0.72, 0.05, 1.12)), Vector((-0.50, 0.25, 1.0)), Vector((-0.12, 0.30, 0.90))], 0.022, BLACK)   # hose to the tanks
-    mirror_x(lambda s: work_boot(s, m=mat("Z_RubberBoot", (0.14, 0.13, 0.12), 0.6)))
-    for s in (1, -1): torus((0.158 * s, 0, 0.27), 0.125, 0.02, band)
+        cyl((0.10 * s, 0.35, 1.03), 0.095, 0.50, red, bev=0.02)
+        ell((0.10 * s, 0.35, 1.28), (0.095, 0.095, 0.05), red); ell((0.10 * s, 0.35, 0.78), (0.095, 0.095, 0.04), red)
+        for z in (0.88, 1.18): torus((0.10 * s, 0.35, z), 0.098, 0.009, silv)
+        box((0.10 * s, 0.445, 1.04), (0.09, 0.01, 0.10), yel, bev=0.004)
+        box((0.10 * s, 0.452, 1.04), (0.03, 0.006, 0.05), BLACK, bev=0.002, rot=(0, 0.6, 0))
+    cyl((0.0, 0.35, 1.33), 0.03, 0.22, mat("Z_Brass", (0.85, 0.65, 0.30), 0.3, 0.8), rot=(0, math.pi / 2, 0))
+    torus((0.0, 0.35, 1.39), 0.045, 0.01, red)
+    ell((0.0, 0.35, 1.36), (0.04, 0.04, 0.04), GLOW)
+    tube([Vector((0.10, 0.35, 0.78)), Vector((0.22, 0.30, 0.74)), Vector((0.30, 0.10, 0.76))], 0.02, BLACK)   # hose stub to the nozzle
+    mirror_x(lambda s: hand2(s, "grip", big=1.25, xe=0.585, m=glove, soft="uni"))
+    for s in (1, -1): cyl((0.58 * s, 0, 1.14), 0.10, 0.08, glove, rot=(0, math.pi / 2, 0), bev=0.02)  # gauntlet cuffs
+    mirror_x(lambda s: work_boot(s, m=mat("Z_RubberBoot", (0.12, 0.11, 0.11), 0.55), big=1.12))
     def hp(tree):
-        face(tree, jaw=0.6, eyes="odd", mouth_z=1.38)
-        # SCBA mask over the lower face: rubber edge, visor glass band, round regulator in front
-        mk = mat("Z_MaskRubber", (0.12, 0.12, 0.13), 0.5); glass = mat("Z_Visor", (0.55, 0.65, 0.62), 0.1)
-        m = ell((0, -0.07, 1.42), (0.25, 0.24, 0.17), mk, seg=48, rings=24)
-        cut(m, (0, 0, 1.49), (0, 0.15, 1.0))
-        sol = m.modifiers.new("s", "SOLIDIFY"); sol.thickness = 0.02
-        bpy.context.view_layer.objects.active = m; bpy.ops.object.modifier_apply(modifier="s")
-        cyl((0, -0.30, 1.40), 0.07, 0.08, DARK, rot=(math.pi / 2, 0, 0), bev=0.015)
-        for k in range(6): box((0, -0.345, 1.37 + k * 0.012), (0.08, 0.008, 0.004), BLACK, bev=0.002)
-        for s in (1, -1): box((0.22 * s, -0.12, 1.46), (0.03, 0.06, 0.03), mk, bev=0.01)
-        # fire helmet: tall dome, long tail at the back, front shield with a number
-        shell = ell((0, 0.01, 1.68), (0.335, 0.345, 0.27), red, seg=48, rings=24)
-        cut(shell, (0, 0, 1.62), (0, 0, -1))
-        brim = ell((0, 0.06, 1.625), (0.42, 0.48, 0.03), red); cut(brim, (0, -0.30, 0), (0, -1, 0))
-        for k in range(5): box((0, 0.0 + (k - 2) * 0.06, 1.95 - abs(k - 2) * 0.012), (0.03, 0.05, 0.03), red, bev=0.01)   # comb ridge
-        sh = box((0, -0.33, 1.80), (0.15, 0.02, 0.17), mat("Z_Shield", (0.95, 0.85, 0.40), 0.4, 0.4), bev=0.03, rot=(-0.3, 0, 0))
-        box((0, -0.345, 1.80), (0.06, 0.01, 0.08), red, bev=0.008, rot=(-0.3, 0, 0))
-        for s in (1, -1): box((0.25 * s, 0.05, 1.64), (0.10, 0.06, 0.02), silv, bev=0.006)
-    head_parts(hp)
-
-def build_armor():
-    # 검문소 군인: olive fatigues, plate carrier + pouches, helmet with cracked goggles, shoulder radio, knee pads,
-    # torn left sleeve showing the arm, dog tags. (The riot shield stays a separate game prop.)
-    olive = mat("Z_Olive", (0.36, 0.40, 0.26), 0.9); olive2 = mat("Z_Olive2", (0.30, 0.33, 0.22), 0.9); tan = mat("Z_Kit", (0.45, 0.42, 0.30), 0.85)
-    base_body(torso=1.1, arm_r=1.1, leg_r=1.1, shirt=olive, pants=olive, sleeve="long")
-    torus((0.30, 0, 1.14), 0.105, 0.03, olive2, rot=(0, math.pi / 2, 0))                         # left sleeve ripped at the elbow
-    box((0, -0.15, 1.05), (0.46, 0.09, 0.36), tan, bev=0.045); box((0, 0.16, 1.06), (0.46, 0.08, 0.36), tan, bev=0.045)
-    mirror_x(lambda s: box((0.235 * s, 0.0, 0.98), (0.05, 0.29, 0.16), olive2, bev=0.02))
-    mirror_x(lambda s: box((0.13 * s, 0.0, 1.235), (0.09, 0.32, 0.045), olive2, bev=0.018))
-    for x in (-0.13, 0.0, 0.13):
-        box((x, -0.21, 0.98), (0.11, 0.075, 0.15), olive2, bev=0.022); box((x, -0.21, 1.055), (0.115, 0.082, 0.035), tan, bev=0.014)
-    box((0.0, -0.215, 0.98), (0.11, 0.076, 0.15), GORE, bev=0.022)                              # a torn pouch, bloodied
-    # radio on the left shoulder strap, antenna, cord
-    box((0.15, -0.16, 1.20), (0.07, 0.05, 0.13), DARK, bev=0.015)
-    cyl((0.17, -0.16, 1.32), 0.008, 0.12, BLACK)
-    box((0.15, -0.19, 1.22), (0.04, 0.01, 0.03), mat("Z_RadioLed", (0.3, 1.0, 0.4), 0.2, emit=2.0), bev=0.004)
-    tube([Vector((0.15, -0.14, 1.14)), Vector((0.10, -0.20, 1.05)), Vector((0.05, -0.20, 0.95))], 0.007, BLACK)
-    for s in (1, -1):                                                                           # knee + elbow pads
-        box((0.158 * s, -0.14, 0.49), (0.18, 0.08, 0.19), DARK, bev=0.05)
-        cyl((-0.44, 0, 1.14), 0.10, 0.09, DARK, rot=(0, math.pi / 2, 0), bev=0.02) if s < 0 else None
-    tube([Vector((0.06, -0.20, 1.24)), Vector((0.0, -0.22, 1.15)), Vector((-0.06, -0.20, 1.24))], 0.004, mat("Z_Chain", (0.75, 0.75, 0.72), 0.3, 0.8))   # dog tags
-    box((0.0, -0.225, 1.13), (0.03, 0.005, 0.045), mat("Z_Chain", (0.75, 0.75, 0.72), 0.3, 0.8), bev=0.003)
-    torus((0, 0.0, 0.875), 0.25, 0.03, BLACK, sx=1.0, sy=0.74)
-    mirror_x(lambda s: box((0.25 * s, -0.04, 0.82), (0.07, 0.14, 0.15), tan, bev=0.03))
-    box((0, 0.24, 1.02), (0.34, 0.12, 0.30), olive2, bev=0.05)                                   # small pack
-    wound(bvh_of(SOFT["skin"]), Vector((0.40, 0, 1.14)), 0.03)
-    glove = mat("Z_TacGlove", (0.18, 0.18, 0.17), 0.7)
-    cyl((-0.575, 0, 1.14), 0.085, 0.07, glove, rot=(0, math.pi / 2, 0), bev=0.015)
-    box((-0.645, 0.0, 1.14), (0.13, 0.15, 0.09), glove, bev=0.04)                                # gloved shield hand
-    hands(1, claw=True)                                                                           # bare clawed left hand
-    mirror_x(lambda s: work_boot(s, m=mat("Z_Combat", (0.22, 0.19, 0.15), 0.8)))
-    def hp(tree):
-        face(tree, jaw=1.0, eyes="mean")
-        helm = mat("Z_Helmet", (0.34, 0.38, 0.25), 0.6)
-        shell = ell((0, -0.005, 1.66), (0.355, 0.365, 0.33), helm, seg=48, rings=32)
-        cut(shell, (0, -0.12, 1.60), (0.0, -0.35, -1.0))
-        sol = shell.modifiers.new("s", "SOLIDIFY"); sol.thickness = 0.025
-        bpy.context.view_layer.objects.active = shell; bpy.ops.object.modifier_apply(modifier="s")
-        torus((0, -0.005, 1.62), 0.36, 0.012, BLACK, sx=1.0, sy=1.02)                         # helmet band
-        # goggles pushed up, one lens cracked
-        gz = 1.73; lens = mat("Z_GogLens", (0.35, 0.70, 0.72), 0.1)
+        face(tree, jaw=0.6, eyes="mean", mouth_z=1.38)
+        mk = mat("Z_MaskRubber", (0.10, 0.10, 0.11), 0.5)
+        m_ = ell((0, -0.05, 1.47), (0.275, 0.26, 0.23), mk, seg=48, rings=24)                      # full face mask
+        cut(m_, (0, 0.02, 1.47), (0, 1, 0)); cut(m_, (0, 0, 1.63), (0, 0, 1))
+        eyeglow = mat("Z_EyeRed", (1.0, 0.18, 0.08), 0.2, emit=6.0)
         for s in (1, -1):
-            cyl((0.10 * s, -0.33, gz), 0.065, 0.05, BLACK, rot=(math.pi / 2 - 0.4, 0, 0), bev=0.01)
-            cyl((0.10 * s, -0.355, gz + 0.008), 0.05, 0.01, lens if s > 0 else mat("Z_GogCrack", (0.80, 0.85, 0.85), 0.3), rot=(math.pi / 2 - 0.4, 0, 0))
-        for k in range(3): box((-0.10 + (k - 1) * 0.015, -0.365, gz + 0.01 + (k - 1) * 0.012), (0.05, 0.004, 0.004), BLACK, bev=0.001, rot=(0, k * 1.0, 0))
-        strap = torus((0, -0.005, gz - 0.01), 0.358, 0.01, BLACK); cut(strap, (0, -0.25, 0), (0, -1, 0))
-        box((0.33, 0.05, 1.62), (0.02, 0.10, 0.06), mat("Z_Patch", (0.55, 0.20, 0.18), 0.7), bev=0.008)
+            loc, nrm = hit(bvh_of([m_]), (0.105 * s, -2, 1.53), (0, 1, 0))
+            if loc:
+                onto(torus((0, 0, 0), 0.058, 0.016, BLACK, rot=(math.pi / 2, 0, 0)), loc, nrm, 0.004)
+                onto(cyl((0, 0, 0), 0.05, 0.01, eyeglow, rot=(math.pi / 2, 0, 0)), loc, nrm, 0.0)
+        cyl((0, -0.33, 1.40), 0.075, 0.10, DARK, rot=(math.pi / 2, 0, 0), bev=0.02)                   # filter
+        cyl((0, -0.385, 1.40), 0.06, 0.015, mat("Z_Grille", (0.35, 0.35, 0.36), 0.4, 0.6), rot=(math.pi / 2, 0, 0))
+        for s in (1, -1): box((0.20 * s, -0.20, 1.37), (0.06, 0.07, 0.05), mk, bev=0.02)
+        tube([Vector((0.06, -0.36, 1.37)), Vector((0.18, -0.30, 1.30)), Vector((0.22, -0.05, 1.27))], 0.016, BLACK)
+        sh_ = ell((0, 0.02, 1.68), (0.335, 0.35, 0.25), red, seg=48, rings=24)
+        cut(sh_, (0, 0, 1.63), (0, 0, -1))
+        brim = ell((0, 0.06, 1.635), (0.42, 0.47, 0.028), red)
+        for k in range(5): box((0, (k - 2) * 0.06, 1.92 - abs(k - 2) * 0.014), (0.035, 0.055, 0.03), red, bev=0.012)
+        box((0, -0.335, 1.79), (0.16, 0.025, 0.18), mat("Z_Shield", (0.96, 0.78, 0.25), 0.35, 0.6), bev=0.035, rot=(-0.3, 0, 0))
+        box((0, -0.352, 1.79), (0.07, 0.01, 0.09), red, bev=0.01, rot=(-0.3, 0, 0))
+        ell((0, -0.30, 1.92), (0.05, 0.03, 0.04), mat("Z_Shield", (0.96, 0.78, 0.25), 0.35, 0.6))
     head_parts(hp)
 
-def build_scream():
-    # 비명꾼: tall and thin, long neck, huge unhinged jaw with a glowing throat (the weak point), hospital gown tied at
-    # the back, IV tape on the arm, hospital wristband, bare feet, long clawed fingers, sparse long hair.
-    gown = mat("Z_Gown", (0.62, 0.74, 0.82), 0.9); dots = mat("Z_GownDot", (0.45, 0.58, 0.70), 0.9)
-    base_body(torso=0.85, arm_r=0.8, leg_r=0.72, neck=0.06, shirt=gown, pants=gown, sleeve="short", shorts=True, arm_long=1.12, hunch=-0.06)
-    cap((0, -0.03, 1.22), (0, -0.04, 1.40), 0.058, SK, "skin")                                    # long neck
-    ell((0, 0.0, 0.70), (0.25, 0.19, 0.16), gown, "uni")                                          # gown flares to the knee
-    torn_hem(0.58, 0.25, 0.19, gown, n=18, depth=0.10, soft="uni")
-    for z in (0.95, 1.08, 1.20):                                                                  # ties at the open back
-        for s in (1, -1): tube([Vector((0, 0.17, z)), Vector((0.05 * s, 0.21, z - 0.03)), Vector((0.07 * s, 0.21, z - 0.09))], 0.008, gown)
-    ell((0, 0.17, 1.0), (0.06, 0.02, 0.20), SK)                                                    # skin showing through the gap
-    for k in range(6): ell((0, 0.185, 0.92 + k * 0.05), (0.02, 0.012, 0.014), SKIN2)              # spine bumps
-    mirror_x(lambda s: hands(s, claw=True, long_=1.6, xe=0.565 * 1.12, big=0.9))
-    box((0.48, -0.05, 1.14), (0.05, 0.03, 0.05), WHITE_, bev=0.01)                                # IV tape + cannula
-    cyl((0.48, -0.09, 1.15), 0.006, 0.05, mat("Z_IV", (0.6, 0.8, 0.9), 0.2), rot=(math.pi / 2, 0, 0))
-    torus((-0.55, 0, 1.14), 0.07, 0.012, WHITE_, rot=(0, math.pi / 2, 0))                         # wristband
-    box((-0.55, -0.07, 1.14), (0.03, 0.01, 0.025), mat("Z_Tag", (0.9, 0.3, 0.3), 0.5), bev=0.004)
-    sneaker(1, bare=True); sneaker(-1, bare=True)
-    for s in (1, -1): ell((0.158 * s, -0.01, 0.46), (0.07, 0.07, 0.06), SKIN2)                   # knobbly knees
+# ------------------------------------------------------------------ 03 검문소 군인
+def build_armor():
+    # owner sheet: stocky soldier. Olive helmet, glowing teal goggles over the eyes, olive fatigues, dark plate carrier
+    # with pouches, big dark shoulder pads (rigid on the upper arm), knee pads, brown boots, back plate + pouches.
+    # The riot shield is a separate prop (game: armor_boss.gd).
+    olive = mat("Z_Olive", (0.38, 0.42, 0.26), 0.9); kit = mat("Z_Kit", (0.24, 0.25, 0.22), 0.8); kit2 = mat("Z_Kit2", (0.30, 0.31, 0.26), 0.8)
+    pad = mat("R_Pauldron", (0.22, 0.23, 0.22), 0.6)
+    base_body(torso=1.2, arm_r=1.2, leg_r=1.22, neck=0.11, shirt=olive, pants=olive, sleeve="long")
+    box((0, -0.17, 1.04), (0.50, 0.10, 0.40), kit, bev=0.05); box((0, 0.18, 1.05), (0.50, 0.09, 0.40), kit, bev=0.05)
+    mirror_x(lambda s: box((0.26 * s, 0.0, 0.98), (0.05, 0.33, 0.18), kit2, bev=0.02))
+    mirror_x(lambda s: box((0.14 * s, 0.0, 1.25), (0.10, 0.36, 0.05), kit2, bev=0.02))
+    for x in (-0.14, 0.0, 0.14):
+        box((x, -0.235, 0.96), (0.12, 0.08, 0.15), kit2, bev=0.024); box((x, -0.235, 1.04), (0.125, 0.088, 0.035), kit, bev=0.014)
+    box((0.0, -0.235, 1.15), (0.26, 0.05, 0.09), kit2, bev=0.02)
+    box((0.15, -0.20, 1.22), (0.07, 0.05, 0.12), BLACK, bev=0.015); cyl((0.17, -0.20, 1.34), 0.008, 0.14, BLACK)  # radio
+    for x in (-0.12, 0.12): box((x, 0.27, 0.92), (0.15, 0.08, 0.15), kit2, bev=0.03)          # back pouches
+    box((0, 0.25, 1.10), (0.34, 0.05, 0.20), kit2, bev=0.03)
+    torus((0, 0.0, 0.875), 0.27, 0.03, BLACK, sx=1.0, sy=0.76)
+    mirror_x(lambda s: box((0.27 * s, -0.04, 0.80), (0.07, 0.15, 0.16), kit2, bev=0.03))       # thigh pockets
+    for s in (1, -1):
+        box((0.158 * s, -0.15, 0.49), (0.19, 0.09, 0.20), kit, bev=0.06)                        # knee pads
+        p_ = ell((0.31 * s, 0.0, 1.23), (0.17, 0.19, 0.11), pad, seg=32, rings=16)                # shoulder pads
+        cut(p_, (0.31 * s, 0, 1.17), (0, 0, -1))
+        p2 = ell((0.36 * s, 0.0, 1.17), (0.12, 0.17, 0.08), pad, seg=32, rings=16); cut(p2, (0.36 * s, 0, 1.12), (0, 0, -1))
+    mirror_x(lambda s: hand2(s, "grip" if s < 0 else "relaxed", big=1.2, xe=0.575))
+    mirror_x(lambda s: work_boot(s, m=mat("Z_Combat", (0.40, 0.27, 0.17), 0.8), big=1.12))
+    tree = bvh_of([o for k, v in SOFT.items() if k.startswith("uni") for o in v])
+    stains(tree, 6, mat("Z_Blood", (0.36, 0.09, 0.07), 0.6), zr=(0.3, 0.8), xr=0.28, seed=7)
     def hp(tree):
-        # stretched face: eyes small and milky high up, jaw hanging open to the chest, glowing throat
-        face(tree, jaw=1.9, eyes="milky", eye_z=1.56, mouth_z=1.38, brow=False)
-        loc, nrm = hit(tree, (0, -2, 1.38), (0, 1, 0))
-        if loc: onto(ell((0, 0, 0), (0.07, 0.02, 0.06), GLOW), loc, nrm, -0.006)
-        ell((0, -0.10, 1.25), (0.13, 0.11, 0.09), SK)                                              # dropped lower jaw
-        for k in range(6): box((-0.08 + k * 0.032, -0.20, 1.29), (0.018, 0.012, 0.04), TEETH, bev=0.006, rot=(0.3, 0, random.uniform(-0.3, 0.3)))
-        for i in range(14):                                                                        # long thin strands
-            az = random.uniform(-2.8, 2.8); el = random.uniform(0.3, 1.2)
+        face(tree, jaw=0.95, eyes="mean")
+        helm = mat("Z_Helmet", (0.36, 0.40, 0.24), 0.6)
+        sh_ = ell((0, -0.005, 1.67), (0.36, 0.37, 0.32), helm, seg=48, rings=32)
+        cut(sh_, (0, -0.10, 1.585), (0.0, -0.30, -1.0))
+        sol = sh_.modifiers.new("s", "SOLIDIFY"); sol.thickness = 0.025
+        bpy.context.view_layer.objects.active = sh_; bpy.ops.object.modifier_apply(modifier="s")
+        torus((0, -0.005, 1.66), 0.365, 0.014, BLACK, sx=1.0, sy=1.02)
+        teal = mat("Z_GogTeal", (0.20, 0.95, 0.95), 0.1, emit=5.0)
+        gz = 1.535
+        for s in (1, -1):                                                                        # goggles over the eyes
+            loc, nrm = hit(tree, (0.105 * s, -2, gz), (0, 1, 0))
+            if loc:
+                onto(cyl((0, 0, 0), 0.068, 0.05, BLACK, rot=(math.pi / 2, 0, 0), bev=0.012), loc, nrm, 0.02)
+                onto(cyl((0, 0, 0), 0.054, 0.012, teal, rot=(math.pi / 2, 0, 0)), loc, nrm, 0.046)
+        box((0, -0.30, gz), (0.06, 0.04, 0.03), BLACK, bev=0.01)
+        st = torus((0, -0.005, gz), 0.30, 0.016, BLACK, sx=1.0, sy=1.05); cut(st, (0, -0.2, 0), (0, -1, 0))
+        box((0.34, 0.05, 1.63), (0.02, 0.10, 0.06), mat("Z_Patch", (0.55, 0.20, 0.18), 0.7), bev=0.008)
+    head_parts(hp)
+
+# ------------------------------------------------------------------ 04 비명꾼
+def build_scream():
+    # owner sheet: tall, emaciated, hunched. Big head, huge bulging eyes, enormous gaping mouth with teeth and a
+    # glowing throat (weak point), a few long hairs; torn pale-blue hospital gown with brown/red stains, white
+    # wristband, long bony fingers, bare feet.
+    gown = mat("Z_Gown", (0.55, 0.70, 0.88), 0.9)
+    base_body(torso=0.82, arm_r=0.72, leg_r=0.66, neck=0.06, shirt=gown, pants=gown, sleeve="short", shorts=True, arm_long=1.14, hunch=-0.06)
+    cap((0, -0.03, 1.22), (0, -0.04, 1.40), 0.058, SK, "skin")
+    ell((0, 0.0, 0.70), (0.24, 0.18, 0.17), gown, "uni")
+    torn_hem(0.56, 0.24, 0.18, gown, n=18, depth=0.12, soft="uni")
+    for s in (1, -1): torn_hem(1.14, 0.1, 0.1, gown, n=0)
+    mirror_x(lambda s: hand2(s, "claw", long_=1.7, xe=0.565 * 1.14, big=0.95, claw=True))
+    w = Vector((0.58, 0, 1.14))
+    torus(w, 0.062, 0.014, WHITE_, rot=(0, math.pi / 2, 0))                                     # wristband (left)
+    box(w + Vector((0, -0.065, 0)), (0.03, 0.01, 0.025), mat("Z_Tag", (0.9, 0.3, 0.3), 0.5), bev=0.004)
+    sneaker(1, bare=True); sneaker(-1, bare=True)
+    for s in (1, -1): ell((0.158 * s, -0.01, 0.46), (0.07, 0.07, 0.06), SKIN2)
+    tree = bvh_of([o for k, v in SOFT.items() if k.startswith("uni") for o in v])
+    stains(tree, 7, mat("Z_Stain", (0.50, 0.33, 0.20), 0.8), zr=(0.6, 1.2), xr=0.22, size=(0.04, 0.09), seed=2)
+    stains(tree, 6, mat("Z_Blood", (0.36, 0.09, 0.07), 0.6), zr=(0.6, 1.1), xr=0.2, seed=8)
+    def hp(tree):
+        # bulging eyes: big white balls with tiny pupils, pushed out of the face
+        for s in (1, -1):
+            loc, nrm = hit(tree, (0.115 * s, -2, 1.58), (0, 1, 0))
+            if loc:
+                onto(ell((0, 0, 0), (0.085, 0.07, 0.085), SKIN2), loc, nrm, -0.01)
+                onto(ell((0, 0, 0), (0.075, 0.065, 0.075), EYEW), loc, nrm, 0.02)
+                onto(ell((0, 0, 0), (0.018, 0.01, 0.018), PUPIL), loc + Vector((-0.01 * s, 0, 0.005)), nrm, 0.083)
+                for k in range(3):
+                    a = -0.6 + k * 1.0
+                    onto(box((0, 0, 0), (0.03, 0.004, 0.004), FLESH, bev=0.001), loc + Vector((0.05 * math.cos(a) * s, 0, 0.05 * math.sin(a))), nrm, 0.07, spin=a * s)
+        # gaping mouth: dark oval down to the chin, rows of teeth, glowing throat
+        mz = 1.36; w_, h_ = 0.16, 0.15
+        feat("ell", tree, 0.0, mz, (w_ * 1.1, 0.03, h_ * 1.1), SKIN2, -0.008)
+        feat("ell", tree, 0.0, mz, (w_, 0.03, h_), MOUTH, 0.0)
+        loc, nrm = hit(tree, (0, -2, mz), (0, 1, 0))
+        if loc: onto(ell((0, 0, 0), (0.08, 0.02, 0.08), GLOW), loc, nrm, -0.012)
+        for k in range(8):
+            t = (k + 0.5) / 8; fx = -w_ * 0.85 + 2 * w_ * 0.85 * t; dz = math.sqrt(max(0, 1 - (fx / w_) ** 2)) * h_ * 0.86
+            feat("box", tree, fx, mz + dz, (0.026, 0.014, 0.05), TEETH, 0.006, spin=random.uniform(-0.2, 0.2))
+            if k % 2 == 0 or k in (3, 4): feat("box", tree, fx, mz - dz, (0.024, 0.014, 0.042), TEETH, 0.006, spin=random.uniform(-0.2, 0.2))
+        for i in range(9):                                                                         # long thin strands
+            az = random.uniform(-2.6, 2.6); el = random.uniform(0.6, 1.3)
             d = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el) * 0.5 + 0.3, math.sin(el))).normalized()
             loc, nrm = hit(tree, H_HEAD + d * 2.0, -d)
             if loc is None: continue
-            L = random.uniform(0.15, 0.32)
-            p1 = loc + nrm * 0.04 + Vector((0, 0.03, -L * 0.4)); p2 = p1 + Vector((random.uniform(-0.03, 0.03), 0.04, -L * 0.6))
-            tube([loc, p1, p2], 0.008, HAIR, taper=[1.0, 0.7, 0.2])
+            L = random.uniform(0.12, 0.26)
+            p1 = loc + nrm * 0.05 + Vector((0, 0.02, 0.02)); p2 = p1 + Vector((random.uniform(-0.04, 0.04), 0.05, -L))
+            tube([loc, p1, p2], 0.009, HAIR, taper=[1.0, 0.7, 0.2])
     head_parts(hp)
 
 {"zombie": build_zombie, "brute": build_brute, "fire": build_fire, "armor": build_armor, "scream": build_scream}[NAME]()

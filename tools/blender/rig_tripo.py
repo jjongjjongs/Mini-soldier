@@ -62,7 +62,14 @@ for v in mesh.data.vertices:
     v.co = Vector(((v.co.x - cx) * s, (v.co.y - cy) * s, (v.co.z - zmin) * s))
 mesh.data.update()
 vs = [v.co.copy() for v in mesh.data.vertices]
-xmax = max(abs(v.x) for v in vs)
+PROP_MATS = globals().get("PROP_MATS", ())      # held props (a concrete block) must not move the wrist
+if OWN and PROP_MATS:
+    _pv = set()
+    for poly in mesh.data.polygons:
+        if mesh.data.materials[poly.material_index].name in PROP_MATS: _pv.update(poly.vertices)
+    xmax = max(abs(v.co.x) for v in mesh.data.vertices if v.index not in _pv)
+else:
+    xmax = max(abs(v.x) for v in vs)
 # ---- 4. joints from the shape
 def band(z0, z1): return [v for v in vs if z0 <= v.z < z1]
 arm_v = [v for v in vs if abs(v.x) > xmax * 0.62]
@@ -97,6 +104,7 @@ while z < arm_z:
     z += 0.01
 FIX = globals().get("FIX")      # same body: the Rookie's measured joints (gear such as pauldrons fools the shape scan)
 if FIX: arm_z, shoulder_x, neck_z, crotch = FIX
+if globals().get("SHOULDER_X"): shoulder_x = SHOULDER_X      # gear on the shoulders (vest, pads) fools the scan
 leg = [v for v in band(crotch * 0.45, crotch * 0.55) if v.x > 0]
 leg_x = sum(v.x for v in leg) / max(len(leg), 1)
 leg_y = sum(v.y for v in leg) / max(len(leg), 1)
@@ -163,7 +171,7 @@ def seg_d(p, a, c):
     ab = c - a; t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-9)))
     return (a + ab * t - p).length
 head_segs = [x for x in segs if x[0] in ("Head", "Neck")]
-CLOTH = ("R_Uniform", "R_Sleeve", "R_Skin")
+CLOTH = globals().get("CLOTH", ("R_Uniform", "R_Sleeve", "R_Skin"))
 VMAT = {}
 for poly in mesh.data.polygons:
     mn = mesh.data.materials[poly.material_index].name if mesh.data.materials else ""
