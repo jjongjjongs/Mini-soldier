@@ -6,6 +6,7 @@ func _run() -> void:
 	var a := OS.get_cmdline_user_args()
 	await process_frame
 	var C = root.get_node("Controls")
+	if OS.get_environment("TEST_BODY") != "": Soldier.test_body = OS.get_environment("TEST_BODY")     # preview a body on everyone
 	C.sel_map = a[1]; C.view_fp = a.size() > 5 and a[5] == "1"; C.wave_mode = 5
 	if a[0] == "solo":
 		root.get_node("Net").solo_start(3, "vet")
