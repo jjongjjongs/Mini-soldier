@@ -235,6 +235,100 @@ if SMOOTH:
     for i, w in enumerate(W):
         for k, x in w.items():
             if x > 0.001: mesh.vertex_groups[k].add([i], x, "REPLACE")
+
+# ---- 7. fingers (Tripo scans): the glove's own fingers get their own bones so the hand can close round a grip.
+# T-pose, palm down, fingers along +-X. Found from the mesh: the knuckle line is where the four fingers become
+# separate pieces; the thumb is the piece hanging below the palm. Each finger: 3 segments (2, 3, 4), thumb: 2, 3.
+if globals().get("FINGERS"):
+    key = [(round(v.co.x, 4), round(v.co.y, 4), round(v.co.z, 4)) for v in mesh.data.vertices]
+    kid = {}; rep = [kid.setdefault(k, i) for i, k in enumerate(key)]
+    adj = {}
+    for e in mesh.data.edges:
+        a, b = rep[e.vertices[0]], rep[e.vertices[1]]
+        if a != b: adj.setdefault(a, set()).add(b); adj.setdefault(b, set()).add(a)
+    def comps(vs):
+        vs = set(vs); out = []
+        while vs:
+            st = [vs.pop()]; c = [st[0]]
+            while st:
+                a = st.pop()
+                for b in adj.get(a, ()):
+                    if b in vs: vs.discard(b); st.append(b); c.append(b)
+            out.append(c)
+        return sorted(out, key=len, reverse=True)
+    co = {i: mesh.data.vertices[i].co.copy() for i in set(rep)}
+    bpy.context.view_layer.objects.active = arm
+    for o in bpy.context.selected_objects: o.select_set(False)
+    arm.select_set(True)
+    fingers_out = {}
+    for side, sg in (("L", 1), ("R", -1)):
+        hand = [i for i, p in co.items() if sg * p.x > wrist_x - 0.005 and abs(p.z - arm_z) < 0.2 and abs(p.y - arm_y) < 0.2]
+        tip = max(sg * co[i].x for i in hand); hl = tip - wrist_x
+        # knuckle line: walking in from the tips, the last cut that still shows 4 separate fingers
+        xk = None
+        for k in range(1, 40):
+            cut = tip - hl * 0.02 * k
+            cs = [c for c in comps([i for i in hand if sg * co[i].x > cut]) if len(c) >= 6]
+            if len(cs) >= 4: xk = cut; fcs = cs[:4]
+            elif xk is not None: break
+        if xk is None:
+            log.append("fingers %s: no 4 separate fingers found" % side); continue
+        fset = set(i for c in fcs for i in c)
+        zlo = min(co[i].z for i in fset)
+        th = comps([i for i in hand if co[i].z < zlo - 0.004 and sg * co[i].x < xk + hl * 0.1])
+        thumb = th[0] if th and len(th[0]) >= 6 else []
+        # fingers: sorted front (-Y, the thumb side when the palm is down) -> back = index .. pinky
+        fcs.sort(key=lambda c: sum(co[i].y for i in c) / len(c))
+        names = ["Index", "Middle", "Ring", "Pinky"]
+        chains = {}
+        for nm, c in zip(names, fcs):
+            # finger axis from its points: base = centroid near the knuckle cut, tip = farthest point
+            base_pts = [co[i] for i in c if sg * co[i].x < xk + hl * 0.08] or [co[i] for i in c]
+            base = sum(base_pts, Vector()) / len(base_pts)
+            tp = max((co[i] for i in c), key=lambda p: sg * p.x)
+            base.x = sg * (xk - hl * 0.06)           # the joint sits a little inside the knuckle line
+            chains[nm] = (base, tp, c)
+        if thumb:
+            tb = max((co[i] for i in thumb), key=lambda p: p.z); tt = min((co[i] for i in thumb), key=lambda p: p.z)
+            chains["Thumb"] = (Vector((tb.x, tb.y, zlo)), tt, thumb)
+        fingers_out[side] = chains
+        log.append("fingers %s: knuckle x %.3f hand %.3f thumb %d verts" % (side, sg * xk, hl, len(thumb)))
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones
+    for side, chains in fingers_out.items():
+        for nm, (base, tp, c) in chains.items():
+            segs_n = [2, 3] if nm == "Thumb" else [2, 3, 4]
+            n = len(segs_n)
+            for j, sn in enumerate(segs_n):
+                b = eb.get("%s%d.%s" % (nm, sn, side))
+                if b is None: continue
+                b.use_connect = False
+                b.head = mwi @ base.lerp(tp, j / n)
+                b.tail = mwi @ base.lerp(tp, (j + 1) / n)
+            b1 = eb.get("%s1.%s" % (nm, side))
+            if b1 is not None:
+                b1.use_connect = False; b1.head = mwi @ J["Hand." + side]; b1.tail = mwi @ base
+    bpy.ops.object.mode_set(mode="OBJECT")
+    # weights: finger points along their own chain (smooth between segments), Hand at the root
+    inv = {}
+    for i, r in enumerate(rep): inv.setdefault(r, []).append(i)
+    for side, chains in fingers_out.items():
+        for nm, (base, tp, c) in chains.items():
+            segs_n = [2, 3] if nm == "Thumb" else [2, 3, 4]
+            n = len(segs_n); ax = tp - base; L2 = max(ax.length_squared, 1e-9)
+            gnames = ["%s%d.%s" % (nm, sn, side) for sn in segs_n]
+            for gname in gnames:
+                if gname not in mesh.vertex_groups: mesh.vertex_groups.new(name=gname)
+            for r in c:
+                t = max(0.0, min(0.999, (co[r] - base).dot(ax) / L2)) * n
+                j = int(t); f = t - j
+                ws = {gnames[j]: 1.0 - max(0.0, f - 0.5)}
+                if f > 0.5 and j + 1 < n: ws[gnames[j + 1]] = f - 0.5
+                if t < 0.35: ws = {gnames[0]: t / 0.35, "Hand." + side: 1.0 - t / 0.35}       # soft root into the palm
+                tot = sum(ws.values())
+                for vi in inv[r]:
+                    for g in mesh.vertex_groups: g.remove([vi])
+                    for gname, w in ws.items(): mesh.vertex_groups[gname].add([vi], w / tot, "REPLACE")
 mesh.parent = arm
 mesh.matrix_parent_inverse = arm.matrix_world.inverted()     # keep the mesh where it is (the rig carries a 100x scale)
 md = mesh.modifiers.new("Armature", "ARMATURE"); md.object = arm

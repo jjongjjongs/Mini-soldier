@@ -582,7 +582,6 @@ func _build_gun() -> void:
 	var hb: int = _arm["Hand.R"]; var mk: int = _arm["Middle2.R"]
 	if hb >= 0 and mk >= 0: hand_back = 0.5 * _bone_s(hb).distance_to(_bone_s(mk))
 	_build_body_map()
-	if body.ends_with("_tripo"): _make_gloves()
 	set_weapon("m4")
 
 func set_weapon(id: String) -> void:
@@ -633,7 +632,7 @@ const HAND_K := {"pistol": 2.2, "revolver": 2.8, "knife": 3.2, "nailgun": 3.4, "
 # like other shooters' view models, the handgun is drawn larger than the hands there
 const FP_HAND_GUN := 1.45
 func _len() -> float:
-	if HAND_K.has(weapon): return float(HAND_K[weapon]) * hand_back * 2.0 * (FP_HAND_GUN if fp_gun and _wdef.get("kind", "") == "pistol" else 1.0) * (GLOVE_GUN if not _gloves.is_empty() and _wdef.get("kind", "") == "pistol" else 1.0)
+	if HAND_K.has(weapon): return float(HAND_K[weapon]) * hand_back * 2.0 * (FP_HAND_GUN if fp_gun and _wdef.get("kind", "") == "pistol" else 1.0) * (BIG_HAND_GUN if body.ends_with("_tripo") and _wdef.get("kind", "") == "pistol" else 1.0)
 	return float(_wdef["len"]) * (LONG_SCALE if _wdef["kind"] == "long" else 1.0) * gun_k
 
 func _model_aabb(root: Node3D) -> AABB:
@@ -1340,7 +1339,7 @@ func _pen(frames: Array, o: Vector3) -> float:
 # (right glove) / +X (left, a mirror).
 const GLOVE_FIX := Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0))
 const GLOVE_COL := Color(0.16, 0.16, 0.17)
-const GLOVE_GUN := 1.5             # handguns sized to the gloved fist (a real pistol is ~1.5 fists long)
+const BIG_HAND_GUN := 1.35         # chunky scanned gloves: handguns drawn bigger so the fist does not swallow them
 var _gloves := {}                    # side -> Node3D
 var _glove_w := {}                   # side -> cuff point (glove frame, scaled)
 var _glove_xf := {"R": Transform3D(), "L": Transform3D()}   # side -> glove frame (soldier space), this frame
