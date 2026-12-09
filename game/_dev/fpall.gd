@@ -5,7 +5,8 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame; await process_frame
 	var a := OS.get_cmdline_user_args()
-	if a.size() > 0: load("res://profile.gd").equip("body_" + a[0])      # real path: the shop's equip, not a test override
+	if OS.get_environment("TEST_BODY") != "": Soldier.test_body = OS.get_environment("TEST_BODY")     # preview body (not in the shop)
+	elif a.size() > 0: load("res://profile.gd").equip("body_" + a[0])      # real path: the shop's equip, not a test override
 	var C = root.get_node("Controls")
 	C.reset(); C.view_fp = true
 	change_scene_to_file("res://Training.tscn")

@@ -196,6 +196,8 @@ for v in mesh.data.vertices:
     # torso core (incl. vest / back pack): spine bones only, so arm motion never drags it
     if OWN and crotch + 0.05 < p.z <= neck_z + 0.02 and (abs(p.x) < max(shoulder_x * 1.05, CORE_X) or (abs(p.x) < shoulder_x * 1.6 and abs(p.y - arm_y) > 0.12)):
         cand = [x for x in segs if x[0] in ("Hips", "Abdomen", "Torso", "Chest", "Neck")]
+    if globals().get("HIP_CORE") and crotch + 0.05 < p.z < arm_z - 0.16:     # (Tripo) wide belt / hip pouches: whole waist band on the spine
+        cand = [x for x in segs if x[0] in ("Hips", "Abdomen", "Torso", "Chest")]
     if p.z > neck_z + 0.09: cand = [x for x in segs if x[0] == "Head"] + [x for x in segs if x[0] == "Head"]
     ds = sorted(((seg_d(p, a, c), n) for n, a, c in cand))
     d0, n0 = ds[0]; d1, n1 = ds[1]
@@ -205,6 +207,34 @@ for v in mesh.data.vertices:
     tot = w0 + w1
     groups[n0].add([v.index], w0 / tot, "ADD")
     if w1 > 0: groups[n1].add([v.index], w1 / tot, "ADD")
+SMOOTH = globals().get("SMOOTH", 0)       # (Tripo) soften the nearest-bone seams below the neck: no torn shards at hips / elbows
+if SMOOTH:
+    # UV seams split the mesh: weld by position so both sides of a seam smooth as one (else cracks open)
+    key = [(round(v.co.x, 4), round(v.co.y, 4), round(v.co.z, 4)) for v in mesh.data.vertices]
+    kid = {}; rep = [kid.setdefault(k, i) for i, k in enumerate(key)]
+    nbs = {}
+    for e in mesh.data.edges:
+        a, b = rep[e.vertices[0]], rep[e.vertices[1]]
+        if a != b: nbs.setdefault(a, set()).add(b); nbs.setdefault(b, set()).add(a)
+    nb = [list(nbs.get(rep[i], ())) if rep[i] == i else [] for i in range(len(rep))]
+    W = [{g.group: g.weight for g in v.groups} for v in mesh.data.vertices]
+    rigid = [v.co.z > neck_z + 0.02 for v in mesh.data.vertices]          # head stays rigid
+    for it in range(SMOOTH):
+        NW = []
+        for i, w in enumerate(W):
+            if rep[i] != i: NW.append(None); continue
+            if rigid[i] or not nb[i]: NW.append(w); continue
+            acc = {k: x * 0.5 for k, x in w.items()}
+            f = 0.5 / len(nb[i])
+            for j in nb[i]:
+                for k, x in W[j].items(): acc[k] = acc.get(k, 0.0) + x * f
+            top = sorted(acc.items(), key=lambda kv: -kv[1])[:4]; t = sum(x for _, x in top) or 1.0
+            NW.append({k: x / t for k, x in top})
+        W = [NW[i] if NW[i] is not None else NW[rep[i]] for i in range(len(NW))]
+    for g in mesh.vertex_groups: g.remove(range(len(mesh.data.vertices)))
+    for i, w in enumerate(W):
+        for k, x in w.items():
+            if x > 0.001: mesh.vertex_groups[k].add([i], x, "REPLACE")
 mesh.parent = arm
 mesh.matrix_parent_inverse = arm.matrix_world.inverted()     # keep the mesh where it is (the rig carries a 100x scale)
 md = mesh.modifiers.new("Armature", "ARMATURE"); md.object = arm
