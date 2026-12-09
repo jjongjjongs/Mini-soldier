@@ -75,7 +75,7 @@ func _show_home() -> void:
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _new_mode = kk2; _show_home())
 		c1.add_child(b); i += 1
 	var mk := Button.new(); mk.focus_mode = Control.FOCUS_NONE; mk.position = Vector2(18, 262); mk.size = Vector2(lw - 36, 62)
-	mk.text = "＋ %s 방 만들기" % String(Net.MODES[_new_mode]["name"]); mk.add_theme_font_size_override("font_size", 22)
+	mk.text = "+ %s 방 만들기" % String(Net.MODES[_new_mode]["name"]); mk.add_theme_font_size_override("font_size", 22)
 	for kk in ["font_color", "font_hover_color", "font_pressed_color"]: mk.add_theme_color_override(kk, Color(0.1, 0.06, 0.02))
 	for kk in ["normal", "hover", "pressed"]: mk.add_theme_stylebox_override(kk, _sb(ACCENT, ACCENT, 0, 12))
 	mk.pressed.connect(func() -> void:
@@ -279,7 +279,7 @@ func _fill_ai() -> void:
 		while Net.team_count(t) < want and guard < 16:
 			Net.add_bot(t); guard += 1
 
-## one team (or the whole squad / free-for-all list): people, AI (host: ✕), free slots (host: ＋ AI), "이 팀으로"
+## one team (or the whole squad / free-for-all list): people, AI (host: ✕), free slots (host: + AI), "이 팀으로"
 func _team_box(parent: Control, t: int, pos: Vector2, size: Vector2, ids: Array) -> void:
 	var host := Net.is_host()
 	var two := Net.teams() == 2

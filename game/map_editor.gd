@@ -1059,7 +1059,7 @@ func _card_pick(i: int) -> void:
 	var id: String = _card_ids[i]
 	if id == "@none": return
 	if id.begins_with("@tpl"): _tpl_pick(id); return
-	if id == "":                                       # ＋ 불러오기: the import screen, then back here
+	if id == "":                                       # + 불러오기: the import screen, then back here
 		var scr := ModelImportScreen.new(); add_child(scr)
 		scr.tree_exited.connect(func() -> void: if is_inside_tree(): _catalog())
 		return
@@ -1973,10 +1973,10 @@ func _tpl_thumb(t: Dictionary) -> Texture2D:
 	_tpl_tex[key] = tex
 	return tex
 
-## the 템플릿 cards: the saved sets, ＋ 저장, 지우기
+## the 템플릿 cards: the saved sets, + 저장, 지우기
 func _tpl_cards() -> void:
 	var add := Panel.new(); add.add_theme_stylebox_override("panel", WorkshopScreen.sb(CARD, ACCENT, 2, 10)); add.custom_minimum_size = Vector2(150, 126)
-	var al := WorkshopScreen.label("＋ 선택한 것을\n템플릿으로 저장", 15, ACCENT); al.position = Vector2(6, 36); al.size = Vector2(138, 50)
+	var al := WorkshopScreen.label("+ 선택한 것을\n템플릿으로 저장", 15, ACCENT); al.position = Vector2(6, 36); al.size = Vector2(138, 50)
 	al.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; add.add_child(al)
 	_cards.add_item(add); _card_ids.append("@tpl_add")
 	var ts := tpls()

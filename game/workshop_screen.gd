@@ -1,7 +1,7 @@
 class_name WorkshopScreen
 extends Control
 ## Menu '제작' tab (시안 2): everything the player made, by kind on the left, cards in the middle,
-## the picked card's actions + share codes on the right. ＋ 새로 만들기 opens an editor.
+## the picked card's actions + share codes on the right. + 새로 만들기 opens an editor.
 
 const ACCENT := Color(1.0, 0.48, 0.10)
 const PANEL := Color(0.10, 0.13, 0.16)
@@ -38,7 +38,7 @@ func _ready() -> void:
 	var left := WorkshopScreen.panel(Vector2(24, 84), Vector2(212, 610)); add_child(left)
 	_tabs_box = VBoxContainer.new(); _tabs_box.position = Vector2(12, 12); _tabs_box.size = Vector2(188, 480)
 	_tabs_box.add_theme_constant_override("separation", 8); left.add_child(_tabs_box)
-	var nb := WorkshopScreen.button("＋ 새로 만들기", true, 20); nb.position = Vector2(12, 548); nb.size = Vector2(188, 50)
+	var nb := WorkshopScreen.button("+ 새로 만들기", true, 20); nb.position = Vector2(12, 548); nb.size = Vector2(188, 50)
 	nb.pressed.connect(func() -> void: Sfx.play("ui"); _new())
 	left.add_child(nb)
 
@@ -78,7 +78,7 @@ func _refresh() -> void:
 	var list := Workshop.items(_kind)
 	if _sel != "" and Workshop.get_item(_sel).is_empty(): _sel = ""
 	if list.is_empty():
-		var e := WorkshopScreen.label("아직 만든 게 없어요.\n왼쪽 아래 ＋ 새로 만들기 또는\n오른쪽 '코드로 불러오기'로 시작하세요.", 17, MUTED)
+		var e := WorkshopScreen.label("아직 만든 게 없어요.\n왼쪽 아래 + 새로 만들기 또는\n오른쪽 '코드로 불러오기'로 시작하세요.", 17, MUTED)
 		e.custom_minimum_size = Vector2(660, 200); e.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; e.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_grid.add_child(e)
 	for it in list: _grid.add_child(_card(it))
