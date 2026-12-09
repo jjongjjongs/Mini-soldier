@@ -37,8 +37,8 @@ that were made and reported more than once. Follow them on every task.
 - Tripo bodies take their hold from measured data, not offsets typed by eye: `_dev/holdfit.gd -- <body> <gun>` searches
   on the real posed mesh (stock seated on the right shoulder, nothing inside the body, both hands reach) and writes
   `assets/soldier/holds.json`. Guns for these bodies are the SD set (`assets/guns/sd`, tools/blender/sd_gun.py).
-- If the arms are too short to reach a clear hold, lengthen them IN THE MODEL FILE (tools/blender/arm_len.py in the
-  opened Blender, then re-rig with ARM_EXT) - never by scaling bones in game code (owner, 2026-12).
+- If the arms are too short to reach a clear hold, lengthen them IN THE MODEL FILE (Tripo-rigged models: tools/blender/arm_len_rigged.py then tripo_rigged.py, in the
+  opened Blender) - never by scaling bones in game code (owner, 2026-12).
 - Real holds to copy (photos / well-made TPS games): bladed stance (torso ~35 deg), stock in the shoulder pocket ON the
   chest surface, gun at chest-chin height for big-headed bodies, strong hand high on the grip, support hand
   wrapping the foregrip / handguard (thumb forward), elbows out of the torso.
