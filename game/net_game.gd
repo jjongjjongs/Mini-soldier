@@ -80,8 +80,30 @@ func _ready() -> void:
 		for z in main.get_tree().get_nodes_in_group("zombie"): reg_zombie(z)
 
 func peer_left(id: int) -> void:
-	if puppets.has(id):
-		(puppets[id] as Node).queue_free(); puppets.erase(id)
+	if not puppets.has(id): return
+	if Net.is_host() and not _ended and not Controls.game_over:
+		get_tree().create_timer(TAKEOVER_T).timeout.connect(_takeover.bind(id))    # an AI takes the place after a short wait
+		return
+	(puppets[id] as Node).queue_free(); puppets.erase(id)
+
+## host: a teammate who dropped out of the match -> an AI squad mate where they stood (every phone re-labels the puppet)
+const TAKEOVER_T := 5.0
+func _takeover(id: int) -> void:
+	if not puppets.has(id): return
+	var rp: RemotePlayer = puppets[id]
+	puppets.erase(id)
+	if _ended or Controls.game_over or not is_instance_valid(rp):
+		if is_instance_valid(rp): rp.queue_free()
+		return
+	var aid := 1
+	for k in ais: aid = maxi(aid, int(k) + 1)
+	var nm := "AI (%s)" % rp.pname
+	var cb := CoopBot.new(); cb.ai_id = aid; cb.bot_name = nm; cb.diff = String(Net.settings.get("ai_diff", Net.settings.get("diff", "reg")))
+	cb.on_shot = func(b: CoopBot, a: Vector3, e: Vector3) -> void: Net.a_shot.rpc(b.ai_id, a, e)
+	main.add_child(cb); cb.global_position = rp.global_position + Vector3(0, 0.2, 0)
+	ais[aid] = cb
+	rp.queue_free()
+	Net.h_event.rpc("takeover", [id, aid, nm])
 
 # ================================================================== players
 func _physics_process(dt: float) -> void:
@@ -345,6 +367,12 @@ func on_wstate(d: Array) -> void:
 
 func on_hevent(kind: String, a: Array) -> void:
 	match kind:
+		"takeover":                                   # a player dropped out: their puppet now shows the AI in their place
+			var id := int(a[0]); var aid := int(a[1])
+			if puppets.has(id):
+				var rp: RemotePlayer = puppets[id]; puppets.erase(id)
+				rp.peer = -aid; rp.pname = String(a[2]); puppets[-aid] = rp
+				if rp._tag: rp._tag.text = rp.pname
 		"earn": Controls.points += int(a[0])
 		"zone": if zones: zones.open_for_wave(int(a[0]))
 		"kill":

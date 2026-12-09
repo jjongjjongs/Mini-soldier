@@ -55,7 +55,30 @@ func _ready() -> void:
 			puppets[-aid] = rp2
 
 func peer_left(id: int) -> void:
-	if puppets.has(id): (puppets[id] as Node).queue_free(); puppets.erase(id)
+	if not puppets.has(id): return
+	if Net.is_host() and not _over_of(scene):
+		get_tree().create_timer(5.0).timeout.connect(_takeover.bind(id))    # a bot takes the place after a short wait
+		return
+	(puppets[id] as Node).queue_free(); puppets.erase(id)
+
+## host: a player who dropped out -> a bot of their team (every phone re-labels the puppet)
+func _takeover(id: int) -> void:
+	if not puppets.has(id): return
+	var rp: RemotePlayer = puppets[id]
+	puppets.erase(id)
+	if _over_of(scene) or not is_instance_valid(rp):
+		if is_instance_valid(rp): rp.queue_free()
+		return
+	var aid := 1
+	for k in bots: aid = maxi(aid, int(k) + 1)
+	aid = maxi(aid, Net.bots().size() + 1)
+	var nm := "AI (%s)" % rp.pname
+	var t := rp.team
+	var b: BotPlayer = scene._make_bot(t, nm, Color(0.6, 0.6, 0.62) if ffa else (Color(0.33, 0.55, 0.88) if t == 1 else Color(0.86, 0.40, 0.33)), aid)
+	if rp.alive: b.global_position = rp.global_position + Vector3(0, 0.2, 0)
+	bots[aid] = b
+	rp.queue_free()
+	Net.h_event.rpc("takeover", [id, aid, nm])
 
 func key_of(n: Node) -> int:
 	if n == player: return Net.me()
@@ -142,11 +165,18 @@ func end_match(winner: int) -> void:
 
 func name_of(k: int) -> String:
 	if k == Net.me(): return "나"
-	if k < 0: return "AI %d" % -k
+	if k < 0 and bots.has(-k) and is_instance_valid(bots[-k]): return String((bots[-k] as BotPlayer).bot_name)
+	if k < 0: return String(puppets[k].pname) if puppets.has(k) else "AI %d" % -k
 	return String(Net.lobby.get(k, {}).get("name", "?"))
 
 func on_hevent(kind: String, a: Array) -> void:
 	match kind:
+		"takeover":
+			var id := int(a[0]); var aid := int(a[1])
+			if puppets.has(id):
+				var rp: RemotePlayer = puppets[id]; puppets.erase(id)
+				rp.peer = -aid; rp.pname = String(a[2]); puppets[-aid] = rp
+				if rp._tag: rp._tag.text = rp.pname
 		"score": scene.net_set_score(a)
 		"kill":
 			Controls.kills += 1

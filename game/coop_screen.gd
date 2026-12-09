@@ -51,7 +51,7 @@ const MODE_ICON := {"coop": "survival", "dm": "dm", "tdm": "team", "bomb": "bomb
 func _show_home() -> void:
 	_page = "home"
 	_clear()
-	_top("‹ 로비", "MULTI", "멀티 플레이", "같은 와이파이 · 핫스팟 · 인터넷 데이터 안 씀", func() -> void: Sfx.play("ui"); queue_free())
+	_top("‹ 로비", "MULTI", "멀티 플레이", "같은 와이파이 · 핫스팟 · Tailscale", func() -> void: Sfx.play("ui"); queue_free())
 	var vs := get_viewport_rect().size
 	var h := vs.y - 92 - 24
 	var lw := roundf((vs.x - 72) * 0.42)
@@ -87,7 +87,7 @@ func _show_home() -> void:
 				if m["id"] == Controls.sel_map: Net.set_opt("map", Controls.sel_map)
 			_show_room())
 	c1.add_child(mk)
-	var info := _label("• 친구 폰이 같은 와이파이에 있거나, 내 폰 핫스팟에 연결되어 있으면 돼요\n• 맵 · 난이도는 대기실에서 · 빈 자리는 AI로 채울 수 있어요\n• 방 안에서 모드를 바꿀 수도 있어요", 13, MUTED)
+	var info := _label("• 친구 폰이 같은 와이파이에 있거나, 내 폰 핫스팟에 연결되어 있으면 돼요 (인터넷 데이터 안 씀)\n• 멀리 있는 친구는 둘 다 Tailscale을 켜고 방 코드(5글자)로 · 이때는 데이터를 써요\n• 맵 · 난이도는 대기실에서 · 빈 자리는 AI로 채울 수 있어요\n• 방 안에서 모드를 바꿀 수도 있어요", 13, MUTED)
 	info.position = Vector2(20, 340); c1.add_child(info)
 	var ip := Net.lan_ip(); var ts := Net.ts_ip()
 	var net := _label("내 네트워크: %s%s" % [ip if ip != "" else ("없음" if ts != "" else "연결 안 됨 (와이파이 / 핫스팟 확인)"), ("  · Tailscale %s" % ts) if ts != "" else ""], 13, MUTED if ip != "" or ts != "" else Color(1, 0.55, 0.45))
