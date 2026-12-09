@@ -102,7 +102,7 @@ const FILES := [
 	"hit_flesh2", "hit_flesh3", "hit_flesh4", "hit_head1", "hit_head2", "hit_head3", "hit_ice1", "hit_ice2", "hit_shield1",
 	"hit_shield2", "hit_shield3", "hit_tank", "hit_weak1", "hit_weak2", "sc_chitter1", "sc_chitter2", "sc_claw", "sc_die",
 	"sc_roar", "sc_scream", "sc_wind", "z_attack1", "z_attack2", "z_die1", "z_die2", "z_groan1", "z_groan2", "z_groan3", "z_groan4",
-	"z_hurt1", "z_hurt2", "z_snarl1", "z_snarl2", "z_step1", "z_step2"]
+	"z_hurt1", "z_hurt2", "br_hurt1", "br_hurt2", "fi_hurt1", "fi_hurt2", "ar_hurt1", "ar_hurt2", "sc_hurt1", "sc_hurt2", "z_snarl1", "z_snarl2", "z_step1", "z_step2"]
 const LOOPS := ["fi_flame"]
 const IMPACT_N := {"flesh": 4, "head": 3, "shield": 3, "weak": 2, "tank": 1, "ice": 2}
 const IMPACT_DB := {"flesh": -1.0, "head": 1.0, "shield": -3.0, "weak": 0.0, "tank": -1.0, "ice": -2.0}

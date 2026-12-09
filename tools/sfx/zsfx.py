@@ -466,17 +466,19 @@ def armor():
                       *[(1.25 + RNG.uniform(0, 0.5), clang(RNG.uniform(1300, 2600), 0.2, decay=0.03), 0.2) for _ in range(6)]))
 
 
+def shriek(d, f0, vow, layers=3, ring=220, a=0.04, r=0.4, trem=7.5):
+    o = np.zeros(N(d))
+    for k in range(layers):
+        det = 1 + (k - layers // 2) * 0.035
+        pts = [(t, f * det) for t, f in f0]
+        v = voice(d, pts, vow, 1.35, 0.5, 0.0, breath=0.3, grit=3.5, bw=1.3, jitter=0.05, oq=0.45, a=a, r=r, trem=(trem * det, 0.45))
+        o += v
+    o = norm(o)
+    o = o * (0.65 + 0.35 * np.sin(2 * np.pi * ring * tt(d)))       # ring-mod = the unnatural edge
+    return norm(drive(o, 2.0))
+
+
 def screamer():
-    def shriek(d, f0, vow, layers=3, ring=220, a=0.04, r=0.4, trem=7.5):
-        o = np.zeros(N(d))
-        for k in range(layers):
-            det = 1 + (k - layers // 2) * 0.035
-            pts = [(t, f * det) for t, f in f0]
-            v = voice(d, pts, vow, 1.35, 0.5, 0.0, breath=0.3, grit=3.5, bw=1.3, jitter=0.05, oq=0.45, a=a, r=r, trem=(trem * det, 0.45))
-            o += v
-        o = norm(o)
-        o = o * (0.65 + 0.35 * np.sin(2 * np.pi * ring * tt(d)))       # ring-mod = the unnatural edge
-        return norm(drive(o, 2.0))
     put("sc_roar", verb(shriek(1.4, [(0, 520), (0.2, 780), (1.4, 560)], [(0, "a"), (0.4, "ae"), (1.4, "e")]), 0.3, 1.0))
     put("sc_chitter1", mix((0, chitter(1.0)), (0, norm(bp(noise(1.0), 2500, 8000)) * env(1.0, 0.1, 0.4), 0.15)), 0.6)
     put("sc_chitter2", mix((0, chitter(1.3, 46, 1800, 4500)), (0.2, gurgle(0.9, 25, (300, 900), 0.4))), 0.6)
@@ -524,6 +526,23 @@ def hits():
                                 (0, clang(RNG.uniform(2400, 3200), 0.25, (1, 2.3, 3.7), decay=0.05, hit=0.2), 0.35)))
 
 
+def hurts():
+    """bosses in pain (shot): short, each in its own voice - big chest / gas mask / radio / shriek"""
+    chest = [(110, 3, 0.7), (230, 4, 0.4)]
+    for i, (f, v) in enumerate([(68, "uh"), (78, "a")], 1):
+        g = voice(0.55, [(0, f), (0.08, f * 1.35), (0.55, f * 0.8)], [(0, v), (0.15, "a"), (0.55, "uh")], 0.62, 0.9, 0.4,
+                  breath=0.3, grit=3.5, sub=0.8, a=0.01, r=0.3, extra=chest)
+        put(f"br_hurt{i}", mix((0, g), (0.02, clang(RNG.uniform(400, 700), 0.3, decay=0.06), 0.15)))
+    for i, (f, v) in enumerate([(105, "a"), (120, "ae")], 1):
+        g = mask(voice(0.45, [(0, f), (0.07, f * 1.4), (0.45, f * 0.8)], [(0, v), (0.45, "uh")], 0.85, 1.0, 0.3, grit=4, a=0.01, r=0.2))
+        put(f"fi_hurt{i}", mix((0, g), (0.35, regulator(0.4, True), 0.35)))
+    for i, (f, v) in enumerate([(125, "a"), (140, "uh")], 1):
+        g = radio(voice(0.4, [(0, f), (0.06, f * 1.35), (0.4, f * 0.85)], [(0, v), (0.4, "er")], 0.9, 1.0, 0.3, grit=4, a=0.01, r=0.15))
+        put(f"ar_hurt{i}", mix((0, squelch(0.06), 0.5), (0.03, g), (0.45, squelch(0.1), 0.4)))
+    for i, (f, v) in enumerate([(950, "ae"), (1150, "i")], 1):
+        put(f"sc_hurt{i}", shriek(0.38, [(0, f), (0.06, f * 1.3), (0.38, f * 0.7)], [(0, v), (0.38, "e")], 2, ring=280, a=0.01, r=0.2, trem=11))
+
+
 def write(outdir):
     os.makedirs(outdir, exist_ok=True)
     for k, x in OUT.items():
@@ -536,7 +555,7 @@ def write(outdir):
 
 
 if __name__ == "__main__":
-    zombies(); brute(); fire(); armor(); screamer(); hits()
+    zombies(); brute(); fire(); armor(); screamer(); hits(); hurts()
     only = os.environ.get("ONLY")                     # e.g. ONLY=hit_  (prefixes, comma separated)
     if only: OUT = {k: v for k, v in OUT.items() if any(k.startswith(p) for p in only.split(","))}
     write(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "../../game/assets/sfx/z"))

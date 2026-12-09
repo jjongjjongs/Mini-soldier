@@ -48,6 +48,8 @@ func _run() -> void:
 		z.player = null; arena.add_child(z)
 		await physics_frame
 		z.set_physics_process(false); z.hp = 99999.0
+		pl.aim_pitch = 0.0
+		for k in 3: await physics_frame
 		var cam := root.get_viewport().get_camera_3d()
 		var f := -cam.global_transform.basis.z
 		var hit_y: float = (Soldier.head_line(z) + 0.15) if c[1] == "head" else Soldier.head_line(z) * 0.6
@@ -59,8 +61,13 @@ func _run() -> void:
 		if c[3] == "frozen": z._frozen_t = 5.0
 		for k in 3: await physics_frame
 		C.ammo = maxi(C.ammo, 10); C.reloading = false
-		S.last_impact = "-"
+		S.last_impact = "-"; S.log_on = true; S.heard.clear()
 		await _press(C)
+		var first: String = S.last_impact
+		if c[0] != "zombie":                                     # keep firing ~3 s: how often does the boss cry out?
+			for k in 12: C.ammo = 10; await _press(C)
+		var hurts: Array = S.heard.filter(func(n): return String(n).contains("hurt"))
+		S.last_impact = first + "  hurt:" + str(hurts)
 		print("%-7s %-5s %-6s %-6s -> %s  hp %d  y %.2f hl %.2f" % [c[0], c[1], "back" if c[2] else "front", c[3], S.last_impact + "  " + _heard(), z.hp, z.global_position.y, Soldier.head_line(z)])
 		if c[0] == "armor" and not c[2]: root.get_viewport().get_texture().get_image().save_png(out + "/armor_front.png")
 		z.queue_free()

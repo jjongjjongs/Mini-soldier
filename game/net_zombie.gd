@@ -101,7 +101,7 @@ func hit(dmg: int, is_head: bool = false, _attacker = null) -> void:
 	dbg_hits += 1
 	if _dead: return
 	_flash = 1.0
-	if _voice: _voice.hurt(self)
+	if _voice and title == "": _voice.hurt(self)         # (a boss's pain comes from the host)
 	Net.z_hit.rpc_id(1, net_id, "hit", [dmg, is_head])
 func burn(t: float, dps: float, _by: Node = null) -> void:
 	if not _dead: Net.z_hit.rpc_id(1, net_id, "burn", [t, dps])
