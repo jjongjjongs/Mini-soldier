@@ -108,6 +108,7 @@ var fp_gun_xf := Transform3D()
 var nade_kind := "frag"           # what the throwing hand holds (좀비 모드 투척 무기)
 var _nade_k := ""
 var pocket_off := Vector3.ZERO     # long guns: shift the shoulder pocket (bulky bodies)
+var elbow_out := 0.0               # bulky Tripo bodies: lift the elbows out to the side so the upper arms clear the vest
 var hand_back := 0.08              # wrist this far behind the grip point (big gloves: less)                 # crowd LOD: retarget every other frame
 # the five concept characters are built in Blender (tools/blender/build_mini_v3.py -- CLASS, rigged by rig_tripo.py OWN),
 # shading baked into vertex colours; only the "Team" material takes the team colour
@@ -137,6 +138,7 @@ func setup(team_color: Color, kit: Color = Color(0, 0, 0, 0)) -> void:
 	gun_k = 1.15                                                                        # chibi bodies: bigger guns
 	pocket_off = Vector3(0.04, 0.0, -0.15 if body != "heavy" else -0.19) if concept else Vector3.ZERO    # thick vest: rifle in front of it
 	hand_back = 0.08                   # measured from the skeleton in _build_gun
+	elbow_out = float(OS.get_environment("ELBOW_OUT")) if OS.get_environment("ELBOW_OUT") != "" else (2.0 if body.ends_with("_tripo") else 0.0)
 	var path: String = BODIES.get(body, "")
 	if lod and body in CLASSES and ResourceLoader.exists(path.replace(".glb", "_lod.glb")): path = path.replace(".glb", "_lod.glb")
 	var swat: Node3D = (load(path) as PackedScene).instantiate() if path != "" else SWAT.instantiate()
@@ -926,6 +928,7 @@ func _hand(side: String, contact: Vector3, f_g: Vector3, n_g: Vector3, pad: floa
 	var n := gb * n_g
 	n = (n - f * n.dot(f)).normalized()
 	var wrist := _wrist_of(contact, f_g, n_g, pad)
+	if elbow_out > 0.0 and pole != _axe_pole: pole = Vector3(pole.x * (1.0 + 1.4 * elbow_out), pole.y * (1.0 - 0.7 * elbow_out), pole.z)
 	_ik_hand(side, wrist, pole)
 	var h: int = _arm["Hand." + side]
 	var mi := _tgt.find_bone("Middle2." + side)

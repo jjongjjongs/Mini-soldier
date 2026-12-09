@@ -15,7 +15,7 @@ func _run() -> void:
 	var out := Image.create(4 * 400, 3 * 520, false, Image.FORMAT_RGBA8)
 	var c := Vector3(0, 0.95, 0)
 	for row in 3:
-		for f in 9 + row * 7: s.drive(1.0, true); await process_frame
+		for f in 9 + row * 7: s.drive(float(a[3]) if a.size() > 3 else 1.0, true); await process_frame
 		for col in 4:
 			var ang := deg_to_rad(col * 90.0)
 			cam.position = c + Vector3(sin(ang), 0.1, cos(ang)) * 4.6; cam.look_at(c)
