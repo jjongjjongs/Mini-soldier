@@ -307,7 +307,7 @@ func _card(it: Dictionary) -> Control:
 	elif cat == "body" or cat == "gear":
 		sw.color = Color(0.10, 0.13, 0.16)
 		var sub: String = {"body_rookie": "기본 · 고글 헬멧, 플레이트 캐리어", "body_scout": "전술 모자 · 가벼운 체스트 리그", "body_tech": "무전기 배낭 · 팔 단말기",
-			"body_sniper": "후드 · 마스크 · 길리 스카프", "body_heavy": "중장갑 · 어깨 보호대 · 탄띠"}.get(id, "신형 모델 · 시험 중 (M4 견착 조정 중)" if id.ends_with("_tripo") else "")
+			"body_sniper": "후드 · 마스크 · 길리 스카프", "body_heavy": "중장갑 · 어깨 보호대 · 탄띠"}.get(id, "")
 		var tl := _lbl(sub, 13, MUTED); tl.position = Vector2(8, 20); sw.add_child(tl)
 	elif cat == "counter":
 		sw.color = Color(0.06, 0.06, 0.07)

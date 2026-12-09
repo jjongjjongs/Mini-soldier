@@ -32,13 +32,10 @@ that were made and reported more than once. Follow them on every task.
   `_clear_body` (moves the gun forward or forward-up until clear, picking the spot the arms can still reach).
   Do not let `_fit_reach` pull a gun back into the body; if the arms cannot reach a clear spot, say so.
 - Hands must really hold: check the rig has finger weights (`grep` the weights / count verts per bone). The Tripo
-  scans have the four fingers fused into one lump: per-finger animation tears it, so the finger bones are reset every
-  frame and curled together (`_fuse_fingers`). The body's OWN hands hold the gun - no separate glove models.
-- Tripo bodies take their hold from measured data, not offsets typed by eye: `_dev/holdfit.gd -- <body> <gun>` searches
-  on the real posed mesh (stock seated on the right shoulder, nothing inside the body, both hands reach) and writes
-  `assets/soldier/holds.json`. Guns for these bodies are the SD set (`assets/guns/sd`, tools/blender/sd_gun.py).
-- If the arms are too short to reach a clear hold, lengthen them IN THE MODEL FILE (Tripo-rigged models: tools/blender/arm_len_rigged.py then tripo_rigged.py, in the
-  opened Blender) - never by scaling bones in game code (owner, 2026-12).
+  scans have rigid open hands -> they use the gloved fists (`_make_gloves`, assets/fp/glove_*.glb) placed in each
+  grip's own frame (pistol grip, vertical foregrip, handguard, pistol support hand); the scanned hand is shrunk
+  inside the cuff. Check `_dev/handshot.gd -- <body> <weapons> <out>` (NOBODY=1 for gun + gloves only).
+- Handguns are sized to the fist that holds them (a pistol ~1.5 fists long, GLOVE_GUN); never a tiny pistol in a big glove.
 - Real holds to copy (photos / well-made TPS games): bladed stance (torso ~35 deg), stock in the shoulder pocket ON the
   chest surface, gun at chest-chin height for big-headed bodies, strong hand high on the grip, support hand
   wrapping the foregrip / handguard (thumb forward), elbows out of the torso.

@@ -22,7 +22,7 @@ func _run() -> void:
 	lo.queue_free()
 	var shop = load("res://shop_screen.gd").new(); m.add_child(shop)
 	for i in 10: await process_frame
-	shop._cat = OS.get_environment("SHOPCAT") if OS.get_environment("SHOPCAT") != "" else "skin"; shop._sel = Profile.equipped(shop._cat); shop._refresh()
+	shop._cat = "skin"; shop._sel = Profile.equipped("skin"); shop._refresh()
 	await _shot("shop")
 	shop.queue_free()
 	var C = root.get_node("Controls")

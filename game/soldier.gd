@@ -310,7 +310,6 @@ func _process(dt: float) -> void:
 				_ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 			_ap.advance(dt)
 	_retarget()
-	if fused_fingers: _fuse_fingers()
 	if _windup:
 		_apply_windup()
 	if hang:
@@ -575,29 +574,6 @@ var _kick := 0.0               # recoil 1 -> 0
 var _arm := {}                 # bone indices
 var _gun_s := Transform3D.IDENTITY   # gun transform in soldier space (this frame)
 
-## SD guns: re-proportioned for the short-armed scanned bodies (tools/blender/sd_gun.py; layout from tools/hold_solve.py):
-## butt -> grip 0.19 m, grip -> foregrip 0.15 m. "len" is the real length (no LONG_SCALE / gun_k).
-static var SD_WEAPONS := {}        # assets/guns/sd/guns.json (written by sd_gun.py: length + measured butt / grip / fore anchors)
-## measured holds (assets/soldier/holds.json, written by tools/hold_solve.py from the body surface + the gun's points):
-## body -> gun -> {twist (deg, bladed stance), off (butt - right shoulder, soldier axes), arm (arm length factor needed)}
-static var _holds_db := {}
-var _hold := {}
-static func hold_of(b: String, gun: String) -> Dictionary:
-	if _holds_db.is_empty():
-		var f := FileAccess.open("res://assets/soldier/holds.json", FileAccess.READ)
-		_holds_db = JSON.parse_string(f.get_as_text()) if f else {"-": {}}
-		var f2 := FileAccess.open("res://assets/guns/sd/guns.json", FileAccess.READ)
-		if f2: SD_WEAPONS = JSON.parse_string(f2.get_as_text())
-	return (_holds_db.get(b, {}) as Dictionary).get(gun, {})
-
-## scanned gloves: the four fingers are one fused lump (their chains share one knuckle line), so they must always bend
-## together - the clips give every finger its own angle and would tear the lump apart. Rest pose after retargeting;
-## the grip (`_hand`) then curls all four by the same angle.
-var fused_fingers := false
-var _finger_bones := PackedInt32Array()
-func _fuse_fingers() -> void:
-	for b in _finger_bones: _tgt.set_bone_pose_rotation(b, _tgt.get_bone_rest(b).basis.get_rotation_quaternion())
-
 func _build_gun() -> void:
 	_gun = Node3D.new(); add_child(_gun); _gun.top_level = true
 	for b in ["UpperArm.R", "LowerArm.R", "Hand.R", "UpperArm.L", "LowerArm.L", "Hand.L", "Middle2.R", "Middle2.L", "Torso", "Neck"]:
@@ -605,25 +581,16 @@ func _build_gun() -> void:
 	# palm centre = halfway from the wrist to the knuckles: put THAT on the grip, whatever the hand size
 	var hb: int = _arm["Hand.R"]; var mk: int = _arm["Middle2.R"]
 	if hb >= 0 and mk >= 0: hand_back = 0.5 * _bone_s(hb).distance_to(_bone_s(mk))
-	fused_fingers = body.ends_with("_tripo")
-	if fused_fingers:
-		for i in _tgt.get_bone_count():
-			var bn := _tgt.get_bone_name(i)
-			for fn in ["Thumb", "Index", "Middle", "Ring", "Pinky"]:
-				if bn.begins_with(fn): _finger_bones.append(i)
+	if body.ends_with("_tripo"): _build_body_map()      # (preview bodies only until it is verified on the shop bodies)
 	set_weapon("m4")
 
 func set_weapon(id: String) -> void:
 	if id == weapon or wdef(id).is_empty(): return
 	weapon = id
 	_wdef = wdef(id)
-	_hold = hold_of(body, id)
-	var sd_gun := not _hold.is_empty() and SD_WEAPONS.has(id)
-	if sd_gun: _wdef = SD_WEAPONS[id]
-	else: _hold = {}
 	fp_shift = Vector3.ZERO
 	if _wmodel: _wmodel.queue_free()
-	var m: Node3D = (load("res://assets/guns/sd/%s.glb" % id) as PackedScene).instantiate() if sd_gun else GunKit.model(id)
+	var m: Node3D = GunKit.model(id)
 	var a := _model_aabb(m)
 	var L: float = _len()
 	var sc: float = L / maxf(a.size.x, 0.001)
@@ -666,7 +633,6 @@ const HAND_K := {"pistol": 2.2, "revolver": 2.8, "knife": 3.2, "nailgun": 3.4, "
 const FP_HAND_GUN := 1.45
 func _len() -> float:
 	if HAND_K.has(weapon): return float(HAND_K[weapon]) * hand_back * 2.0 * (FP_HAND_GUN if fp_gun and _wdef.get("kind", "") == "pistol" else 1.0) * (BIG_HAND_GUN if body.ends_with("_tripo") and _wdef.get("kind", "") == "pistol" else 1.0)
-	if _wdef.has("sd"): return float(_wdef["len"])
 	return float(_wdef["len"]) * (LONG_SCALE if _wdef["kind"] == "long" else 1.0) * gun_k
 
 func _model_aabb(root: Node3D) -> AABB:
@@ -696,6 +662,7 @@ func _update_gun() -> void:
 	if show:
 		_pose_weapon()
 		_gun.global_transform = global_transform * _gun_s
+	if not _gloves.is_empty(): _update_gloves(show)
 	var hw: Vector3 = global_transform * _bone_s(_arm["Hand.R"])
 	if _nade == null or _nade_k != nade_kind:
 		if _nade: _nade.queue_free()
@@ -713,10 +680,8 @@ func _pose_weapon() -> void:
 		return
 	if kind == "long":
 		# bladed stance: turn the torso, keep the head facing the target
-		var tw_now: float = float(_hold.get("twist", twist)) * (-1.0 if not _hold.is_empty() else 1.0)
-		if not _hold.is_empty(): _turn_bone(_tgt.find_bone("Abdomen"), tw_now * 0.4)
-		_turn_bone(_arm["Torso"], tw_now * (0.6 if not _hold.is_empty() else 1.0))
-		_turn_bone(_arm["Neck"], -tw_now * 0.8)
+		_turn_bone(_arm["Torso"], twist)
+		_turn_bone(_arm["Neck"], -twist * 0.8)
 	elif kind == "axe":
 		# the swing comes from the hips: torso coils right for the wind-up and unwinds left through the hit
 		var tw := float(_axe_pose(1.0 - _kick if _kick > 0.0 else 0.0)[2])
@@ -735,9 +700,6 @@ func _pose_weapon() -> void:
 			var hp: Array = _wdef["hip"]
 			pitch = deg_to_rad(lerpf(-12.0, -4.0, k) + 3.0 * _kick)
 			pocket = sh_r + Vector3(-0.08, -float(hp[0]), -float(hp[1]) - 0.05 * _kick) + pocket_off
-		if not _hold.is_empty():               # measured hold: the butt on the body surface in front of the right shoulder
-			var ho: Array = _hold["off"]
-			pocket = sh_r + Vector3(float(ho[0]), float(ho[1]), float(ho[2])) + Vector3(0, 0, 0.03 * _kick)
 		var basis := Basis(Vector3.RIGHT, pitch)
 		_gun_s = Transform3D(basis, pocket - basis * _anchor("butt"))
 	elif kind == "pistol":
@@ -866,7 +828,6 @@ var fp_shift := Vector3.ZERO      # first person: how far the body must move tow
 func _fit_reach(targets: Array) -> void:
 	var back := _gun_s.basis.z.normalized()           # gun +Z = toward the butt / shooter
 	var o0 := _gun_s.origin
-	if not _hold.is_empty() and not fp_gun: return        # a solved hold: the gun stays where it was measured to fit
 	_fit_loop(targets, back)
 	if not fp_gun: _clear_body()          # last: a solid body wins over reach (arms stretch rather than the gun sinking in)
 	if fp_gun:                                        # the gun is fixed on screen: move the arms instead
@@ -921,8 +882,7 @@ func _place_hands(kind: String, sh_l: Vector3) -> void:
 		_hand("L", _gun_s.affine_inverse() * (sh_l + Vector3(rl * 0.22, -rl * 0.22, -rl * 0.62 + pocket_off.z)), Vector3(0.15, 1.0, -0.25), Vector3(0.35, 0.1, -1), 0.0, 18.0, Vector3(-0.6, -1.0, 0.0))
 
 ## first-person arms: keep only the triangles skinned to the arm / hand bones (any body)
-const ARM_BONES := ["Shoulder", "UpperArm", "LowerArm", "Hand", "Thumb", "Index", "Middle", "Ring", "Pinky",
-	"L_ForearmTwist", "R_ForearmTwist", "L_UpperarmTwist", "R_UpperarmTwist", "L_ElbowShare", "R_ElbowShare"]      # (+ the twist / share bones of Tripo's own rig)
+const ARM_BONES := ["Shoulder", "UpperArm", "LowerArm", "Hand", "Thumb", "Index", "Middle", "Ring", "Pinky"]
 func arms_only() -> void:
 	for mi in find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
@@ -976,9 +936,10 @@ func _hand(side: String, contact: Vector3, f_g: Vector3, n_g: Vector3, pad: floa
 	var n := gb * n_g
 	n = (n - f * n.dot(f)).normalized()
 	var wrist := _wrist_of(contact, f_g, n_g, pad)
-	if _hold.has("pole_" + side.to_lower()):            # measured hold: the elbow direction that keeps the upper arm off the gun
-		var hp: Array = _hold["pole_" + side.to_lower()]; pole = Vector3(float(hp[0]), float(hp[1]), float(hp[2]))
-	elif elbow_out > 0.0 and pole != _axe_pole: pole = Vector3(pole.x * (1.0 + 1.4 * elbow_out), pole.y * (1.0 - 0.7 * elbow_out), pole.z)
+	if elbow_out > 0.0 and pole != _axe_pole: pole = Vector3(pole.x * (1.0 + 1.4 * elbow_out), pole.y * (1.0 - 0.7 * elbow_out), pole.z)
+	if not _gloves.is_empty() and _glove_on_gun(side, contact):
+		_ik_hand(side, _glove_xf[side] * _glove_w[side], pole)
+		return
 	_ik_hand(side, wrist, pole)
 	var h: int = _arm["Hand." + side]
 	var mi := _tgt.find_bone("Middle2." + side)
@@ -1369,4 +1330,78 @@ func _pen(frames: Array, o: Vector3) -> float:
 			if q.z > front and q.z < span.y + CLEAR_GAP: worst = maxf(worst, q.z - front)
 	return worst
 
+# ---------------------------------------------------------------- gloved fists (bodies whose scanned hands are open)
+# The Tripo bodies' hands are one rigid open lump (no finger weights), so they can never close round a grip.
+# Like shooters do with weapon hand sockets, a gloved fist modelled around a grip cylinder (assets/fp/glove_*.glb,
+# tools/blender/build_fp_gloves.py) is put on each grip / handguard with the grip's own frame, the arm reaches
+# for the glove's cuff, and the scanned hand is shrunk away inside the cuff.
+# glove design frame (after FIX): +Y along the held cylinder (thumb end), -Z = front of the fist, palm faces -X
+# (right glove) / +X (left, a mirror).
+const GLOVE_FIX := Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0))
+const GLOVE_COL := Color(0.16, 0.16, 0.17)
 const BIG_HAND_GUN := 1.35         # chunky scanned gloves: handguns drawn bigger so the fist does not swallow them
+var _gloves := {}                    # side -> Node3D
+var _glove_w := {}                   # side -> cuff point (glove frame, scaled)
+var _glove_xf := {"R": Transform3D(), "L": Transform3D()}   # side -> glove frame (soldier space), this frame
+var _glove_set := {"R": false, "L": false}
+var glove_k := 1.0                   # glove size (x the measured hand)
+
+func _make_gloves() -> void:
+	glove_k = float(OS.get_environment("GS")) if OS.get_environment("GS") != "" else 0.55
+	var sz := hand_back * 2.0 / 0.07 * glove_k          # the design fist: ~0.07 from cuff to knuckles
+	for side in ["R", "L"]:
+		var file := "l" if side == "R" else "r"           # (the exported files came out mirrored, see viewmodel.gd)
+		var g: Node3D = (load("res://assets/fp/glove_%s.glb" % file) as PackedScene).instantiate()
+		var root := Node3D.new(); root.top_level = true; add_child(root); root.add_child(g)
+		g.transform = Transform3D(GLOVE_FIX * sz, Vector3.ZERO)
+		var gm := StandardMaterial3D.new(); gm.albedo_color = GLOVE_COL; gm.roughness = 0.75; gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		for mi in g.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).material_override = gm
+		var w := g.find_child("Wrist", true, false) as Node3D
+		_glove_w[side] = (GLOVE_FIX * w.position) * sz if w else Vector3(0.06, -0.08, 0.05) * sz
+		_gloves[side] = root
+
+## the glove frame for a hand on the current weapon (gun space -> soldier space); false = no gun hold for it
+func _glove_on_gun(side: String, contact: Vector3) -> bool:
+	var kind: String = _wdef.get("kind", "")
+	var gb := _gun_s.basis.orthonormalized()
+	var axis: Vector3; var n: Vector3; var c := contact
+	var hw := hand_back * 2.0
+	if kind == "long":
+		if side == "R" or bool(_wdef.get("vfore", false)):
+			axis = Vector3(0, 0.96, -0.28) if side == "R" else Vector3(0, 1, -0.08)     # pistol grip rakes back, foregrip ~upright
+			n = Vector3(-1, 0, 0) if side == "R" else Vector3(1, 0, 0)                  # palm on the grip's side (right / left)
+		else:                                                                           # handguard: palm up-right under it, thumb forward
+			axis = Vector3(0, 0.15, -1)
+			n = Vector3(0.55, 0.85, 0)
+	elif kind == "pistol":
+		axis = Vector3(0, 0.97, -0.22)
+		n = Vector3(-1, 0, 0) if side == "R" else Vector3(1, 0, 0)
+		if side == "L": c = _anchor("grip") + Vector3(-hw * 0.55, -hw * 0.12, -hw * 0.18)   # support fist beside the strong one, a little forward
+	else:
+		return false
+	axis = (gb * axis).normalized(); n = gb * n
+	n = (n - axis * n.dot(axis)).normalized()
+	var x := -n if side == "R" else n                  # glove +X = back of the right hand / palm of the left
+	_glove_xf[side] = Transform3D(Basis(x, axis, x.cross(axis)), _gun_s * c)
+	_glove_set[side] = true
+	return true
+
+func _update_gloves(holding: bool) -> void:
+	for side in ["R", "L"]:
+		var h: int = _arm["Hand." + side]
+		var g: Node3D = _gloves[side]
+		g.visible = visible and not _dead or holding
+		if h < 0: continue
+		_tgt.set_bone_pose_scale(h, Vector3.ONE * 0.05)          # the scanned open hand: shrunk inside the cuff
+		if not (holding and _glove_set[side]):
+			# no grip (throwing, a knife, dead): the fist follows the hand bone, cuff on the wrist
+			var hb := _rel(_tgt) * _tgt.get_bone_global_pose(h)
+			var bb := hb.basis.orthonormalized()
+			var x: Vector3 = bb * Vector3(0, 1, 0); var ax: Vector3 = bb * Vector3(0, 0, 1)
+			ax = (ax - x * ax.dot(x)).normalized()
+			var t := Transform3D(Basis(x, ax, x.cross(ax)), Vector3.ZERO)
+			t.origin = hb.origin - t.basis * (_glove_w[side] as Vector3)
+			_glove_xf[side] = t
+		g.global_transform = global_transform * (_glove_xf[side] as Transform3D)
+		_glove_set[side] = false
