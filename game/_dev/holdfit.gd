@@ -20,6 +20,7 @@ func _run() -> void:
 	var L: float = s._len()
 	var poles := [[0.8, -1.0, 0.2], [1.0, -0.3, 0.2], [1.0, 0.5, 0.1]]
 	var best := {}; var best_sc := INF; var cands := []; var tried := 0; var min_n := 9999
+	var maxn := int(OS.get_environment("MAXN")) if OS.get_environment("MAXN") != "" else 2     # gun points allowed inside the body (optic rim under a hood brim etc.)
 	for tw in twists:
 		for xi in range(-4, 3):
 			for yi in range(-3, 6):          # also below shoulder height: big heads / chin guards leave no room at the top
@@ -32,7 +33,7 @@ func _run() -> void:
 						var r: Array = await _inside_n(s, w, L)
 						tried += 1
 						min_n = mini(min_n, r[0])
-						if r[0] > 2: continue
+						if r[0] > maxn: continue
 						if not r[1]: break                     # clear but nothing behind the butt: not on the shoulder, try another spot
 						# arm needed: wrist targets vs the measured arm (unscaled)
 						var need := 0.0
@@ -56,7 +57,7 @@ func _run() -> void:
 		for f in 70: s.drive(0.0, true); await process_frame
 		var r2: Array = await _inside_n(s, w, L)
 		print("  verify ", c[0], " ", c[1]["twist"], " ", c[1]["off"], " -> inside ", r2[0], " seated ", r2[1])
-		if r2[0] <= 2 and r2[1]: best = c[1]; break
+		if r2[0] <= maxn and r2[1]: best = c[1]; break
 	print("HOLDFIT %s %s tried %d (fewest points inside %d) -> %s" % [body, gun, tried, min_n, best])
 	if not best.is_empty():
 		var path := ProjectSettings.globalize_path("res://assets/soldier/holds.json")
