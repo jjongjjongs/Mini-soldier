@@ -232,6 +232,12 @@ func _rows(w: Dictionary, cur: Dictionary) -> Array:
 		return [["데미지", int(w["bars"][0]), ("%d (뒤 %d)" % [d0, bk]) if bk != d0 else ("%d · %d마리까지" % [d0, int(w.get("hits", 1))]), ["", FG], false],
 			["공격 속도", int(w["bars"][1]), "%.1f초" % float(w["interval"]), ["", FG], false],
 			["사거리", int(float(w["range"]) * 1.2), "%.1fm" % float(w["range"]), ["", FG], false], ["무게", 0, "이동 %+d%%" % roundi((float(w["speed"]) - 1.0) * 100.0), ["", FG], true]]
+	if w.get("medic", false):                  # 메디 펄스: heal / radius / charges instead of gun numbers
+		return [["회복량", int(w["dmg"][0]) / 6, "+%d · 나와 팀원" % int(w["dmg"][0]), ["", FG], false],
+			["회복 범위", int(w["area"]), "%.0fm" % float(w["area"]), ["", FG], false],
+			["충전", int(w["mag"]) * 2, "%d칸 · 1칸 %.0f초" % [int(w["mag"]), float(w["recharge"])], ["", FG], false],
+			["좀비 밀치기", 4, "%.0fm (피해 없음)" % float(w.get("push", 2.0)), ["", FG], false],
+			["무게", 0, "이동 %+d%%" % roundi((float(w["speed"]) - 1.0) * 100.0), ["", FG], true]]
 	var out := []
 	var dmg_txt := "%d–%d" % [w["dmg"][0], w["dmg"][1]]
 	if w.has("pellets"): dmg_txt = "%d×%d발" % [w["dmg"][0], w["pellets"]]

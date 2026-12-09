@@ -111,6 +111,7 @@ func on_player_event(_id: int, kind: String, a: Array) -> void:
 	match kind:
 		"nade": NetFx.play_world(main, ["nade", a[0], a[1], a[2] if a.size() > 2 else "frag"])
 		"lob": NetFx.play_world(main, ["lob", a[0], a[1], a[2]])
+		"medic": MediPulse.apply(main, a[0], int(a[1]), bool(a[2]))        # a teammate's (or an AI's) heal pulse
 
 ## zombies on the host hit this phone's player
 func on_damage(dmg: int, shove: Vector3) -> void:
@@ -192,6 +193,12 @@ func player_fell() -> void:
 	player.alive = false
 	if player._soldier: player._soldier.set_dead(true)
 	Sfx.play("die")
+
+## 메디 펄스 Lv5: a pulse got me up
+func revive_me(hp: int) -> void:
+	if not downed: return
+	downed = false; player.alive = true; Controls.hp = clampi(hp, 1, Controls.hp_max); player.invuln_t = 1.5; _revive = 0.0
+	if player._soldier: player._soldier.set_dead(false)
 
 func _downed_tick(dt: float) -> void:
 	if not is_instance_valid(player): return

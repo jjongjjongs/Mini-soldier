@@ -58,6 +58,8 @@ func _ready() -> void:
 	_agent = NavigationAgent3D.new(); _agent.path_desired_distance = 0.6; _agent.target_desired_distance = 1.0; add_child(_agent)
 	_ammo = _mag()
 	_hp_max_seen = Controls.hp_max; hp = Controls.hp_max
+	if Profile.owns("zw_medic"):                  # the host bought the 메디 펄스: the AI mates carry one too (host's level)
+		med_lv = Profile.wlevel("medic"); med_n = int(MediPulse.stats(med_lv)["mag"])
 
 ## the host's 강화 상점 levels, applied to this bot too
 func _mag() -> int: return int(Weapons.get_w(wid)["mag"]) + Controls.mag_bonus
@@ -68,7 +70,7 @@ func _sync_upgrades() -> void:
 
 func take_damage(dmg: int) -> void:
 	if not alive: return
-	hp -= dmg
+	hp -= MediPulse.guarded(self, dmg)
 	if hp <= 0:
 		hp = 0; alive = false; downed = true; _bleed = 30.0; _revive = 0.0
 		_body.set_dead(true); _firing = false
@@ -94,6 +96,7 @@ func _physics_process(dt: float) -> void:
 			downed = false; dead = true
 		velocity.x = 0.0; velocity.z = 0.0; move_and_slide(); return
 	_sync_upgrades()
+	_medic_ai(dt)
 	if shove.length() > 0.01:
 		velocity.x = shove.x; velocity.z = shove.z; shove = shove.move_toward(Vector3.ZERO, dt * 18.0)
 		move_and_slide(); return
@@ -104,6 +107,46 @@ func _physics_process(dt: float) -> void:
 		if nt != _target: _target = nt; _react = float(REACT.get(diff, 0.45))
 	_fight(dt)
 	_move(dt)
+
+## 메디 펄스 (when the host owns it): charges come back like the player's; the bot pulses when two of the squad
+## nearby are hurt (60 or less), anyone nearby is low (35 or less), or (Lv5) a downed mate is in range
+var med_lv := -1
+var med_n := 0
+var _med_t := 0.0
+var _med_look := 0.0
+var _med_rev_wave := -1
+func _medic_ai(dt: float) -> void:
+	if med_lv < 0 or Net.game == null: return
+	var w := MediPulse.stats(med_lv)
+	if med_n < int(w["mag"]):
+		_med_t += dt
+		if _med_t >= float(w["recharge"]): _med_t = 0.0; med_n += 1
+	_med_look -= dt
+	if _med_look > 0.0 or med_n <= 0: return
+	_med_look = 0.5
+	var R := float(w["area"]) * 0.85
+	var low := 0; var crit := false
+	for t in Net.game.targets():
+		if MediPulse._flat((t as Node3D).global_position, global_position) > R: continue
+		var h := 100.0 * float(_hp_of(t)) / float(maxi(1, Controls.hp_max))
+		if h <= 60.0: low += 1
+		if h <= 35.0: crit = true
+	var rev := int(w.get("revive", 0)) > 0 and _med_rev_wave != Controls.wave and not MediPulse._downed_near(global_position, w).is_empty()
+	if low < 2 and not crit and not rev: return
+	med_n -= 1
+	if med_n < int(w["mag"]) and _med_t <= 0.0: _med_t = 0.0
+	if rev: _med_rev_wave = Controls.wave
+	Net.p_event.rpc("medic", [global_position, med_lv, rev])
+	MediPulse.apply(get_tree().current_scene, global_position, med_lv, rev)
+func _hp_of(t: Node) -> int:
+	if t is PlayerBody: return Controls.hp
+	if t is RemotePlayer: return (t as RemotePlayer).hp
+	if t is CoopBot: return (t as CoopBot).hp
+	return 100
+## 메디 펄스 Lv5: back up where it lies
+func get_up(h: int) -> void:
+	if not downed: return
+	downed = false; alive = true; hp = clampi(h, 1, Controls.hp_max); _revive = 0.0; _body.set_dead(false)
 
 ## the players / AI who are up (for following and reviving)
 func _squad() -> Array:

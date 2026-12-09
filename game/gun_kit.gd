@@ -87,7 +87,9 @@ static func spec(id: String) -> Dictionary:
 static func model(id: String) -> Node3D:
 	if not is_custom(id) or def_of(id).is_empty():
 		var wid := id if ResourceLoader.exists("res://assets/guns/%s.glb" % id) else "m4"
-		return (load("res://assets/guns/%s.glb" % wid) as PackedScene).instantiate()
+		var g: Node3D = (load("res://assets/guns/%s.glb" % wid) as PackedScene).instantiate()
+		if wid == "medic": MediPulse.dress(g, Profile.wlevel("medic"))         # 3 / 4 capsules, gold at Lv5 (my level)
+		return g
 	return build(def_of(id))
 
 static func build(d: Dictionary) -> Node3D:

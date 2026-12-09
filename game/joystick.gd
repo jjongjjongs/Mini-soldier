@@ -50,7 +50,7 @@ func _process(_dt: float) -> void:
 	# redraw when state changes outside of touch events (throw consumed by the
 	# player, grenade count, crouch toggled) or while the cancel zone is live
 	var st := "%s|%d|%s|%s|%s|%s|%s|%s|%s" % [Controls.nade_aiming, Controls.grenades, Controls.crouched, Controls.nade_over_cancel,
-		Controls.slot, Controls.slot_ammo, Controls.reloading, Controls.scoped, Controls.swapping] + Controls.act_label
+		Controls.slot, Controls.slot_ammo, Controls.reloading, Controls.scoped, Controls.swapping] + Controls.act_label + str(ceili(Controls.medic_left))
 	if st != _last_state or Controls.nade_aiming or Controls.act_label != "":
 		_last_state = st
 		queue_redraw()
@@ -239,10 +239,13 @@ func _draw() -> void:
 		_draw_btn(L["jump"]["c"], float(L["jump"]["r"]), "점프", _active("jump"), Color(0.55, 0.85, 1.0), 36)
 		_draw_btn(L["crouch"]["c"], float(L["crouch"]["r"]), "서기" if Controls.crouched else "앉기", Controls.crouched or _active("crouch"), Color(0.56, 0.76, 1.0), 28)
 		return
-	_draw_btn(L["fire"]["c"], float(L["fire"]["r"]), ("찌르기" if Controls.weapon_id == "knife" else "베기") if melee else "사격", _active("fire"), Color(1.0, 0.36, 0.22))
+	if Controls.weapon_id == "medic":            # 메디 펄스: the fire button heals (dim while no charge is left)
+		_draw_btn(L["fire"]["c"], float(L["fire"]["r"]), "치료", _active("fire"), Color(0.25, 0.9, 0.5) if Controls.ammo > 0 else Color(0.45, 0.5, 0.48))
+	else:
+		_draw_btn(L["fire"]["c"], float(L["fire"]["r"]), ("찌르기" if Controls.weapon_id == "knife" else "베기") if melee else "사격", _active("fire"), Color(1.0, 0.36, 0.22))
 	_draw_btn(L["jump"]["c"], float(L["jump"]["r"]), "점프", _active("jump"), Color(0.8, 0.85, 0.9))
 	_draw_btn(L["reload"]["c"], float(L["reload"]["r"]), "장전", _active("reload"),
-		Color(0.45, 0.48, 0.52) if melee else Color(0.8, 0.85, 0.9))
+		Color(0.45, 0.48, 0.52) if melee or Controls.weapon_id == "medic" else Color(0.8, 0.85, 0.9))
 	if has_scope():
 		_draw_btn(L["scope"]["c"], float(L["scope"]["r"]), "조준경", Controls.scoped, Color(0.21, 0.83, 0.61), 24)
 	_draw_chip()
@@ -308,6 +311,9 @@ func _draw_chip() -> void:
 		var am := "—"
 		if not w.get("melee", false):
 			am = "%d / %d" % [int(Controls.slot_ammo[i]), int(Controls.slot_mag[i])]
+			if id == "medic":                    # charges as pips + seconds to the next one
+				var n := int(Controls.slot_ammo[i]); var m := int(Controls.slot_mag[i])
+				am = "●".repeat(n) + "○".repeat(maxi(0, m - n)) + ("  %d초" % ceili(Controls.medic_left) if Controls.medic_left > 0.0 else "")
 			if on and Controls.reloading: am = "재장전…"
 		if on and Controls.swapping: am = "교체 중…"
 		draw_string(_font, Vector2(x, r.position.y + 76.0), am, HORIZONTAL_ALIGNMENT_LEFT, -1, 18,

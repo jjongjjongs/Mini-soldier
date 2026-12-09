@@ -12,7 +12,7 @@ class_name Weapons
 const ORDER_PRIMARY := ["ak", "m4", "burst", "mp5", "smg", "shotgun", "dmr", "sniper", "rpk"]
 const ORDER_SECONDARY := ["pistol", "mpistol", "revolver", "hpistol"]
 const ORDER_MELEE := ["knife", "machete"]
-const ORDER_ZOMBIE := ["dbarrel", "flamer", "xbow", "harpoon", "tesla", "minigun", "cryo", "glauncher", "nailgun", "axe", "chainsaw"]       # shop items "zw_<id>", wave survival only
+const ORDER_ZOMBIE := ["dbarrel", "flamer", "xbow", "harpoon", "tesla", "minigun", "cryo", "glauncher", "nailgun", "medic", "axe", "chainsaw"]       # shop items "zw_<id>", wave survival only
 const SLOT_NAMES := ["주무기", "보조", "근접"]
 
 const W := {
@@ -73,6 +73,11 @@ const W := {
 	"nailgun": {"name": "네일건", "cls": "특수", "slot": 1, "zombie": true, "nail": true, "pierce": 2, "dmg": [16, 20], "rpm": 540, "auto": true,
 		"mag": 40, "reload": 2.0, "spread": [1.2, 3.5], "bloom": 0.35, "kick": 0.5, "speed": 1.0,
 		"desc": "빠른 연사. 못이 좀비 2마리까지 관통하고 몸에 박힘.", "bars": [4, 9, 6, 2, 1, 7]},
+	# 메디 펄스: no bullets - "dmg" is the heal, "mag" the charges (one back every "recharge" s, no reload), "area" the
+	# radius; it shoves zombies back ("push" m) without hurting them (MediPulse)
+	"medic": {"name": "메디 펄스", "cls": "회복", "slot": 1, "zombie": true, "medic": true, "dmg": [35, 35], "rpm": 75, "auto": false,
+		"mag": 3, "reload": 0.0, "recharge": 15.0, "area": 6.0, "push": 2.0, "spread": [0.0, 0.0], "bloom": 0.0, "kick": 0.0, "speed": 1.0,
+		"desc": "누르면 초록 파동: 반경 6m 안의 나와 팀원 체력 +35, 가까운 좀비는 뒤로 밀려남. 충전 3칸 (15초마다 1칸).", "bars": [0, 2, 10, 0, 1, 3]},
 	"xbow": {"name": "폭발 석궁", "cls": "특수", "slot": 0, "zombie": true, "bolt": true, "dmg": [140, 140], "rpm": 60, "auto": false,
 		"mag": 3, "reload": 1.4, "spread": [0.4, 1.0], "bloom": 0.0, "kick": 1.5, "speed": 0.95, "radius": 3.0,
 		"desc": "3발. 박힌 뒤 0.5초 후 폭발. 반경 3m 안 모두 140 피해 + 날려버림.", "bars": [10, 1, 9, 3, 5, 0]},
@@ -115,6 +120,8 @@ const UPG_COST := [0.3, 0.45, 0.65, 0.9, 1.2]        # x the weapon's price, for
 const UPG := {
 	"harpoon":   {2: {"reload": 1.8}, 3: {"pierce": 3}, 4: {"mag": 8}, 5: {"pierce": 4, "pin": 2.5}},
 	"axe":       {2: {"interval": 0.72}, 3: {"hits": 3}, 4: {"interval": 0.65}, 5: {"range": 3.0}},
+	"medic":     {1: {"dmg": [40, 40]}, 2: {"area": 7.0, "recharge": 13.0}, 3: {"dmg": [50, 50], "guard": 0.2},
+		4: {"mag": 4, "area": 8.0, "recharge": 11.0}, 5: {"dmg": [60, 60], "area": 9.0, "recharge": 10.0, "revive": 1}},
 	"nailgun":   {2: {"reload": 1.7}, 3: {"pierce": 3}, 4: {"mag": 50}, 5: {"mag": 60}},
 	"dbarrel":   {2: {"reload": 1.9}, 3: {"pellets": 12}, 4: {"reload": 1.6}, 5: {"knock": 1.65}},
 	"chainsaw":  {2: {"speed": 0.95}, 3: {"hits": 5}, 4: {"speed": 1.0}, 5: {"slow": 2.0}},
@@ -135,7 +142,7 @@ static func leveled(id: String, lv: int) -> Dictionary:
 	d["dmg"] = [_rk(b["dmg"][0], k), _rk(b["dmg"][1], k)]
 	if b.has("back"): d["back"] = _rk(b["back"], k)
 	var u: Dictionary = UPG.get(id, {})
-	for L in range(2, lv + 1):
+	for L in range(1, lv + 1):                        # (only the 메디 펄스 has a level-1 entry)
 		for key2 in u.get(L, {}): d[key2] = u[L][key2]
 	d["lv"] = lv
 	_lv_cache[key] = d
@@ -149,11 +156,14 @@ static func _rk(v, k: float):
 const UPG_LABEL := {"interval": ["휘두르기", "%.2f초"], "hits": ["한 번에", "%d마리"], "range": ["사거리", "%.1fm"], "reload": ["재장전", "%.1f초"],
 	"pierce": ["관통", "%d마리"], "mag": ["탄창", "%d"], "pellets": ["펠릿", "%d개"], "knock": ["넉백", "%.2f"], "speed": ["이동 속도", "%d%%"],
 	"slow": ["갈린 좀비 감속", "%.0f초"], "radius": ["폭발 반경", "%.1fm"], "freeze": ["얼리는 시간", "%.1f초"], "frozen_mult": ["언 좀비 피해", "x%.0f"],
-	"spin": ["총열 회전", "%.1f초"], "pin": ["묶어두기", "%.1f초"], "chain": ["연쇄", "%d마리"], "stun": ["감전", "%.1f초"], "burn": ["화상", "%s"]}
+	"spin": ["총열 회전", "%.1f초"], "pin": ["묶어두기", "%.1f초"], "chain": ["연쇄", "%d마리"], "stun": ["감전", "%.1f초"], "burn": ["화상", "%s"],
+	"area": ["회복 범위", "%.0fm"], "recharge": ["1칸 충전", "%.0f초"], "guard": ["회복 후 3초 받는 피해", "%s"], "revive": ["쓰러진 팀원 일으키기", "%s"]}
 static func _fmt(key: String, v) -> String:
 	if key == "burn": return "%.0f초 · 초당 %.0f" % [float(v[0]), float(v[1])]
 	if key == "speed": return UPG_LABEL[key][1] % int(round(float(v) * 100.0))
 	if key == "slow" and float(v) <= 0.0: return "없음"
+	if key == "guard": return "-%d%%" % int(round(float(v) * 100.0)) if float(v) > 0.0 else "없음"
+	if key == "revive": return "웨이브당 1번" if int(v) > 0 else "없음"
 	return UPG_LABEL[key][1] % v
 static func _dmg_txt(w: Dictionary) -> String:
 	var a := float(w["dmg"][0]); var b := float(w["dmg"][1])
@@ -163,8 +173,14 @@ static func upg_lines(id: String, lv: int) -> Array:
 	if lv >= UPG_MAX: return []
 	var cur: Dictionary = W[id] if lv <= 0 else leveled(id, lv)
 	var nxt := leveled(id, lv + 1)
-	var out := ["피해량  %s → %s" % [_dmg_txt(cur), _dmg_txt(nxt)]]
+	var out := ["%s  %s → %s" % ["회복량" if id == "medic" else "피해량", _dmg_txt(cur), _dmg_txt(nxt)]]
+	if id == "medic" and _dmg_txt(cur) == _dmg_txt(nxt): out.clear()
 	for key in UPG.get(id, {}).get(lv + 1, {}):
+		if key == "dmg": continue
+		if key == "mag" and id == "medic":
+			out.append("충전 칸  %d → %d" % [int(cur["mag"]), int(nxt["mag"])]); continue
+		if key in ["guard", "revive"] and not cur.has(key):
+			out.append("%s  없음 → %s" % [UPG_LABEL[key][0], _fmt(key, nxt[key])]); continue
 		var a = cur.get(key, 0.0 if key == "slow" else (1.0 if key == "frozen_mult" else null))
 		if key == "frozen_mult" and a == null: a = 2.0
 		out.append("%s  %s → %s" % [UPG_LABEL[key][0], _fmt(key, a) if a != null else "-", _fmt(key, nxt[key])])

@@ -122,6 +122,7 @@ func _rebuild_preview() -> void:
 		_cam.fov = 30.0; _cam.position = Vector3(0, 10.0, 2.1); _cam.look_at_from_position(_cam.position, Vector3(0, 10.0, 0))
 		var wid2: String = _sel.substr(5) if _sel.begins_with("gold:") else (String(Profile.item(_sel)["tid"]) if zt else (String(Profile.item(_sel)["wid"]) if zw or ctr else (Controls.loadout[0] if Controls.loadout[0] != "knife" and not Weapons.is_zombie(Controls.loadout[0]) else "m4")))
 		var g: Node3D = (load("res://assets/guns/%s.glb" % wid2) as PackedScene).instantiate()
+		if wid2 == "medic": MediPulse.dress(g, Profile.wlevel("medic"))
 		var ab := AABB(); var first := true
 		for mi in g.find_children("*", "MeshInstance3D", true, false):
 			var bx: AABB = (mi as MeshInstance3D).get_aabb(); ab = bx if first else ab.merge(bx); first = false

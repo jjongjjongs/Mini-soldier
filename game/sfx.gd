@@ -36,6 +36,8 @@ func _ready() -> void:
 	_bank["glass"] = _make_glass()
 	_bank["flame"] = _make_flame()
 	_bank["nail"] = _make_nail()
+	_bank["medic"] = _make_medic()                      # 메디 펄스: an airy hiss + a bright two-note chime
+	_bank["medic_ready"] = _make_medic_ready()          # 메디 펄스: a charge is back (soft high blip)
 	_bank["twang"] = _make_twang()
 	_bank["zap"] = _make_zap()
 	_bank["saw"] = _make_saw()                          # (old one-shot slice, kept for the effect editor / fallbacks)
@@ -217,6 +219,27 @@ func _make_nail() -> AudioStreamWAV:
 		var air := y * exp(-t * 35.0) * (1.0 if t > 0.01 else 0.3)
 		var thud := sin(t * TAU * 180.0) * exp(-t * 60.0)
 		s[i] = snap * 0.8 + air * 0.6 + thud * 0.5
+	return _wav(s)
+
+## 메디 펄스: a short airy "shhk" from the dish, then a clear rising chime (two bell partials)
+func _make_medic() -> AudioStreamWAV:
+	var n := _n(0.9); var s := PackedFloat32Array(); s.resize(n)
+	var y := 0.0; var y2 := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		y += (randf_range(-1.0, 1.0) - y) * 0.75; y2 += (y - y2) * 0.35
+		var hiss := (y - y2) * exp(-t * 14.0) * (minf(t / 0.02, 1.0))
+		var b1 := sin(t * TAU * 1046.5) + 0.35 * sin(t * TAU * 2093.0 * 1.003)
+		var b2 := (sin(t * TAU * 1568.0) + 0.3 * sin(t * TAU * 3136.0)) * (1.0 if t > 0.09 else 0.0)
+		var chime := b1 * exp(-t * 5.0) * 0.32 + b2 * exp(-maxf(t - 0.09, 0.0) * 4.0) * 0.3
+		var whoosh := sin(t * TAU * (220.0 + 380.0 * t)) * exp(-t * 9.0) * 0.18
+		s[i] = hiss * 0.7 + chime + whoosh
+	return _wav(s)
+func _make_medic_ready() -> AudioStreamWAV:
+	var n := _n(0.22); var s := PackedFloat32Array(); s.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		s[i] = (sin(t * TAU * 1760.0) * exp(-t * 18.0) + 0.5 * sin(t * TAU * 2637.0) * exp(-maxf(t - 0.06, 0.0) * 20.0) * (1.0 if t > 0.06 else 0.0)) * 0.35
 	return _wav(s)
 
 ## crossbow: a string's twang - low plucked tone that drops a little, wood knock, quick air

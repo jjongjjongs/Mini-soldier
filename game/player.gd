@@ -76,6 +76,7 @@ func _wid() -> String:
 
 func _mag_of(id: String) -> int:
 	var m := int(Weapons.get_w(id)["mag"])
+	if id == "medic": return m                 # 메디 펄스 charges: not a magazine (no 탄창 upgrade)
 	return m + Controls.mag_bonus if m > 0 else 0
 
 func _equip(slot: int, instant := false) -> void:
@@ -95,6 +96,11 @@ func _sync_hud() -> void:
 		Controls.slot_mag[i] = _mag_of(id)
 	Controls.ammo = int(_ammo.get(_wid(), 0))
 	Controls.ammo_max = _mag_of(_wid())
+	if _wid() == "medic":                                           # a used charge's capsule goes dark
+		if _soldier: MediPulse.charges(_soldier._wmodel, Controls.ammo)
+		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+		var vm = cam.get_node_or_null("ViewModel") if cam else null
+		if vm and vm.get("_gun"): MediPulse.charges(vm._gun, Controls.ammo)
 	if _soldier and _soldier._wmodel and _wid() == "xbow":          # the loaded bolt leaves the bow when fired
 		var bn := _soldier._wmodel.find_child("Bolt", true, false) as Node3D
 		if bn: bn.visible = Controls.ammo > 0
@@ -105,6 +111,7 @@ func hit(dmg: int, _is_head: bool = false, attacker = null) -> void:
 	if attacker != null and team != -1 and "team" in attacker and attacker.team == team:
 		return   # no friendly fire
 	Radar.contact(attacker, self)
+	dmg = MediPulse.guarded(self, dmg)                    # 메디 펄스 Lv3+: a little tougher just after a heal
 	Controls.hp = maxi(0, Controls.hp - dmg)
 	Fx.hurt()
 	Sfx.play("hurt")
@@ -287,10 +294,12 @@ func _physics_process(delta: float) -> void:
 			_ammo[_wid()] = _mag_of(_wid())
 			Controls.reloading = false
 			_sync_hud()
-	elif Controls.consume_reload() and not melee and int(_ammo.get(_wid(), 0)) < _mag_of(_wid()):
+	elif Controls.consume_reload() and not melee and _wid() != "medic" and int(_ammo.get(_wid(), 0)) < _mag_of(_wid()):
 		_start_reload()
-	elif not melee and _mag_of(_wid()) > 0 and int(_ammo.get(_wid(), 0)) <= 0 and _fire_cd <= 0.0 and _swap_t <= 0.0 and alive:
+	elif not melee and _wid() != "medic" and _mag_of(_wid()) > 0 and int(_ammo.get(_wid(), 0)) <= 0 and _fire_cd <= 0.0 and _swap_t <= 0.0 and alive:
 		_start_reload()                        # empty: reload on its own (no extra tap needed)
+
+	_medic_tick(delta)
 
 	# grenade: hold = aim + trajectory preview, release = throw
 	eye_h = lerpf(eye_h, (1.0 if crouched else 1.4) * Soldier.WORLD, minf(1.0, delta * 10.0))
@@ -358,7 +367,7 @@ func _physics_process(delta: float) -> void:
 			if w.has("burst"):
 				_burst_left = int(w["burst"]) - 1
 				if _burst_left <= 0: _fire_cd = float(w["burst_gap"])
-		else:
+		elif _wid() != "medic":                  # (메디 펄스: charges come back on their own)
 			_start_reload()
 	if unscope_after: Controls.scoped = false
 
@@ -395,6 +404,20 @@ func _keep_aim(to_scope: bool) -> void:
 	var t: Vector3 = h["position"] if h else to
 	CamRig.match_aim(self, t, 1.0 if to_scope else 0.0)
 
+## 메디 펄스: one charge back every `recharge` s, whichever weapon is in hand
+var _med_t := 0.0
+func _medic_tick(dt: float) -> void:
+	if not "medic" in Controls.loadout: Controls.medic_left = 0.0; return
+	var mag := _mag_of("medic"); var n := int(_ammo.get("medic", 0))
+	if n >= mag:
+		_med_t = 0.0; Controls.medic_left = 0.0; return
+	var rc := float(Weapons.get_w("medic")["recharge"])
+	_med_t += dt
+	if _med_t >= rc:
+		_med_t = 0.0; _ammo["medic"] = n + 1; n += 1
+		_sync_hud(); Sfx.play("medic_ready", -8.0)
+	Controls.medic_left = maxf(0.0, rc - _med_t) if n < mag else 0.0
+
 func _start_reload() -> void:
 	if Weapons.is_melee(_wid()): return
 	Controls.scoped = false
@@ -421,6 +444,9 @@ func look_dir() -> Vector3:
 func _shoot(w: Dictionary) -> void:
 	_ammo[_wid()] = int(_ammo[_wid()]) - 1
 	_sync_hud()
+	if w.get("medic", false):
+		if _soldier: _soldier.shoot()
+		MediPulse.fire_mine(self, Profile.wlevel("medic")); return
 	if w.get("flame", false):
 		_flame(w); return
 	if w.get("nail", false):

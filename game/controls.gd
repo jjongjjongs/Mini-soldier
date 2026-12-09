@@ -94,6 +94,7 @@ var mag_bonus: int = 0            # shop "weapon" upgrade
 var ammo: int = 30
 var ammo_max: int = 30
 var reloading: bool = false
+var medic_left: float = 0.0       # 메디 펄스: seconds until the next charge (0 = full)
 var hp: int = 100
 var hp_max: int = 100
 

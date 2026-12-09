@@ -15,6 +15,7 @@ const ITEMS := [
 	{"id": "zw_dbarrel", "cat": "zweapon", "wid": "dbarrel", "name": "더블 배럴", "price": 800},
 	{"id": "zw_flamer", "cat": "zweapon", "wid": "flamer", "name": "화염방사기", "price": 1500},
 	{"id": "zw_nailgun", "cat": "zweapon", "wid": "nailgun", "name": "네일건", "price": 600},
+	{"id": "zw_medic", "cat": "zweapon", "wid": "medic", "name": "메디 펄스", "price": 1000},
 	{"id": "zw_xbow", "cat": "zweapon", "wid": "xbow", "name": "폭발 석궁", "price": 1200},
 	{"id": "zw_tesla", "cat": "zweapon", "wid": "tesla", "name": "테슬라 건", "price": 2500},
 	{"id": "zw_chainsaw", "cat": "zweapon", "wid": "chainsaw", "name": "전기톱", "price": 1000},

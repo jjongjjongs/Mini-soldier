@@ -2,6 +2,8 @@
 #   blender -b --python build_zguns.py -- NAME [--render]
 #   NAME: dbarrel (더블 배럴) / axe (소방 도끼) / flamer (화염방사기) / nailgun (네일건) / xbow (폭발 석궁) / tesla (테슬라 건)
 #         chainsaw (전기톱) / minigun (미니건) / cryo (냉동총) / glauncher (유탄발사기)
+#         medic (메디 펄스: separate meshes C3 / C4 / C4g caps, V3 / V4 glass, RimS / RimG, L3_0..2 / L4_0..3 liquid - the game shows
+#         the 3- or 4-capsule set and the gold parts by upgrade level and dims a capsule's liquid per used charge)
 #   throwables (held in the hand, thrown; no anchors used): molotov (화염병) / decoy (미끼 폭탄) / cryonade (냉동 수류탄) / shocknade (전기 수류탄)
 # Game convention: length along +X (muzzle / blade end at +X), up +Z, centred later by the game.
 # Wide multi-segment bevels on every block (no sharp, boxy look); prints GRIP / FORE / BUTT anchors as
@@ -211,6 +213,53 @@ elif NAME == "nailgun":       # cordless framing nailer: yellow body, black over
     cyl((0.135, 0, 0.022), 0.012, 0.02, RED, axis="y", verts=24)                      # depth wheel
     box((-0.05, 0.03, -0.05), (0.008, 0.012, 0.05), STEEL, bev=0.003)                # belt hook
     A["butt"] = Vector((-0.07, 0, 0.0)); A["fore"] = Vector((0.09, 0, -0.08))
+elif NAME == "medic":         # 메디 펄스: white medical body, emitter dish with rings, charge capsules on both sides
+    MINT = mat("Z_Mint", (0.30, 1.0, 0.55), 0.15, 0.0, 4.0)
+    VIAL = mat("Z_Vial", (0.80, 0.95, 0.88), 0.05, 0.0)
+    VIAL.node_tree.nodes["Principled BSDF"].inputs["Transmission Weight"].default_value = 0.9
+    MED = mat("Z_MedWhite", (0.93, 0.94, 0.95), 0.35, 0.05)
+    GRY = mat("Z_MedGrey", (0.42, 0.45, 0.48), 0.45, 0.4)
+    def cross(x, z, y, s, m=MINT):
+        box((x, y, z), (s, 0.003, s * 0.34), m, bev=0.001); box((x, y, z), (s * 0.34, 0.003, s), m, bev=0.001)
+    def grab(name, n0):
+        PARTS[name] = OBJS[n0:]; del OBJS[n0:]
+    PARTS = {}
+    box((0.02, 0, 0.005), (0.17, 0.05, 0.06), MED, bev=0.016)
+    box((0.02, 0, 0.038), (0.12, 0.034, 0.012), GRY, bev=0.005)
+    cyl((0.125, 0, 0.005), 0.026, 0.04, GRY, verts=40, r2=0.046)
+    cyl((0.147, 0, 0.005), 0.047, 0.006, MED, verts=48)
+    cyl((0.149, 0, 0.005), 0.036, 0.004, MINT, verts=48, bev=0)
+    cyl((0.155, 0, 0.005), 0.008, 0.012, STEEL, verts=20)
+    for s in (1, -1):
+        box((0.008, 0.024 * s, 0.006), (0.09, 0.006, 0.05), GRY, bev=0.002)
+        box((0.075, 0.0255 * s, 0.006), (0.02, 0.003, 0.05), ORG, bev=0.001)
+    cross(-0.06, 0.03, 0.0, 0.02)
+    box((-0.035, 0, -0.065), (0.036, 0.034, 0.095), RUB, rot=(0, 0.22, 0)); trigger_guard(0.0, -0.028)
+    n0 = len(OBJS)
+    for R in (0.022, 0.034): ring((0.152, 0, 0.005), R, 0.0022, STEEL, segs=40)
+    grab("RimS", n0); n0 = len(OBJS)
+    ring((0.147, 0, 0.005), 0.047, 0.004, BRASS, segs=48)
+    for R in (0.022, 0.034): ring((0.152, 0, 0.005), R, 0.0022, BRASS, segs=40)
+    grab("RimG", n0)
+    for NC in (3, 4):
+        sp = 0.022 if NC == 4 else 0.028; rr = 0.0078 if NC == 4 else 0.009
+        xs = [-0.02 - (0.006 if NC == 4 else 0) + k * sp for k in range(NC)]
+        for gold in ((False, True) if NC == 4 else (False,)):
+            n0 = len(OBJS)
+            for x in xs:
+                for s in (1, -1):
+                    cm = BRASS if gold else STEEL
+                    cyl((x, 0.031 * s, 0.027), rr + 0.001, 0.006, cm, axis="z", verts=20); cyl((x, 0.031 * s, -0.015), rr + 0.001, 0.006, cm, axis="z", verts=20)
+            grab("C%d%s" % (NC, "g" if gold else ""), n0)
+        n0 = len(OBJS)
+        for x in xs:
+            for s in (1, -1): cyl((x, 0.031 * s, 0.006), rr, 0.036, VIAL, axis="z", verts=32)
+        grab("V%d" % NC, n0)
+        for k, x in enumerate(xs):
+            n0 = len(OBJS)
+            for s in (1, -1): cyl((x, 0.031 * s, 0.006), rr * 0.72, 0.031, MINT, axis="z", verts=24, bev=0)
+            grab("L%d_%d" % (NC, k), n0)
+    A["grip"] = Vector((-0.045, 0, -0.06)); A["fore"] = Vector((0.07, 0, -0.04)); A["butt"] = Vector((-0.065, 0, 0.0))
 elif NAME == "xbow":          # explosive crossbow: tan/black stock, recurve limbs with cams, string, scope, loaded red explosive bolt
     box((0.08, 0, 0.0), (0.42, 0.034, 0.04), BLK)                                    # rail / barrel
     box((0.10, 0, 0.024), (0.36, 0.012, 0.008), DGR, bev=0.003)                      # flight groove
@@ -413,6 +462,16 @@ if "BOLT" in globals() and BOLT:
     bpy.context.view_layer.objects.active = BOLT[0]; bpy.ops.object.join()
     bolt = bpy.context.active_object; bolt.name = "Bolt"; bolt.data.name = "Bolt"
     vs += [v.co.copy() for v in bolt.data.vertices]
+    gun.select_set(True)
+if "PARTS" in globals() and PARTS:             # medic: named sub-meshes the game toggles
+    for pn, objs in PARTS.items():
+        for x in bpy.context.selected_objects: x.select_set(False)
+        for o in objs: o.select_set(True)
+        bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join()
+        po = bpy.context.active_object; po.name = pn; po.data.name = pn
+        vs += [v.co.copy() for v in po.data.vertices]
+    for x in bpy.context.selected_objects: x.select_set(False)
+    for pn in PARTS: bpy.data.objects[pn].select_set(True)
     gun.select_set(True)
 if "BARRELS" in globals() and BARRELS:          # minigun: the spinning cluster is its own mesh "Barrels"
     for x in bpy.context.selected_objects: x.select_set(False)

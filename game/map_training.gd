@@ -171,6 +171,7 @@ func build_training() -> Dictionary:
 		var z := 18.5 - zstep * (zg.size() - 1) * 0.5 + i * zstep     # left-to-right when facing the shelf (east)
 		sbox(Vector3(30.9, 1.065, z), Vector3(0.9, 0.03, zstep - 0.12), flat(Color(0.70, 0.71, 0.72), 1.0), 0.0, false)
 		var g: Node3D = (load("res://assets/guns/%s.glb" % zg[i]) as PackedScene).instantiate(); nav.add_child(g)
+		if zg[i] == "medic": MediPulse.dress(g, Profile.wlevel("medic"))
 		var ab := AABB(); var first := true
 		for mi in g.find_children("*", "MeshInstance3D", true, false):
 			var bx: AABB = (mi as MeshInstance3D).get_aabb(); ab = bx if first else ab.merge(bx); first = false

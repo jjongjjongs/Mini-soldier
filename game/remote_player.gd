@@ -38,6 +38,7 @@ var _bar: Label3D
 
 func setup(id: int, entry: Dictionary, col: Color) -> RemotePlayer:
 	peer = id; pname = String(entry.get("name", "?")); color = col
+	medic_lv = int(entry.get("mlv", 0))
 	# dressed exactly like the teammate dresses on their own phone: character, skin, gear, suit / kit colours,
 	# weapon + character effects, gun finishes
 	_body = Soldier.new()
@@ -80,10 +81,12 @@ func _ready() -> void:
 		_tag.no_depth_test = ally                     # enemies' names only when you can see them
 		if not ally: _bar.visible = false
 
+var medic_lv := 0                  # their 메디 펄스 level (how their model looks)
 func _set_weapon(w: String) -> void:
 	if w == _weapon or w == "": return
 	_weapon = w
 	_body.set_weapon(w)
+	if w == "medic": MediPulse.dress(_body._wmodel, medic_lv)
 
 ## d: x, y, z, yaw, pitch, loco, flags (1 crouch, 2 firing, 4 downed, 8 dead, 16 on floor), hp
 func state(d: PackedFloat32Array, w: String) -> void:
