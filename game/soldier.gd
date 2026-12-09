@@ -582,7 +582,6 @@ static var SD_WEAPONS := {}        # assets/guns/sd/guns.json (written by sd_gun
 ## body -> gun -> {twist (deg, bladed stance), off (butt - right shoulder, soldier axes), arm (arm length factor needed)}
 static var _holds_db := {}
 var _hold := {}
-var arm_k := 1.0                   # arms this much longer (uniform; the hand keeps its size) so both hands reach
 static func hold_of(b: String, gun: String) -> Dictionary:
 	if _holds_db.is_empty():
 		var f := FileAccess.open("res://assets/soldier/holds.json", FileAccess.READ)
@@ -612,18 +611,7 @@ func _build_gun() -> void:
 			var bn := _tgt.get_bone_name(i)
 			for fn in ["Thumb", "Index", "Middle", "Ring", "Pinky"]:
 				if bn.begins_with(fn): _finger_bones.append(i)
-	if _holds_db.is_empty(): hold_of("", "")
-	for g in (_holds_db.get(body, {}) as Dictionary).values(): arm_k = maxf(arm_k, float(g.get("arm", 1.0)))
-	if OS.get_environment("ARM_K") != "": arm_k = float(OS.get_environment("ARM_K"))
-	set_arm_k(arm_k)
 	set_weapon("m4")
-
-func set_arm_k(k: float) -> void:
-	arm_k = k
-	if _tgt:
-		for sd in ["R", "L"]:
-			_tgt.set_bone_pose_scale(_arm["UpperArm." + sd], Vector3.ONE * arm_k)
-			_tgt.set_bone_pose_scale(_arm["Hand." + sd], Vector3.ONE / arm_k)
 
 func set_weapon(id: String) -> void:
 	if id == weapon or wdef(id).is_empty(): return

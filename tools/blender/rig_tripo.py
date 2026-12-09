@@ -118,7 +118,8 @@ arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
 for o in list(bpy.data.objects):
     if o.type == "MESH" and o != mesh: bpy.data.objects.remove(o, do_unlink=True)
 mwi = arm.matrix_world.inverted()
-wrist_x = shoulder_x + (xmax - shoulder_x) * 0.74
+ARM_EXT = globals().get("ARM_EXT", 0.0)      # arms lengthened in the model (arm_len.py): the hand keeps its size, the sleeve got longer
+wrist_x = shoulder_x + (xmax - ARM_EXT - shoulder_x) * 0.74 + ARM_EXT
 elbow_x = shoulder_x + (wrist_x - shoulder_x) * 0.48
 J = {   # world positions (left side, mirrored for .R)
 	"Hips": Vector((0, leg_y, hips_z)), "Abdomen": Vector((0, leg_y, hips_z + (neck_z - hips_z) * 0.2)),

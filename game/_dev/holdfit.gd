@@ -15,8 +15,7 @@ func _run() -> void:
 	Soldier.hold_of(body, gun)
 	var start: Dictionary = (Soldier._holds_db.get(body, {}) as Dictionary).get(gun, {"twist": 45.0, "off": [0.0, 0.08, -0.15], "arm": 1.0})
 	s._hold = start.duplicate(true); s.set_weapon("pistol"); s.set_weapon(gun)
-	var k0 := float(OS.get_environment("ARM_K")) if OS.get_environment("ARM_K") != "" else float(start.get("arm", 1.0))
-	s.set_arm_k(k0)
+	var k0 := 1.0     # arms are lengthened in the model files (tools/blender/arm_len.py), never scaled in game
 	for f in 30: s.drive(0.0, true); await process_frame
 	var L: float = s._len()
 	var poles := [[0.8, -1.0, 0.2], [1.0, -0.3, 0.2], [1.0, 0.5, 0.1]]
@@ -38,7 +37,7 @@ func _run() -> void:
 						# arm needed: wrist targets vs the measured arm (unscaled)
 						var need := 0.0
 						for sd in ["R", "L"]:
-							var sh: Vector3 = s._bone_s(s._arm["UpperArm." + sd]); var reach: float = s._reach(sd) / s.arm_k
+							var sh: Vector3 = s._bone_s(s._arm["UpperArm." + sd]); var reach: float = s._reach(sd)
 							var c: Vector3 = s._gun_s * s._anchor("grip" if sd == "R" else "fore")
 							need = maxf(need, (sh.distance_to(c) - s.hand_back) / (reach * 0.97))
 						var sc := maxf(need, 1.0) + zi * 0.01 + yi * 0.004 + (0.02 if pr != poles[0] else 0.0)
