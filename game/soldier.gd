@@ -141,7 +141,7 @@ func setup(team_color: Color, kit: Color = Color(0, 0, 0, 0)) -> void:
 	if body.ends_with("_tripo"):           # Tripo bodies: thicker vest / pouches -> rifle further out
 		pocket_off = Vector3(float(OS.get_environment("PX")) if OS.get_environment("PX") != "" else 0.04, float(OS.get_environment("PY")) if OS.get_environment("PY") != "" else 0.16, float(OS.get_environment("PZ")) if OS.get_environment("PZ") != "" else -0.15)
 	hand_back = 0.08                   # measured from the skeleton in _build_gun
-	twist = float(OS.get_environment("TW")) if OS.get_environment("TW") != "" else TWIST
+	twist = float(OS.get_environment("TW")) if OS.get_environment("TW") != "" else (-35.0 if body.ends_with("_tripo") else TWIST)
 	elbow_out = float(OS.get_environment("ELBOW_OUT")) if OS.get_environment("ELBOW_OUT") != "" else (3.0 if body.ends_with("_tripo") else 0.0)
 	var path: String = BODIES.get(body, "")
 	if lod and body in CLASSES and ResourceLoader.exists(path.replace(".glb", "_lod.glb")): path = path.replace(".glb", "_lod.glb")
