@@ -222,7 +222,7 @@ func _process(dt: float) -> void:
 		_beacon_t -= dt
 		if _beacon_t <= 0.0:
 			_beacon_t = 1.0
-			var info := {"g": "minisoldier", "v": 1, "name": "%s 의 방" % Profile.nick(), "map": settings["map"], "diff": settings["diff"],
+			var info := {"g": "minisoldier", "v": 1, "name": "%s 의 방" % Profile.nick(), "map": settings["map"], "diff": settings["diff"], "mode": settings.get("mode", "coop"),
 				"waves": settings["waves"], "count": lobby.size(), "playing": playing}
 			_beacon.put_packet(JSON.stringify(info).to_utf8_buffer())
 	if _listen:
@@ -309,6 +309,7 @@ func set_opt(key: String, val) -> void:
 	if key == "mode":
 		settings["map"] = SortieScreen.maps_for(mode_kind(String(val)))[0]["id"]
 		settings["bots"] = []
+		settings.erase("tsize")                        # 6명 (dm) means nothing for 3..6 vs (team modes)
 		for id in lobby: lobby[id]["team"] = 0
 		if teams() == 2:
 			var ids := lobby.keys(); ids.sort()

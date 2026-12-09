@@ -178,47 +178,41 @@ func _card_panel() -> PanelContainer:
 	p.add_theme_stylebox_override("panel", sb)
 	return p
 
-# ---- mode stack (right) ----
+# ---- 싱글 / 멀티 (right): two cards, each opens its own screen ----
 func _mode_stack() -> void:
-	_mode("웨이브 서바이벌", "PvE · 좀비 방어 · 혼자", "res://Main.tscn", 116, true, "survival")
-	_mode("협동 모드", "같은 와이파이 / 핫스팟 · 서바이벌 · 팀전", "coop", 184, false, "team")
-	_mode("데스매치", "개인전 · 최대 12명", "res://Deathmatch.tscn", 252, false, "dm")
-	_mode("팀 데스매치", "최대 6 vs 6 · 봇", "res://TeamDeathmatch.tscn", 320, false, "team")
-	_mode("폭파미션", "최대 6 vs 6 · 폭탄 설치/해체", "res://BombMode.tscn", 388, false, "bomb")
-	_mode("훈련", "훈련장 · 표적 사격", "res://Training.tscn", 456, false, "training")
-	_mode("미니게임", "점프맵 · 기록 도전", "res://JumpMap.tscn", 524, false, "minigame")
+	_side_card(-600, true, "SOLO", "싱글", "혼자서 · 봇과 함께 · 인터넷 없이",
+		[["웨이브 서바이벌", "좀비"], ["데스매치 · 팀전 · 폭파", "봇"], ["훈련 · 미니게임", ""]], "싱글 플레이 ›",
+		func() -> void: add_child(SingleScreen.new()))
+	_side_card(-314, false, "MULTI", "멀티", "같은 와이파이 · 핫스팟 친구와",
+		[["협동 서바이벌", "2~6명"], ["데스매치", "최대 12명"], ["팀 데스매치 · 폭파", "6 vs 6"]], "방 만들기 · 참가 ›",
+		func() -> void: add_child(CoopScreen.new()))
 
-func _mode(title: String, subtitle: String, scene: String, y: float, primary: bool, kind: String) -> void:
-	var p := Control.new()
-	p.anchor_left = 1.0; p.anchor_right = 1.0
-	p.offset_left = -600; p.offset_right = -40
-	p.offset_top = y; p.offset_bottom = y + 62
+func _side_card(x: float, primary: bool, kicker: String, title: String, sub: String, rows: Array, go: String, open: Callable) -> void:
+	var p := Button.new(); p.focus_mode = Control.FOCUS_NONE
+	p.anchor_left = 1.0; p.anchor_right = 1.0; p.offset_left = x; p.offset_right = x + 274
+	p.anchor_bottom = 1.0; p.offset_top = 112; p.offset_bottom = -82
+	var bg := Color(0.16, 0.11, 0.05, 0.96) if primary else Color(0.086, 0.11, 0.133, 0.95)
+	for k in ["normal", "hover", "pressed"]: p.add_theme_stylebox_override(k, _sb(bg, ACCENT if primary else LINE, 2 if primary else 1, 16))
 	add_child(p)
-	var bgp := Panel.new()
-	bgp.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bgp.add_theme_stylebox_override("panel", _sb(PANEL if not primary else Color(0.16, 0.11, 0.05), ACCENT if primary else LINE, 2 if primary else 1, 12))
-	p.add_child(bgp)
-	var ic := _panel(Vector2(14, 8), Vector2(46, 46), Color(0.07, 0.09, 0.11), ACCENT if primary else LINE, 1, 9)
-	p.add_child(ic)
-	var icon := ModeIcon.new()
-	icon.kind = kind
-	icon.col = ACCENT if primary else Color(0.85, 0.90, 0.95)
-	icon.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ic.add_child(icon)
-	var t := _label(title, 25, FG, false); t.position = Vector2(78, 4); p.add_child(t)
-	var s := _label(subtitle, 16, DIM, false); s.position = Vector2(80, 36); p.add_child(s)
-	var arr := _label("›", 34, ACCENT, true)
-	arr.anchor_left = 1.0; arr.anchor_right = 1.0; arr.position = Vector2(0, 0)
-	arr.offset_left = -48; arr.offset_right = -18; arr.offset_top = 10
-	p.add_child(arr)
-	var btn := Button.new()
-	btn.flat = true; btn.focus_mode = Control.FOCUS_NONE
-	btn.set_anchors_preset(Control.PRESET_FULL_RECT)
-	btn.pressed.connect(func() -> void:
-		Sfx.play("ui")
-		if scene == "coop": add_child(CoopScreen.new())
-		else: add_child(SortieScreen.new().setup(title, subtitle, scene, kind)))
-	p.add_child(btn)
+	var k1 := _label(kicker, 14, ACCENT, false); k1.position = Vector2(22, 18); p.add_child(k1)
+	var t := _label(title, 38, FG, true); t.position = Vector2(20, 38); p.add_child(t)
+	var s := _label(sub, 14, MUTED, false); s.position = Vector2(22, 94); p.add_child(s)
+	for i in rows.size():
+		var r: Array = rows[i]
+		var y := 134 + i * 42
+		var a := _label(String(r[0]), 18, FG, false); a.position = Vector2(22, y); p.add_child(a)
+		if String(r[1]) != "":
+			var b := _label(String(r[1]), 13, MUTED, false); b.position = Vector2(30 + a.get_minimum_size().x, y + 5); p.add_child(b)
+		var ln := ColorRect.new(); ln.color = Color(1, 1, 1, 0.07); ln.position = Vector2(22, y + 34); ln.size = Vector2(230, 1)
+		ln.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(ln)
+	var gb := Panel.new(); gb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gb.anchor_top = 1.0; gb.anchor_bottom = 1.0; gb.anchor_right = 1.0; gb.offset_left = 20; gb.offset_right = -20; gb.offset_top = -78; gb.offset_bottom = -20
+	gb.add_theme_stylebox_override("panel", _sb(ACCENT if primary else Color(0.15, 0.19, 0.23), ACCENT if primary else Color(0.15, 0.19, 0.23), 0, 12))
+	p.add_child(gb)
+	var gl := _label(go, 21, Color(0.1, 0.06, 0.02) if primary else FG, true)
+	gl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; gb.add_child(gl)
+	p.pressed.connect(func() -> void: Sfx.play("ui"); open.call())
 
 # ---- bottom nav ----
 func _bottom_nav() -> void:
