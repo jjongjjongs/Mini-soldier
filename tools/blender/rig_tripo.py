@@ -298,18 +298,21 @@ if globals().get("FINGERS"):
         fy0 = min(co[i].y for i in fset)
         th = [i for i in hand if sg * co[i].x < xk + hl * 0.1 and sg * co[i].x > wrist_x + hl * 0.1 and (co[i].z < zlo - 0.004 or co[i].y < fy0 - 0.006)]
         thumb = th if len(th) >= 6 else []
+        # The game curls all four fingers by the same angle about the knuckle line, so the four chains share one
+        # knuckle line and one tip line (same x / z, spread across the hand): which finger a point belongs to then
+        # cannot matter, and touching / fused glove fingers bend as one clean block. Thumb stays with the palm.
         names = ["Index", "Middle", "Ring", "Pinky"]
+        allf = [i for c in fcs for i in c]
+        ys = sorted(co[i].y for i in allf); ya, yb = ys[0], ys[-1]
+        kn = [co[i] for i in allf if sg * co[i].x < xk + hl * 0.06]
+        kz = sum(p.z for p in kn) / max(len(kn), 1)
+        tp_pts = [co[i] for i in allf if sg * co[i].x > tip - hl * 0.06]
+        tz = sum(p.z for p in tp_pts) / max(len(tp_pts), 1)
         chains = {}
-        for nm, c in zip(names, fcs):
-            # finger axis from its points: base = centroid near the knuckle cut, tip = farthest point
-            base_pts = [co[i] for i in c if sg * co[i].x < xk + hl * 0.08] or [co[i] for i in c]
-            base = sum(base_pts, Vector()) / len(base_pts)
-            tp = max((co[i] for i in c), key=lambda p: sg * p.x)
-            base.x = sg * (xk - hl * 0.06)           # the joint sits a little inside the knuckle line
-            chains[nm] = (base, tp, c)
-        if thumb:
-            tb = max((co[i] for i in thumb), key=lambda p: p.z); tt = min((co[i] for i in thumb), key=lambda p: p.z)
-            chains["Thumb"] = (Vector((tb.x, tb.y, zlo)), tt, thumb)
+        for q, nm in enumerate(names):
+            y = ya + (yb - ya) * (q + 0.5) / 4
+            chains[nm] = (Vector((sg * xk, y, kz)), Vector((sg * tip, y, tz)), [i for i in allf if int(min(3, max(0, (co[i].y - ya) / max(yb - ya, 1e-6) * 4))) == q])
+        thumb = []
         fingers_out[side] = chains
         log.append("fingers %s: knuckle x %.3f hand %.3f cuts %s fingers %s thumb %d" % (side, sg * xk, hl, [round(c, 3) for c in cuts], [len(c) for c in fcs], len(thumb)))
     bpy.ops.object.mode_set(mode="EDIT")
