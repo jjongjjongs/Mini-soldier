@@ -36,6 +36,11 @@ const ITEMS := [
 	{"id": "body_tech", "cat": "body", "name": "테크 서포트", "price": 400},
 	{"id": "body_sniper", "cat": "body", "name": "섀도 스나이퍼", "price": 500},
 	{"id": "body_heavy", "cat": "body", "name": "헤비 거너", "price": 500},
+	{"id": "body_rookie_tripo", "cat": "body", "name": "루키 어썰트 (신형)", "price": 0},
+	{"id": "body_scout_tripo", "cat": "body", "name": "스위프트 스카우트 (신형)", "price": 0},
+	{"id": "body_tech_tripo", "cat": "body", "name": "테크 서포트 (신형)", "price": 0},
+	{"id": "body_sniper_tripo", "cat": "body", "name": "섀도 스나이퍼 (신형)", "price": 0},
+	{"id": "body_heavy_tripo", "cat": "body", "name": "헤비 거너 (신형)", "price": 0},
 	# killfx: effect on a target you kill / tracer: your bullet trails (FxCos)
 	{"id": "kill_none", "cat": "killfx", "name": "없음", "price": 0, "col": Color(0.25, 0.27, 0.3)},
 	{"id": "kill_fire", "cat": "killfx", "name": "불꽃놀이", "price": 200, "col": Color(1.0, 0.35, 0.3), "col2": Color(0.3, 0.85, 1.0), "pat": 5},
