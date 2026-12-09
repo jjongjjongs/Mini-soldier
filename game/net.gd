@@ -31,6 +31,8 @@ var _beacon: PacketPeerUDP
 var _listen: PacketPeerUDP
 var _beacon_t := 0.0
 
+var solo := false          # 싱글 서바이벌 + AI 대원: an offline "room" of one, so the co-op AI (revive, medic, scaling) runs alone
+
 func active() -> bool: return mode != "off"
 func is_host() -> bool: return mode == "host"
 func me() -> int: return multiplayer.get_unique_id() if active() else 1
@@ -106,6 +108,22 @@ func host_room() -> bool:
 	_beacon.set_dest_address("255.255.255.255", BEACON_PORT)
 	lobby_changed.emit()
 	return true
+
+## 싱글 서바이벌 with AI squad mates: no network, no beacon, nobody can join; the co-op match code runs for me + the AI
+func solo_start(mates: int, ai_diff: String) -> void:
+	_reset()
+	mode = "host"; solo = true
+	lobby = {1: _my_entry()}
+	lobby[1]["ready"] = true; lobby[1]["team"] = 0
+	var bl := []
+	for i in clampi(mates, 0, 5): bl.append({"team": 0})
+	settings = {"mode": "coop", "map": Controls.sel_map, "diff": Controls.bot_diff, "ai_diff": ai_diff, "waves": Controls.wave_mode, "bots": bl}
+	start_match()
+
+## 싱글 + AI: 다시 시작 = the same settings again
+func solo_restart() -> void:
+	playing = false; game = null
+	start_match()
 
 func join(ip: String) -> void:
 	browse_stop()
@@ -204,7 +222,7 @@ func _reset() -> void:
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
-	mode = "off"; lobby = {}; playing = false; game = null
+	mode = "off"; lobby = {}; playing = false; game = null; solo = false
 	if _beacon: _beacon.close(); _beacon = null
 
 # ------------------------------------------------------------------ discovery

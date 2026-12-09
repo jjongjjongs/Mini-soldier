@@ -194,6 +194,8 @@ func _launch() -> void:
 	Sfx.play("ui")
 	Controls.save_settings()
 	Controls.reset()
+	if kind == "survival" and Controls.ai_mates > 0:
+		Net.solo_start(Controls.ai_mates, Controls.ai_diff); return    # AI squad: the co-op match code, offline
 	get_tree().change_scene_to_file(scene)
 
 func _maps() -> Array:
@@ -410,18 +412,21 @@ func _refresh() -> void:
 		_mid.add_child(chips(ws, on, func(i: int) -> void: Controls.wave_mode = Controls.WAVE_MODES[i]; _refresh(), true, 56))
 		_mid.add_child(sec("좀비 강도"))
 		_mid.add_child(diff_grid(Controls.bot_diff, true, func(d: String) -> void: Controls.bot_diff = d; _refresh()))
+		_mid.add_child(sec("AI 대원", "쓰러지면 살려주고 같이 싸워요 · 좀비도 그만큼 늘어요"))
+		var ms := []
+		for n in 6: ms.append(["없음" if n == 0 else "%d명" % n])
+		_mid.add_child(chips(ms, Controls.ai_mates, func(i: int) -> void: Controls.ai_mates = i; _refresh(), true, 44))
+		var ad: Dictionary = Difficulty.L[Controls.ai_diff]
+		_mid.add_child(sec("AI 난이도", String(ad["short"]).split(" · ")[0] if Controls.ai_mates > 0 else "AI 대원을 넣으면 고를 수 있어요"))
+		var ds := []
+		for id in Difficulty.IDS: ds.append([String(Difficulty.L[id]["name"])])
+		_mid.add_child(chips(ds, Difficulty.IDS.find(Controls.ai_diff), func(i: int) -> void: Controls.ai_diff = Difficulty.IDS[i]; _refresh(), Controls.ai_mates > 0, 44))
 		var wm2: int = Controls.wave_mode
 		_mid.add_child(sec("보상", "끝까지 버티기" if wm2 == 0 else "중간에 쓰러지면 완주 보너스 없음"))
 		if wm2 == 0:
-			_mid.add_child(kv("1–15 웨이브", "최대 ◆%d" % Controls.wave_reward(15, 15, 9999, true)))
-			_mid.add_child(kv("16 웨이브부터", "웨이브마다 +40, +5씩 증가"))
-			_mid.add_child(kv("20·25·30…", "5웨이브마다 +100"))
-			_mid.add_child(kv("예) 20 웨이브", "◆%d" % Controls.wave_reward(0, 20, 9999, false), GOLD))
+			_mid.add_child(kv("1–15 웨이브", "최대 ◆%d · 16부터 +40↑" % Controls.wave_reward(15, 15, 9999, true)))
 		else:
-			_mid.add_child(kv("웨이브 클리어", "웨이브마다 +12"))
-			_mid.add_child(kv("처치", "+1 · 최대 %d" % (wm2 * 8)))
-			_mid.add_child(kv("완주 보너스", "+%d" % int(Controls.WAVE_CLEAR_BONUS[wm2])))
-			_mid.add_child(kv("완주 시 최대", "◆%d" % Controls.wave_reward(wm2, wm2, 9999, true), GOLD))
+			_mid.add_child(kv("클리어 +12 · 처치 +1 · 완주 +%d" % int(Controls.WAVE_CLEAR_BONUS[wm2]), "◆%d" % Controls.wave_reward(wm2, wm2, 9999, true), GOLD))
 	elif kind in ["dm", "team", "bomb"]:
 		_mid.add_child(sec("봇 난이도"))
 		_mid.add_child(diff_grid(Controls.bot_diff, false, func(d: String) -> void: Controls.bot_diff = d; _refresh()))
@@ -528,7 +533,7 @@ func _refresh() -> void:
 	var mname := ""
 	for m in _maps():
 		if m["id"] == Controls.sel_map: mname = m["name"]
-	var who := ("혼자 · %s" % ("직접 만든 코스" if MapCustom.def_of(Controls.sel_map).size() > 0 else ("6 구간" if Controls.sel_map == "jump2" else "5 스테이지"))) if kind == "minigame" else "혼자 · 기록 측정" if kind == "training" else ("무한 웨이브" if Controls.wave_mode == 0 else "%d 웨이브" % Controls.wave_mode) if surv else ("%d vs %d" % [Controls.team_size, Controls.team_size] if kind == "team" else ("%d vs %d · 7승" % [Controls.team_size, Controls.team_size] if kind == "bomb" else "개인전 %d명" % Controls.dm_count))
+	var who := ("혼자 · %s" % ("직접 만든 코스" if MapCustom.def_of(Controls.sel_map).size() > 0 else ("6 구간" if Controls.sel_map == "jump2" else "5 스테이지"))) if kind == "minigame" else "혼자 · 기록 측정" if kind == "training" else (("무한 웨이브" if Controls.wave_mode == 0 else "%d 웨이브" % Controls.wave_mode) + (" · AI %d명(%s)" % [Controls.ai_mates, Difficulty.L[Controls.ai_diff]["name"]] if Controls.ai_mates > 0 else "")) if surv else ("%d vs %d" % [Controls.team_size, Controls.team_size] if kind == "team" else ("%d vs %d · 7승" % [Controls.team_size, Controls.team_size] if kind == "bomb" else "개인전 %d명" % Controls.dm_count))
 	_summary.text = ("%s · %s" % [mname, who]) if kind in ["training", "minigame"] else ("%s · %s · %s" % [mname, Difficulty.cur()["name"], who]) + (" · %s" % rn if pr != "" else "")
 
 const GOLD := Color("ffd166")

@@ -35,7 +35,7 @@ func _ready() -> void:
 	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 8); _box.add_child(gap)
 
 	_btn = Button.new()
-	_btn.text = "대기실로" if Net.active() else "다시 시작"
+	_btn.text = "대기실로" if Net.active() and not Net.solo else "다시 시작"
 	_btn.add_theme_font_size_override("font_size", 30)
 	_btn.custom_minimum_size = Vector2(300, 62)
 	_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -85,5 +85,6 @@ func _process(_dt: float) -> void:
 func _restart() -> void:
 	Controls.reset()
 	get_tree().paused = false
+	if Net.solo: Net.solo_restart(); return
 	if Net.active(): Net.back_to_room(); return
 	get_tree().reload_current_scene()

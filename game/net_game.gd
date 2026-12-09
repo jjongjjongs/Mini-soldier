@@ -58,7 +58,7 @@ func _ready() -> void:
 		var aid := k + 1
 		var start: Vector3 = main.player.global_position + Vector3(-1.2 * aid, 0, -1.0)
 		if Net.is_host():
-			var cb := CoopBot.new(); cb.ai_id = aid; cb.bot_name = "AI %d" % aid; cb.diff = String(Net.settings.get("diff", "reg"))
+			var cb := CoopBot.new(); cb.ai_id = aid; cb.bot_name = "AI %d" % aid; cb.diff = String(Net.settings.get("ai_diff", Net.settings.get("diff", "reg")))
 			cb.on_shot = func(b: CoopBot, a: Vector3, e: Vector3) -> void: Net.a_shot.rpc(b.ai_id, a, e)
 			main.add_child(cb); cb.global_position = start
 			ais[aid] = cb

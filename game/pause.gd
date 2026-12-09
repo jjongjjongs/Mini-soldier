@@ -70,7 +70,7 @@ func _open() -> void:
 	if get_tree().paused:
 		return   # already paused by something else (e.g. result/shop)
 	Sfx.play("ui")
-	if not Net.active():                 # co-op: the match keeps running for everyone
+	if not Net.active() or Net.solo:     # co-op: the match keeps running for everyone
 		get_tree().paused = true
 		_paused_by_us = true
 	_overlay.visible = true

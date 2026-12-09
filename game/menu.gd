@@ -23,6 +23,7 @@ func _on_update_checked(has_update: bool, latest: int) -> void:
 		_upd_btn.add_theme_color_override("font_color", MUTED)
 
 func _ready() -> void:
+	if Net.solo: Net.leave()
 	if Net.active(): call_deferred("add_child", CoopScreen.new())      # after a co-op match: back to the room
 	if MapEditor.test_id != "":                                        # after a play test: back into the map editor
 		var ws := WorkshopScreen.new(); var me := MapEditor.new(); me.ws_id = MapEditor.test_id
