@@ -240,6 +240,17 @@ if SMOOTH:
 # T-pose, palm down, fingers along +-X. Found from the mesh: the knuckle line is where the four fingers become
 # separate pieces; the thumb is the piece hanging below the palm. Each finger: 3 segments (2, 3, 4), thumb: 2, 3.
 if globals().get("FINGERS"):
+    # the scans' hands are low-poly (~15 points a finger): subdivide them so a finger can bend smoothly
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(mesh.data)
+    hf = [f for f in bm.faces if all(abs(v.co.x) > wrist_x - 0.01 and abs(v.co.z - arm_z) < 0.2 for v in f.verts)]
+    hedges = list({e for f in hf for e in f.edges})
+    for k in range(int(globals().get("HAND_SUBDIV", 2))):
+        r = bmesh.ops.subdivide_edges(bm, edges=hedges, cuts=1, use_grid_fill=True, smooth=0.6)
+        hedges = [e for e in r["geom"] if isinstance(e, bmesh.types.BMEdge)] + [e for f in r["geom"] if isinstance(f, bmesh.types.BMFace) for e in f.edges]
+        hedges = list(set(hedges))
+    bm.to_mesh(mesh.data); bm.free(); mesh.data.update()
+    log.append("hand faces subdivided: %d" % len(hf))
     key = [(round(v.co.x, 4), round(v.co.y, 4), round(v.co.z, 4)) for v in mesh.data.vertices]
     kid = {}; rep = [kid.setdefault(k, i) for i, k in enumerate(key)]
     adj = {}
@@ -264,21 +275,29 @@ if globals().get("FINGERS"):
     for side, sg in (("L", 1), ("R", -1)):
         hand = [i for i, p in co.items() if sg * p.x > wrist_x - 0.005 and abs(p.z - arm_z) < 0.2 and abs(p.y - arm_y) < 0.2]
         tip = max(sg * co[i].x for i in hand); hl = tip - wrist_x
-        # knuckle line: walking in from the tips, the last cut that still shows 4 separate fingers
-        xk = None
-        for k in range(1, 40):
-            cut = tip - hl * 0.02 * k
-            cs = [c for c in comps([i for i in hand if sg * co[i].x > cut]) if len(c) >= 6]
-            if len(cs) >= 4: xk = cut; fcs = cs[:4]
-            elif xk is not None: break
-        if xk is None:
-            log.append("fingers %s: no 4 separate fingers found" % side); continue
-        fset = set(i for c in fcs for i in c)
-        zlo = min(co[i].z for i in fset)
-        th = comps([i for i in hand if co[i].z < zlo - 0.004 and sg * co[i].x < xk + hl * 0.1])
-        thumb = th[0] if th and len(th[0]) >= 6 else []
-        # fingers: sorted front (-Y, the thumb side when the palm is down) -> back = index .. pinky
-        fcs.sort(key=lambda c: sum(co[i].y for i in c) / len(c))
+        # knuckle line: the outer ~45% of the hand is fingers (measured on the five scans: 0.52-0.58)
+        xk = wrist_x + hl * globals().get("KNUCKLE_K", 0.55)
+        tipz = [co[i].z for i in hand if sg * co[i].x > tip - hl * 0.2]
+        zlo = min(tipz) - 0.01
+        fset = [i for i in hand if sg * co[i].x > xk and co[i].z > zlo]
+        # the fingers touch: split them across the hand width at the 3 emptiest bands of vertices half way out
+        mid = [co[i].y for i in fset if xk + (tip - xk) * 0.3 < sg * co[i].x < tip - (tip - xk) * 0.15]
+        y0, y1 = min(mid), max(mid); nb = 48
+        hist = [0] * nb
+        for y in mid: hist[min(nb - 1, int((y - y0) / max(y1 - y0, 1e-6) * nb))] += 1
+        sm = [sum(hist[max(0, k - 1):k + 2]) for k in range(nb)]
+        cuts = []
+        for q in (0.25, 0.5, 0.75):                    # the emptiest bin near each quarter line
+            lo, hi = int(nb * (q - 0.11)), int(nb * (q + 0.11))
+            k = min(range(lo, hi + 1), key=lambda k: sm[k])
+            cuts.append(y0 + (k + 0.5) / nb * (y1 - y0))
+        fcs = [[], [], [], []]
+        for i in fset: fcs[sum(1 for c in cuts if co[i].y > c)].append(i)
+        if min(len(c) for c in fcs) < 6:
+            log.append("fingers %s: split failed %s" % (side, [len(c) for c in fcs])); continue
+        fy0 = min(co[i].y for i in fset)
+        th = [i for i in hand if sg * co[i].x < xk + hl * 0.1 and sg * co[i].x > wrist_x + hl * 0.1 and (co[i].z < zlo - 0.004 or co[i].y < fy0 - 0.006)]
+        thumb = th if len(th) >= 6 else []
         names = ["Index", "Middle", "Ring", "Pinky"]
         chains = {}
         for nm, c in zip(names, fcs):
@@ -292,7 +311,7 @@ if globals().get("FINGERS"):
             tb = max((co[i] for i in thumb), key=lambda p: p.z); tt = min((co[i] for i in thumb), key=lambda p: p.z)
             chains["Thumb"] = (Vector((tb.x, tb.y, zlo)), tt, thumb)
         fingers_out[side] = chains
-        log.append("fingers %s: knuckle x %.3f hand %.3f thumb %d verts" % (side, sg * xk, hl, len(thumb)))
+        log.append("fingers %s: knuckle x %.3f hand %.3f cuts %s fingers %s thumb %d" % (side, sg * xk, hl, [round(c, 3) for c in cuts], [len(c) for c in fcs], len(thumb)))
     bpy.ops.object.mode_set(mode="EDIT")
     eb = arm.data.edit_bones
     for side, chains in fingers_out.items():
