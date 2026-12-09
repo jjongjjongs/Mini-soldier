@@ -23,11 +23,11 @@ for side in (1,-1):
     for v in me.vertices:
         p=v.co; rel=Vector((p.x-piv.x,0,p.z-piv.z)); t=rel.dot(d)
         perp=(rel-d*t).length
-        if p.x*side < SH-0.03 or t < -0.03 or perp > R + max(0,t)*0.25: continue
+        if p.x*side < SH-0.03 or t < -0.03 or perp > R + max(0,t)*float(__import__("os").environ.get("ARMG","0.25")): continue
         w=min(1.0,max(0.0,(t+0.03)/0.08)); w=w*w*(3-2*w)
         a=ang*w*side
         c,s=math.cos(a),math.sin(a)
         x,z=rel.x,rel.z
         v.co=Vector((piv.x + x*c - z*s, p.y, piv.z + x*s + z*c))
 me.update()
-bpy.ops.wm.save_as_mainfile(filepath="/tmp/tripo_out/rookieA_T.blend")
+bpy.ops.wm.save_as_mainfile(filepath=__import__("os").environ.get("TOUT", "/tmp/tripo_out/rookieA_T.blend"))

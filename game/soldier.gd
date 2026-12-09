@@ -96,6 +96,7 @@ var finishes := {}                 # a co-op teammate: weapon id -> finish id ("
 var body := "rookie"               # one of BODIES (all on the same skeleton)
 var gun_k := 1.0                   # weapon size multiplier (the chunky mini holds bigger guns)
 static var test_body := ""
+static var tripo_preview := false     # dev preview: every concept class wears its Tripo-made body (<class>_tripo)
 var cheap := false
 var _lod_acc := 0.0                 # cheap bodies: animation time saved up between throttled updates
 var _lod_n := randi() % 4         # spread crowd updates over frames
@@ -115,7 +116,8 @@ const BODIES := {"zombie": "res://assets/soldier/MiniZombie.glb", "brute": "res:
 	"armor": "res://assets/soldier/MiniArmor.glb", "scream": "res://assets/soldier/MiniScream.glb",
 	"rookie": "res://assets/soldier/Rookie.glb", "scout": "res://assets/soldier/Scout.glb", "tech": "res://assets/soldier/Tech.glb",
 	"sniper": "res://assets/soldier/Sniper.glb", "heavy": "res://assets/soldier/Heavy.glb",
-	"rookie_tripo": "res://assets/soldier/RookieTripo.glb"}      # preview: Tripo-generated Rookie (textured, not in the shop)
+	"rookie_tripo": "res://assets/soldier/RookieTripo.glb", "scout_tripo": "res://assets/soldier/ScoutTripo.glb", "tech_tripo": "res://assets/soldier/TechTripo.glb",
+	"sniper_tripo": "res://assets/soldier/SniperTripo.glb", "heavy_tripo": "res://assets/soldier/HeavyTripo.glb"}      # preview: Tripo-generated Rookie (textured, not in the shop)
 var gear := "helmet"               # (unused: the old Mini's head gear)
 var skin := {}                     # character skin: material name -> colour (Profile.skin_mats)
 var wfx := ""                      # weapon / character effect (shop) on this soldier ("" = none)
@@ -129,8 +131,9 @@ func setup(team_color: Color, kit: Color = Color(0, 0, 0, 0)) -> void:
 	_kit = kit
 	# visible body (SWAT, or the Mini Soldier test body built on the same skeleton)
 	if test_body != "": body = test_body
+	if tripo_preview and body in CLASSES: body += "_tripo"
 	if not BODIES.has(body): body = "rookie"
-	var concept := body in CLASSES or body == "rookie_tripo"
+	var concept := body in CLASSES or body.ends_with("_tripo")
 	gun_k = 1.15                                                                        # chibi bodies: bigger guns
 	pocket_off = Vector3(0.04, 0.0, -0.15 if body != "heavy" else -0.19) if concept else Vector3.ZERO    # thick vest: rifle in front of it
 	hand_back = 0.08                   # measured from the skeleton in _build_gun
@@ -410,7 +413,7 @@ func _min_toe_y() -> float:
 
 func _team_tint(mi: MeshInstance3D) -> void:
 	if mi.mesh == null: return
-	if body in ["brute", "fire", "armor", "scream", "rookie_tripo"]: return     # bosses: their own fixed colours (grey shirt / jeans would match the gear tints)
+	if body in ["brute", "fire", "armor", "scream"] or body.ends_with("_tripo"): return     # bosses: their own fixed colours (grey shirt / jeans would match the gear tints)
 	var grey := Vector3(GEAR_GREY.r, GEAR_GREY.g, GEAR_GREY.b)
 	var dark := Vector3(0.192, 0.180, 0.169)
 	for s in mi.mesh.get_surface_count():
