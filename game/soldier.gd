@@ -136,7 +136,7 @@ func setup(team_color: Color, kit: Color = Color(0, 0, 0, 0)) -> void:
 	if tripo_preview and body in CLASSES: body += "_tripo"
 	if not BODIES.has(body): body = "rookie"
 	var concept := body in CLASSES or body.ends_with("_tripo")
-	gun_k = 1.15                                                                        # chibi bodies: bigger guns
+	gun_k = float(OS.get_environment("GK")) if OS.get_environment("GK") != "" else 1.15                                                                        # chibi bodies: bigger guns
 	pocket_off = Vector3(0.04, 0.0, -0.15 if body != "heavy" else -0.19) if concept else Vector3.ZERO    # thick vest: rifle in front of it
 	if body.ends_with("_tripo"):           # Tripo bodies: thicker vest / pouches -> rifle further out
 		pocket_off = Vector3(float(OS.get_environment("PX")) if OS.get_environment("PX") != "" else 0.04, float(OS.get_environment("PY")) if OS.get_environment("PY") != "" else 0.16, float(OS.get_environment("PZ")) if OS.get_environment("PZ") != "" else -0.15)
@@ -581,6 +581,8 @@ func _build_gun() -> void:
 	# palm centre = halfway from the wrist to the knuckles: put THAT on the grip, whatever the hand size
 	var hb: int = _arm["Hand.R"]; var mk: int = _arm["Middle2.R"]
 	if hb >= 0 and mk >= 0: hand_back = 0.5 * _bone_s(hb).distance_to(_bone_s(mk))
+	_build_body_map()
+	if body.ends_with("_tripo"): _make_gloves()
 	set_weapon("m4")
 
 func set_weapon(id: String) -> void:
@@ -598,6 +600,7 @@ func set_weapon(id: String) -> void:
 	m.transform = Transform3D(rb * Basis.from_scale(Vector3.ONE * sc), -(rb * (a.get_center() * sc)))
 	_gun.add_child(m)
 	_wmodel = m
+	_gun_pts = _gun_samples(m)
 	if lod:                                             # bots: a lighter gun (~1/3 of up to 19k triangles), no shadow of its own
 		for g in m.find_children("*", "MeshInstance3D", true, false):
 			var gm := g as MeshInstance3D
@@ -630,7 +633,7 @@ const HAND_K := {"pistol": 2.2, "revolver": 2.8, "knife": 3.2, "nailgun": 3.4, "
 # like other shooters' view models, the handgun is drawn larger than the hands there
 const FP_HAND_GUN := 1.45
 func _len() -> float:
-	if HAND_K.has(weapon): return float(HAND_K[weapon]) * hand_back * 2.0 * (FP_HAND_GUN if fp_gun and _wdef.get("kind", "") == "pistol" else 1.0)
+	if HAND_K.has(weapon): return float(HAND_K[weapon]) * hand_back * 2.0 * (FP_HAND_GUN if fp_gun and _wdef.get("kind", "") == "pistol" else 1.0) * (GLOVE_GUN if not _gloves.is_empty() and _wdef.get("kind", "") == "pistol" else 1.0)
 	return float(_wdef["len"]) * (LONG_SCALE if _wdef["kind"] == "long" else 1.0) * gun_k
 
 func _model_aabb(root: Node3D) -> AABB:
@@ -660,6 +663,7 @@ func _update_gun() -> void:
 	if show:
 		_pose_weapon()
 		_gun.global_transform = global_transform * _gun_s
+	if not _gloves.is_empty(): _update_gloves(show)
 	var hw: Vector3 = global_transform * _bone_s(_arm["Hand.R"])
 	if _nade == null or _nade_k != nade_kind:
 		if _nade: _nade.queue_free()
@@ -825,7 +829,9 @@ var fp_shift := Vector3.ZERO      # first person: how far the body must move tow
 func _fit_reach(targets: Array) -> void:
 	var back := _gun_s.basis.z.normalized()           # gun +Z = toward the butt / shooter
 	var o0 := _gun_s.origin
+	if not fp_gun: _clear_body()
 	_fit_loop(targets, back)
+	if not fp_gun: _clear_body()
 	if fp_gun:                                        # the gun is fixed on screen: move the arms instead
 		fp_shift = fp_shift + (_gun_s.origin - o0)
 		var cap := _reach("R") * 0.8                  # never let the arms run away (unreachable -> settle)
@@ -933,6 +939,9 @@ func _hand(side: String, contact: Vector3, f_g: Vector3, n_g: Vector3, pad: floa
 	n = (n - f * n.dot(f)).normalized()
 	var wrist := _wrist_of(contact, f_g, n_g, pad)
 	if elbow_out > 0.0 and pole != _axe_pole: pole = Vector3(pole.x * (1.0 + 1.4 * elbow_out), pole.y * (1.0 - 0.7 * elbow_out), pole.z)
+	if not _gloves.is_empty() and _glove_on_gun(side, contact):
+		_ik_hand(side, _glove_xf[side] * _glove_w[side], pole)
+		return
 	_ik_hand(side, wrist, pole)
 	var h: int = _arm["Hand." + side]
 	var mi := _tgt.find_bone("Middle2." + side)
@@ -1192,3 +1201,209 @@ func set_xray(on: bool) -> void:
 	if on == _xray_on: return
 	_xray_on = on
 	for p in _xray_mats: (p[0] as StandardMaterial3D).next_pass = p[1] if on else null
+
+
+# ---------------------------------------------------------------- the gun is a solid object: never inside the body
+# The body's front / back surface is measured once from the skinned mesh (rest pose), per column of a grid in
+# front of the chest, in the chest's frame (trunk + shoulders + neck) and the head's frame (head). Every frame the
+# gun's own sample points are checked against it and the gun is moved forward until no point is inside.
+const CLEAR_CELL := 0.025          # grid column (soldier units)
+const CLEAR_GAP := 0.012           # air between gun and body
+var _gun_pts := PackedVector3Array()                 # gun mesh samples in the gun node's frame
+var _bmaps: Array = []                               # [[bone, rest frame (soldier space), {Vector2i: Vector2(front z, back z)}], ...]
+var clear_push := 0.0                                # last frame's push (debug / tests)
+
+func _build_body_map() -> void:
+	_bmaps.clear()
+	if _tgt == null: return
+	var groups := {"Chest": ["Abdomen", "Torso", "Chest", "Neck", "Shoulder.L", "Shoulder.R", "Spine", "Spine1", "Spine2"], "Head": ["Head"], "UpperArm.R": ["UpperArm.R"], "UpperArm.L": ["UpperArm.L"], "LowerArm.R": ["LowerArm.R"], "LowerArm.L": ["LowerArm.L"]}
+	var maps := {}
+	for g in groups: maps[g] = {}
+	var rest := {}
+	for g in groups:
+		var bi := _tgt.find_bone(g)
+		if bi < 0: continue
+		var f := _rel(_tgt) * _tgt.get_bone_global_rest(bi)
+		rest[g] = Transform3D(Basis.IDENTITY, f.origin)            # soldier axes at rest: -Z forward, +Y up
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if (_gun and _gun.is_ancestor_of(m)) or m.skin == null or m.mesh == null: continue
+		var sk := m.get_node_or_null(m.skeleton) as Skeleton3D
+		if sk == null: continue
+		var skin := m.skin
+		var mats: Array[Transform3D] = []; var grp: Array[String] = []
+		for i in skin.get_bind_count():
+			var bi := skin.get_bind_bone(i)
+			if bi < 0: bi = sk.find_bone(skin.get_bind_name(i))
+			mats.append(_rel(sk) * sk.get_bone_global_rest(bi) * skin.get_bind_pose(i) if bi >= 0 else Transform3D())
+			var nm := sk.get_bone_name(bi) if bi >= 0 else ""
+			var gg := ""
+			for g in groups: if nm in groups[g]: gg = g
+			grp.append(gg)
+		for si in m.mesh.get_surface_count():
+			var arr := m.mesh.surface_get_arrays(si)
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var bs: PackedInt32Array = arr[Mesh.ARRAY_BONES]; var ws: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+			if bs.is_empty(): continue
+			var k := ws.size() / maxi(vs.size(), 1)
+			for v in vs.size():
+				var acc := Vector3.ZERO; var top := -1.0; var tb := 0
+				for j in k:
+					var wt := ws[v * k + j]
+					if wt <= 0.0: continue
+					acc += (mats[bs[v * k + j]] * vs[v]) * wt
+					if wt > top: top = wt; tb = bs[v * k + j]
+				var g: String = grp[tb]
+				if g == "" or not rest.has(g): continue
+				var q: Vector3 = acc - (rest[g] as Transform3D).origin
+				var key := Vector2i(floori(q.x / CLEAR_CELL), floori(q.y / CLEAR_CELL))
+				var cur: Vector2 = maps[g].get(key, Vector2(INF, -INF))
+				maps[g][key] = Vector2(minf(cur.x, q.z), maxf(cur.y, q.z))
+	for g in maps:
+		if rest.has(g) and not (maps[g] as Dictionary).is_empty():
+			# close pinholes: a column with no vertex between filled neighbours takes their span
+			var mp: Dictionary = maps[g]
+			var add := {}
+			for key in mp:
+				for d in [Vector2i(1, 0), Vector2i(0, 1)]:
+					var a: Vector2i = key + d; var b: Vector2i = key + d * 2
+					if not mp.has(a) and mp.has(b): add[a] = Vector2(minf(mp[key].x, mp[b].x), maxf(mp[key].y, mp[b].y))
+			mp.merge(add)
+			_bmaps.append([_tgt.find_bone(g), rest[g], mp])
+
+func _gun_samples(m: Node3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		var g := mi as MeshInstance3D
+		if g.mesh == null: continue
+		var t := Transform3D.IDENTITY
+		var cur: Node = g
+		while cur != null and cur != _gun:
+			if cur is Node3D: t = (cur as Node3D).transform * t
+			cur = cur.get_parent()
+		for si in g.mesh.get_surface_count():
+			var vs: PackedVector3Array = g.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
+			var step := maxi(1, vs.size() / 40)
+			for i in range(0, vs.size(), step): out.append(t * vs[i])
+	return out
+
+## move the gun out of the body: forward, or forward and up (over a thick vest), whichever ends closest to the
+## shooting shoulder - short arms must still reach it
+func _clear_body() -> void:
+	clear_push = 0.0
+	if _bmaps.is_empty() or _gun_pts.is_empty(): return
+	var frames := []                                   # per map: [origin, inverse rotation, map]
+	var fwd := Vector3.FORWARD; var up := Vector3.UP
+	for bm in _bmaps:
+		var bi: int = bm[0]
+		var now := _rel(_tgt) * _tgt.get_bone_global_pose(bi)
+		var rst := _rel(_tgt) * _tgt.get_bone_global_rest(bi)
+		var rot := now.basis.orthonormalized() * rst.basis.orthonormalized().inverse()
+		if frames.is_empty(): fwd = rot * Vector3(0, 0, -1); up = rot * Vector3(0, 1, 0)
+		frames.append([now.origin + rot * ((bm[1] as Transform3D).origin - rst.origin), rot.inverse(), bm[2]])
+	var o0 := _gun_s.origin
+	if _pen(frames, o0) <= 0.001: return
+	var sh := _bone_s(_arm["UpperArm.R"])
+	var best := o0; var best_d := INF
+	for k in [0.0, 0.6, 1.3]:
+		var dir: Vector3 = (fwd + up * float(k)).normalized()
+		var o := o0
+		for it in 5:
+			var p := _pen(frames, o)
+			if p <= 0.001: break
+			o += dir * (p + 0.003)
+		if _pen(frames, o) > 0.001: continue
+		var d := (_gun_s.basis * _anchor("grip") + o).distance_to(sh)
+		if d < best_d: best_d = d; best = o
+	clear_push = (best - o0).length()
+	_gun_s.origin = best
+
+## deepest gun point inside the body (along each map's depth) with the gun origin at o
+func _pen(frames: Array, o: Vector3) -> float:
+	var worst := 0.0
+	var gb := _gun_s.basis
+	for fr in frames:
+		var org: Vector3 = fr[0]; var inv: Basis = fr[1]; var mp: Dictionary = fr[2]
+		for p in _gun_pts:
+			var q := inv * (gb * p + o - org)
+			var span = mp.get(Vector2i(floori(q.x / CLEAR_CELL), floori(q.y / CLEAR_CELL)))
+			if span == null: continue
+			var front: float = span.x - CLEAR_GAP
+			if q.z > front and q.z < span.y + CLEAR_GAP: worst = maxf(worst, q.z - front)
+	return worst
+
+# ---------------------------------------------------------------- gloved fists (bodies whose scanned hands are open)
+# The Tripo bodies' hands are one rigid open lump (no finger weights), so they can never close round a grip.
+# Like shooters do with weapon hand sockets, a gloved fist modelled around a grip cylinder (assets/fp/glove_*.glb,
+# tools/blender/build_fp_gloves.py) is put on each grip / handguard with the grip's own frame, the arm reaches
+# for the glove's cuff, and the scanned hand is shrunk away inside the cuff.
+# glove design frame (after FIX): +Y along the held cylinder (thumb end), -Z = front of the fist, palm faces -X
+# (right glove) / +X (left, a mirror).
+const GLOVE_FIX := Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0))
+const GLOVE_COL := Color(0.16, 0.16, 0.17)
+const GLOVE_GUN := 1.5             # handguns sized to the gloved fist (a real pistol is ~1.5 fists long)
+var _gloves := {}                    # side -> Node3D
+var _glove_w := {}                   # side -> cuff point (glove frame, scaled)
+var _glove_xf := {"R": Transform3D(), "L": Transform3D()}   # side -> glove frame (soldier space), this frame
+var _glove_set := {"R": false, "L": false}
+var glove_k := 1.0                   # glove size (x the measured hand)
+
+func _make_gloves() -> void:
+	glove_k = float(OS.get_environment("GS")) if OS.get_environment("GS") != "" else 0.55
+	var sz := hand_back * 2.0 / 0.07 * glove_k          # the design fist: ~0.07 from cuff to knuckles
+	for side in ["R", "L"]:
+		var file := "l" if side == "R" else "r"           # (the exported files came out mirrored, see viewmodel.gd)
+		var g: Node3D = (load("res://assets/fp/glove_%s.glb" % file) as PackedScene).instantiate()
+		var root := Node3D.new(); root.top_level = true; add_child(root); root.add_child(g)
+		g.transform = Transform3D(GLOVE_FIX * sz, Vector3.ZERO)
+		var gm := StandardMaterial3D.new(); gm.albedo_color = GLOVE_COL; gm.roughness = 0.75; gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		for mi in g.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).material_override = gm
+		var w := g.find_child("Wrist", true, false) as Node3D
+		_glove_w[side] = (GLOVE_FIX * w.position) * sz if w else Vector3(0.06, -0.08, 0.05) * sz
+		_gloves[side] = root
+
+## the glove frame for a hand on the current weapon (gun space -> soldier space); false = no gun hold for it
+func _glove_on_gun(side: String, contact: Vector3) -> bool:
+	var kind: String = _wdef.get("kind", "")
+	var gb := _gun_s.basis.orthonormalized()
+	var axis: Vector3; var n: Vector3; var c := contact
+	var hw := hand_back * 2.0
+	if kind == "long":
+		if side == "R" or bool(_wdef.get("vfore", false)):
+			axis = Vector3(0, 0.96, -0.28) if side == "R" else Vector3(0, 1, -0.08)     # pistol grip rakes back, foregrip ~upright
+			n = Vector3(-1, 0, 0) if side == "R" else Vector3(1, 0, 0)                  # palm on the grip's side (right / left)
+		else:                                                                           # handguard: palm up-right under it, thumb forward
+			axis = Vector3(0, 0.15, -1)
+			n = Vector3(0.55, 0.85, 0)
+	elif kind == "pistol":
+		axis = Vector3(0, 0.97, -0.22)
+		n = Vector3(-1, 0, 0) if side == "R" else Vector3(1, 0, 0)
+		if side == "L": c = _anchor("grip") + Vector3(-hw * 0.55, -hw * 0.12, -hw * 0.18)   # support fist beside the strong one, a little forward
+	else:
+		return false
+	axis = (gb * axis).normalized(); n = gb * n
+	n = (n - axis * n.dot(axis)).normalized()
+	var x := -n if side == "R" else n                  # glove +X = back of the right hand / palm of the left
+	_glove_xf[side] = Transform3D(Basis(x, axis, x.cross(axis)), _gun_s * c)
+	_glove_set[side] = true
+	return true
+
+func _update_gloves(holding: bool) -> void:
+	for side in ["R", "L"]:
+		var h: int = _arm["Hand." + side]
+		var g: Node3D = _gloves[side]
+		g.visible = visible and not _dead or holding
+		if h < 0: continue
+		_tgt.set_bone_pose_scale(h, Vector3.ONE * 0.05)          # the scanned open hand: shrunk inside the cuff
+		if not (holding and _glove_set[side]):
+			# no grip (throwing, a knife, dead): the fist follows the hand bone, cuff on the wrist
+			var hb := _rel(_tgt) * _tgt.get_bone_global_pose(h)
+			var bb := hb.basis.orthonormalized()
+			var x: Vector3 = bb * Vector3(0, 1, 0); var ax: Vector3 = bb * Vector3(0, 0, 1)
+			ax = (ax - x * ax.dot(x)).normalized()
+			var t := Transform3D(Basis(x, ax, x.cross(ax)), Vector3.ZERO)
+			t.origin = hb.origin - t.basis * (_glove_w[side] as Vector3)
+			_glove_xf[side] = t
+		g.global_transform = global_transform * (_glove_xf[side] as Transform3D)
+		_glove_set[side] = false

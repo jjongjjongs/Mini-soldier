@@ -22,6 +22,24 @@ that were made and reported more than once. Follow them on every task.
   for all 9 weapons with each shop body before reporting.
 - A new gun model needs measured anchors (butt, grip, fore; `vfore` for vertical foregrips).
 
+## Gun and body are separate solids (owner, 2026-12: "총이 왜 파묻혀?")
+- The grip numbers (gripsheet) only say the palm is on the grip; they say NOTHING about the gun being inside the body.
+  Every body x weapon x pose (aim / ready / run) must also pass `_dev/clipcheck.gd -- <body> "" <pose> <png>`:
+  it CPU-skins the posed body and counts gun points inside it (red dots on the close-ups). Target 0; only the butt
+  pad resting on the shoulder may touch (depth <= 0.03). Look at the close-ups, not only the numbers.
+- Never fix clipping by guessing offsets (PX/PY/PZ, twist) one screenshot at a time. The fix is measured:
+  `_build_body_map` (front / back surface of trunk, head, upper + lower arms from the skinned mesh) and
+  `_clear_body` (moves the gun forward or forward-up until clear, picking the spot the arms can still reach).
+  Do not let `_fit_reach` pull a gun back into the body; if the arms cannot reach a clear spot, say so.
+- Hands must really hold: check the rig has finger weights (`grep` the weights / count verts per bone). The Tripo
+  scans have rigid open hands -> they use the gloved fists (`_make_gloves`, assets/fp/glove_*.glb) placed in each
+  grip's own frame (pistol grip, vertical foregrip, handguard, pistol support hand); the scanned hand is shrunk
+  inside the cuff. Check `_dev/handshot.gd -- <body> <weapons> <out>` (NOBODY=1 for gun + gloves only).
+- Handguns are sized to the fist that holds them (a pistol ~1.5 fists long, GLOVE_GUN); never a tiny pistol in a big glove.
+- Real holds to copy (photos / well-made TPS games): bladed stance (torso ~35 deg), stock in the shoulder pocket ON the
+  chest surface, gun at chest-chin height for big-headed bodies, strong hand high on the grip, support hand
+  wrapping the foregrip / handguard (thumb forward), elbows out of the torso.
+
 ## Models
 - Keep proportions to the concept turnaround sheets (head incl. helmet ~1/3 of height). Do not
   enlarge heads "for chibi" beyond the sheet.
