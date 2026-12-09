@@ -19,10 +19,10 @@ func _run() -> void:
 	for f in 30: s.drive(0.0, true); await process_frame
 	var L: float = s._len()
 	var poles := [[0.8, -1.0, 0.2], [1.0, -0.3, 0.2], [1.0, 0.5, 0.1]]
-	var best := {}; var best_sc := INF; var tried := 0; var min_n := 9999
+	var best := {}; var best_sc := INF; var cands := []; var tried := 0; var min_n := 9999
 	for tw in twists:
 		for xi in range(-4, 3):
-			for yi in range(0, 6):
+			for yi in range(-3, 6):          # also below shoulder height: big heads / chin guards leave no room at the top
 				for pr in poles:
 					var found := false
 					for zi in range(0, int(OS.get_environment("ZN")) if OS.get_environment("ZN") != "" else 9):
@@ -40,12 +40,23 @@ func _run() -> void:
 							var sh: Vector3 = s._bone_s(s._arm["UpperArm." + sd]); var reach: float = s._reach(sd)
 							var c: Vector3 = s._gun_s * s._anchor("grip" if sd == "R" else "fore")
 							need = maxf(need, (sh.distance_to(c) - s.hand_back) / (reach * 0.97))
-						var sc := maxf(need, 1.0) + zi * 0.01 + yi * 0.004 + (0.02 if pr != poles[0] else 0.0)
-						if sc < best_sc:
-							best_sc = sc; best = h.duplicate(true); best["arm"] = snappedf(maxf(need, 1.0) + 0.005, 0.01)
+						var sc := maxf(need, 1.0) + zi * 0.01 + absf(yi) * 0.004 + (0.02 if pr != poles[0] else 0.0)
+						var c2 := h.duplicate(true); c2["arm"] = snappedf(maxf(need, 1.0) + 0.005, 0.01)
+						cands.append([sc, c2])
 						found = true
 						break
 					if found: break
+	# the search tests each spot a few frames after the previous one (the torso twist is still easing over): check the
+	# best candidates again from a settled pose, exactly like clipcheck does, and keep the first that really is clean
+	cands.sort_custom(func(p, q): return p[0] < q[0])
+	for c in cands.slice(0, 25):
+		s._hold = {"twist": 0.0, "off": [0.0, 0.3, -0.5], "pole_r": poles[0], "pole_l": [-0.8, -1.0, 0.2], "arm": 1.0}
+		for f in 20: s.drive(0.0, true); await process_frame
+		s._hold = c[1]
+		for f in 70: s.drive(0.0, true); await process_frame
+		var r2: Array = await _inside_n(s, w, L)
+		print("  verify ", c[0], " ", c[1]["twist"], " ", c[1]["off"], " -> inside ", r2[0], " seated ", r2[1])
+		if r2[0] <= 2 and r2[1]: best = c[1]; break
 	print("HOLDFIT %s %s tried %d (fewest points inside %d) -> %s" % [body, gun, tried, min_n, best])
 	if not best.is_empty():
 		var path := ProjectSettings.globalize_path("res://assets/soldier/holds.json")

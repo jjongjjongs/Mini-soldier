@@ -921,7 +921,8 @@ func _place_hands(kind: String, sh_l: Vector3) -> void:
 		_hand("L", _gun_s.affine_inverse() * (sh_l + Vector3(rl * 0.22, -rl * 0.22, -rl * 0.62 + pocket_off.z)), Vector3(0.15, 1.0, -0.25), Vector3(0.35, 0.1, -1), 0.0, 18.0, Vector3(-0.6, -1.0, 0.0))
 
 ## first-person arms: keep only the triangles skinned to the arm / hand bones (any body)
-const ARM_BONES := ["Shoulder", "UpperArm", "LowerArm", "Hand", "Thumb", "Index", "Middle", "Ring", "Pinky"]
+const ARM_BONES := ["Shoulder", "UpperArm", "LowerArm", "Hand", "Thumb", "Index", "Middle", "Ring", "Pinky",
+	"L_ForearmTwist", "R_ForearmTwist", "L_UpperarmTwist", "R_UpperarmTwist", "L_ElbowShare", "R_ElbowShare"]      # (+ the twist / share bones of Tripo's own rig)
 func arms_only() -> void:
 	for mi in find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
