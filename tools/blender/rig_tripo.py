@@ -243,10 +243,12 @@ if globals().get("FINGERS"):
     # the scans' hands are low-poly (~15 points a finger): subdivide them so a finger can bend smoothly
     import bmesh
     bm = bmesh.new(); bm.from_mesh(mesh.data)
-    hf = [f for f in bm.faces if all(abs(v.co.x) > wrist_x - 0.01 and abs(v.co.z - arm_z) < 0.2 for v in f.verts)]
+    hv = [v for v in bm.verts if abs(v.co.x) > wrist_x - 0.07 and abs(v.co.z - arm_z) < 0.2]
+    bmesh.ops.remove_doubles(bm, verts=hv, dist=0.00002)          # glTF seams split the points: weld, or the subdivision cracks
+    hf = [f for f in bm.faces if all(abs(v.co.x) > wrist_x - 0.06 and abs(v.co.z - arm_z) < 0.2 for v in f.verts)]
     hedges = list({e for f in hf for e in f.edges})
     for k in range(int(globals().get("HAND_SUBDIV", 2))):
-        r = bmesh.ops.subdivide_edges(bm, edges=hedges, cuts=1, use_grid_fill=True, smooth=0.6)
+        r = bmesh.ops.subdivide_edges(bm, edges=hedges, cuts=1, use_grid_fill=True, smooth=0.0)
         hedges = [e for e in r["geom"] if isinstance(e, bmesh.types.BMEdge)] + [e for f in r["geom"] if isinstance(f, bmesh.types.BMFace) for e in f.edges]
         hedges = list(set(hedges))
     bm.to_mesh(mesh.data); bm.free(); mesh.data.update()
@@ -273,13 +275,34 @@ if globals().get("FINGERS"):
     arm.select_set(True)
     fingers_out = {}
     for side, sg in (("L", 1), ("R", -1)):
-        hand = [i for i, p in co.items() if sg * p.x > wrist_x - 0.005 and abs(p.z - arm_z) < 0.2 and abs(p.y - arm_y) < 0.2]
+        hand = [i for i, p in co.items() if sg * p.x > wrist_x - 0.06 and abs(p.z - arm_z) < 0.2 and abs(p.y - arm_y) < 0.2]
         tip = max(sg * co[i].x for i in hand); hl = tip - wrist_x
         # knuckle line: the outer ~45% of the hand is fingers (measured on the five scans: 0.52-0.58)
-        xk = wrist_x + hl * globals().get("KNUCKLE_K", 0.55)
+        # knuckle line, measured: looking down on the hand, a slice across the fingers shows gaps between them and
+        # a slice across the palm shows none. Walk in from the tips; the knuckles are where the gaps end.
+        from mathutils.bvhtree import BVHTree
+        if "_bvh" not in globals():
+            globals()["_bvh"] = BVHTree.FromPolygons([v.co.copy() for v in mesh.data.vertices], [tuple(pl.vertices) for pl in mesh.data.polygons])
+        hy = [co[i].y for i in hand if sg * co[i].x > tip - hl * 0.5]
+        ylo, yhi = min(hy) - 0.01, max(hy) + 0.01
+        def gaps(x):
+            hits = [_bvh.ray_cast(Vector((sg * x, ylo + (yhi - ylo) * k / 79.0, arm_z + 0.3)), Vector((0, 0, -1)), 0.6)[0] is not None for k in range(80)]
+            runs = 0; prev = False
+            for h in hits:
+                if h and not prev: runs += 1
+                prev = h
+            return runs
+        xk = None; seen = 0
+        for k in range(4, 60):
+            x = tip - hl * 1.5 * k / 60.0
+            if gaps(x) >= 2: seen += 1; xk = x
+            elif seen >= 3: break
+        if xk is None or seen < 3:
+            xk = wrist_x + hl * 0.3; log.append("fingers %s: no gaps between the fingers found, knuckle guessed" % side)
+        if "KNUCKLE_K" in globals(): xk = wrist_x + hl * KNUCKLE_K
         tipz = [co[i].z for i in hand if sg * co[i].x > tip - hl * 0.2]
         zlo = min(tipz) - 0.01
-        fset = [i for i in hand if sg * co[i].x > xk and co[i].z > zlo]
+        fset = [i for i in hand if sg * co[i].x > xk]        # everything past the knuckle line bends (no point left behind -> no shards)
         # the fingers touch: split them across the hand width at the 3 emptiest bands of vertices half way out
         mid = [co[i].y for i in fset if xk + (tip - xk) * 0.3 < sg * co[i].x < tip - (tip - xk) * 0.15]
         y0, y1 = min(mid), max(mid); nb = 48
@@ -314,7 +337,7 @@ if globals().get("FINGERS"):
             chains[nm] = (Vector((sg * xk, y, kz)), Vector((sg * tip, y, tz)), [i for i in allf if int(min(3, max(0, (co[i].y - ya) / max(yb - ya, 1e-6) * 4))) == q])
         thumb = []
         fingers_out[side] = chains
-        log.append("fingers %s: knuckle x %.3f hand %.3f cuts %s fingers %s thumb %d" % (side, sg * xk, hl, [round(c, 3) for c in cuts], [len(c) for c in fcs], len(thumb)))
+        log.append("fingers %s: wrist %.3f knuckle x %.3f tip %.3f cuts %s fingers %s thumb %d" % (side, wrist_x, sg * xk, tip, [round(c, 3) for c in cuts], [len(c) for c in fcs], len(thumb)))
     bpy.ops.object.mode_set(mode="EDIT")
     eb = arm.data.edit_bones
     for side, chains in fingers_out.items():
@@ -344,8 +367,9 @@ if globals().get("FINGERS"):
             for r in c:
                 t = max(0.0, min(0.999, (co[r] - base).dot(ax) / L2)) * n
                 j = int(t); f = t - j
-                ws = {gnames[j]: 1.0 - max(0.0, f - 0.5)}
-                if f > 0.5 and j + 1 < n: ws[gnames[j + 1]] = f - 0.5
+                ws = {gnames[j]: 1.0}                                       # blend +-0.25 of a segment round each joint (continuous)
+                if f > 0.75 and j + 1 < n: ws = {gnames[j]: 1.0 - (f - 0.75) * 2.0, gnames[j + 1]: (f - 0.75) * 2.0}
+                elif f < 0.25 and j > 0: ws = {gnames[j]: 0.5 + f * 2.0, gnames[j - 1]: 0.5 - f * 2.0}
                 if t < 0.35: ws = {gnames[0]: t / 0.35, "Hand." + side: 1.0 - t / 0.35}       # soft root into the palm
                 tot = sum(ws.values())
                 for vi in inv[r]:

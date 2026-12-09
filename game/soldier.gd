@@ -581,7 +581,7 @@ func _build_gun() -> void:
 	# palm centre = halfway from the wrist to the knuckles: put THAT on the grip, whatever the hand size
 	var hb: int = _arm["Hand.R"]; var mk: int = _arm["Middle2.R"]
 	if hb >= 0 and mk >= 0: hand_back = 0.5 * _bone_s(hb).distance_to(_bone_s(mk))
-	_build_body_map()
+	if body.ends_with("_tripo"): _build_body_map()      # (preview bodies only until it is verified on the shop bodies)
 	set_weapon("m4")
 
 func set_weapon(id: String) -> void:

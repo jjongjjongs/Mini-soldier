@@ -24,7 +24,7 @@ func _run() -> void:
 		var gb := gx.basis.orthonormalized()
 		var shots := []
 		# gun's right side, left side, from below-front, from above (camera in the gun's own frame)
-		for v in [Vector3(1, 0.05, 0), Vector3(-1, 0.05, 0.0), Vector3(0.25, -0.8, -0.55), Vector3(0.2, 1, 0.15)]:
+		for v in [Vector3(1, 0.05, -0.25), Vector3(-1, 0.05, -0.25), Vector3(0.35, -0.6, -0.75), Vector3(-0.35, -0.6, -0.75)]:
 			cam.position = mid + gb * (v.normalized() * float(OS.get_environment("CD") if OS.get_environment("CD") != "" else "0.75"))
 			cam.look_at(mid, gb * Vector3(0, 1, 0) if absf(v.y) < 0.7 else gb * Vector3(0, 0, -1))
 			for f in 3: await process_frame
