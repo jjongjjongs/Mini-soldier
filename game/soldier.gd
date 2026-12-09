@@ -137,6 +137,8 @@ func setup(team_color: Color, kit: Color = Color(0, 0, 0, 0)) -> void:
 	var concept := body in CLASSES or body.ends_with("_tripo")
 	gun_k = 1.15                                                                        # chibi bodies: bigger guns
 	pocket_off = Vector3(0.04, 0.0, -0.15 if body != "heavy" else -0.19) if concept else Vector3.ZERO    # thick vest: rifle in front of it
+	if body.ends_with("_tripo"):           # Tripo bodies: thicker vest / pouches -> rifle further out
+		pocket_off = Vector3(float(OS.get_environment("PX")) if OS.get_environment("PX") != "" else 0.04, float(OS.get_environment("PY")) if OS.get_environment("PY") != "" else 0.0, float(OS.get_environment("PZ")) if OS.get_environment("PZ") != "" else -0.15)
 	hand_back = 0.08                   # measured from the skeleton in _build_gun
 	elbow_out = float(OS.get_environment("ELBOW_OUT")) if OS.get_environment("ELBOW_OUT") != "" else (2.0 if body.ends_with("_tripo") else 0.0)
 	var path: String = BODIES.get(body, "")
