@@ -198,7 +198,7 @@ for v in mesh.data.vertices:
         cand = [x for x in segs if x[0] in ("Hips", "Abdomen", "Torso", "Chest", "Neck")]
     if globals().get("HIP_CORE") and crotch + 0.05 < p.z < arm_z - 0.16:     # (Tripo) wide belt / hip pouches: whole waist band on the spine
         cand = [x for x in segs if x[0] in ("Hips", "Abdomen", "Torso", "Chest")]
-    if p.z > neck_z + 0.09: cand = [x for x in segs if x[0] == "Head"] + [x for x in segs if x[0] == "Head"]
+    if p.z > neck_z + globals().get("HEAD_RIGID", 0.09): cand = [x for x in segs if x[0] == "Head"] + [x for x in segs if x[0] == "Head"]
     ds = sorted(((seg_d(p, a, c), n) for n, a, c in cand))
     d0, n0 = ds[0]; d1, n1 = ds[1]
     w0 = 1.0 / max(d0, 1e-4) ** 4; w1 = 1.0 / max(d1, 1e-4) ** 4
@@ -218,7 +218,7 @@ if SMOOTH:
         if a != b: nbs.setdefault(a, set()).add(b); nbs.setdefault(b, set()).add(a)
     nb = [list(nbs.get(rep[i], ())) if rep[i] == i else [] for i in range(len(rep))]
     W = [{g.group: g.weight for g in v.groups} for v in mesh.data.vertices]
-    rigid = [v.co.z > neck_z + 0.02 for v in mesh.data.vertices]          # head stays rigid
+    rigid = [v.co.z > neck_z + min(0.02, globals().get("HEAD_RIGID", 0.02)) for v in mesh.data.vertices]          # head stays rigid
     for it in range(SMOOTH):
         NW = []
         for i, w in enumerate(W):
