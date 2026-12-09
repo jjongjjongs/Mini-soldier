@@ -28,11 +28,11 @@ func _run() -> void:
 					for zi in range(0, int(OS.get_environment("ZN")) if OS.get_environment("ZN") != "" else 9):
 						var h := {"twist": float(tw), "off": [xi * 0.03, yi * 0.025, -0.04 - zi * 0.03], "pole_r": pr, "pole_l": [-0.8, -1.0, 0.2], "arm": k0}
 						s._hold = h
-						for f in 2: s.drive(0.0, true); await process_frame
+						for f in 8: s.drive(0.0, true); await process_frame     # let the arms settle on this spot before testing (2 frames tested a half-moved arm)
 						var r: Array = await _inside_n(s, w, L)
 						tried += 1
 						min_n = mini(min_n, r[0])
-						if r[0] > 6: continue
+						if r[0] > 2: continue
 						if not r[1]: break                     # clear but nothing behind the butt: not on the shoulder, try another spot
 						# arm needed: wrist targets vs the measured arm (unscaled)
 						var need := 0.0
