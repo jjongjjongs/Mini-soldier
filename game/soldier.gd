@@ -108,6 +108,7 @@ var fp_gun_xf := Transform3D()
 var nade_kind := "frag"           # what the throwing hand holds (좀비 모드 투척 무기)
 var _nade_k := ""
 var pocket_off := Vector3.ZERO     # long guns: shift the shoulder pocket (bulky bodies)
+var twist := TWIST                # bladed-stance torso turn (deg)
 var elbow_out := 0.0               # bulky Tripo bodies: lift the elbows out to the side so the upper arms clear the vest
 var hand_back := 0.08              # wrist this far behind the grip point (big gloves: less)                 # crowd LOD: retarget every other frame
 # the five concept characters are built in Blender (tools/blender/build_mini_v3.py -- CLASS, rigged by rig_tripo.py OWN),
@@ -140,6 +141,7 @@ func setup(team_color: Color, kit: Color = Color(0, 0, 0, 0)) -> void:
 	if body.ends_with("_tripo"):           # Tripo bodies: thicker vest / pouches -> rifle further out
 		pocket_off = Vector3(float(OS.get_environment("PX")) if OS.get_environment("PX") != "" else 0.04, float(OS.get_environment("PY")) if OS.get_environment("PY") != "" else 0.16, float(OS.get_environment("PZ")) if OS.get_environment("PZ") != "" else -0.15)
 	hand_back = 0.08                   # measured from the skeleton in _build_gun
+	twist = float(OS.get_environment("TW")) if OS.get_environment("TW") != "" else TWIST
 	elbow_out = float(OS.get_environment("ELBOW_OUT")) if OS.get_environment("ELBOW_OUT") != "" else (3.0 if body.ends_with("_tripo") else 0.0)
 	var path: String = BODIES.get(body, "")
 	if lod and body in CLASSES and ResourceLoader.exists(path.replace(".glb", "_lod.glb")): path = path.replace(".glb", "_lod.glb")
@@ -675,8 +677,8 @@ func _pose_weapon() -> void:
 		return
 	if kind == "long":
 		# bladed stance: turn the torso, keep the head facing the target
-		_turn_bone(_arm["Torso"], TWIST)
-		_turn_bone(_arm["Neck"], -TWIST * 0.8)
+		_turn_bone(_arm["Torso"], twist)
+		_turn_bone(_arm["Neck"], -twist * 0.8)
 	elif kind == "axe":
 		# the swing comes from the hips: torso coils right for the wind-up and unwinds left through the hit
 		var tw := float(_axe_pose(1.0 - _kick if _kick > 0.0 else 0.0)[2])
