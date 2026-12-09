@@ -101,6 +101,7 @@ func _close() -> void:
 
 # try-on soldier: equipped look, with the previewed item swapped in
 func _rebuild_preview() -> void:
+	if _zw_lbl: _zw_lbl.visible = false               # description belongs to zombie weapons / throwables only
 	# weapon finishes: close-up on the gun; everything else: the whole soldier
 	if _cat == "bomb" or String(Profile.item(_sel).get("cat", "")) == "bomb":
 		# bomb skins: the bomb on its own, slowly turning
@@ -129,6 +130,16 @@ func _rebuild_preview() -> void:
 		var sc := (0.45 / maxf(ab.get_longest_axis_size(), 0.001)) if zt else 1.1 / maxf(ab.size.x, 0.001)   # (throwables: hand-sized, whole)
 		_gun_pv = Node3D.new(); _gun_pv.position = Vector3(0, 10.0, 0); _vp.add_child(_gun_pv)
 		_gun_pv.add_child(g); g.scale = Vector3.ONE * sc; g.position = -ab.get_center() * sc
+		# fit the whole (turning) weapon in the panel, whatever its shape and the screen's aspect;
+		# with a description on top (zombie weapons / throwables) the weapon sits in the lower part
+		var sz := ab.size * sc
+		var rad := (sz.x * 0.88 + sz.z * 0.48) * 0.5                        # widest it gets while turning (±0.5 rad)
+		var asp := _vpc.size.x / maxf(_vpc.size.y, 1.0)
+		var th := tan(deg_to_rad(_cam.fov * 0.5))
+		var txt := 0.42 if (zw or zt) else 0.0                            # share of the height taken by the text
+		var d := maxf(rad * 1.08 / (th * asp), sz.y * 0.5 * 1.25 / (th * (1.0 - txt))) + rad * 0.5
+		var lift := d * th * txt                                           # aim above the gun -> it shows lower
+		_cam.look_at_from_position(Vector3(0, 10.0 + lift, d), Vector3(0, 10.0 + lift, 0))
 		if not zw and not zt: Profile.apply_finish(g, "fin_gold" if _sel.begins_with("gold:") else (_sel if String(Profile.item(_sel).get("cat", "")) == "finish" else ""), wid2)
 		if ctr:                                         # the counter on the gun's left side, turned toward us
 			CosX.attach_counter(g, wid2, CosX.kills(wid2)); _gun_pv.rotation.y = PI
