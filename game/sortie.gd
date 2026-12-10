@@ -16,11 +16,11 @@ const SOFT := Color(0.65, 0.71, 0.75)
 # maps drawn from their plan (assets/maps/<plan>.json) — see MapPlan
 const BOMB_MAPS := [
 	{"id": "quarter", "plan": "quarter2", "name": "구도심", "en": "OLD QUARTER", "size": "112×100m", "tag": "실내 2층 · 낮은 창 · 지하 통로", "ready": true, "ground": Color("2a2d31")},
-	{"id": "dockside", "plan": "dockside", "name": "항만 창고", "en": "DOCKSIDE", "size": "130×115m", "tag": "창고 마당 A · 부두 B · 배수로", "ready": true, "ground": Color("2a2d31")},
+	{"id": "dockside", "plan": "dockside2", "name": "항만 창고", "en": "DOCKSIDE", "size": "120×104m", "tag": "창고 2층 A · 부두 B · 배수 터널", "ready": true, "ground": Color("2a2d31")},
 	{"id": "temple", "name": "산사", "en": "MOUNTAIN TEMPLE", "size": "140×120m", "tag": "경회루 B · 대웅전 A · 계곡 · 석굴",
 		"rects": [[20, 4, 40, 36, "1d4a63"], [45, 18, 45, 36, "d6cfbf"], [18, 52, 70, 26, "b5ab92"], [36, 76, 34, 16, "8c8678"], [58, 30, 10, 8, "ff7a1a"], [16, 18, 18, 14, "f2c14e"]],
 		"ready": true, "ground": Color("31402c")},
-	{"id": "facility", "plan": "facility", "name": "연구 시설", "en": "FACILITY", "size": "130×115m", "tag": "반응로실 A · 하역장 B · 실내 복도", "ready": true, "ground": Color("2a2d31")},
+	{"id": "facility", "plan": "facility2", "name": "연구 시설", "en": "FACILITY", "size": "120×104m", "tag": "아트리움 2층 다리 · 연구동 실내 · 낮은 창", "ready": true, "ground": Color("2a2d31")},
 ]
 const MAPS := [
 	{"id": "downtown", "plan": "downtown_v3", "name": "다운타운", "en": "DOWNTOWN", "size": "82×67m · 6–12명", "tag": "주차 데크 · 실내 로비 · 지하철 터널", "ready": true, "ground": Color("2a2d31")},

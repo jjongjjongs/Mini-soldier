@@ -569,6 +569,14 @@ func _looks_from(p: Vector3, ways: Array) -> Array:
 ## from the site centre, scored by how many of the attackers' ways in (route points 12..36 m out from the site) they can
 ## see; spread at least 4 m apart; not facing a wall. Falls back to fixed offsets while the routes are not worked out yet.
 var _post_cache := {}
+## walking distance on the navmesh (jump links included); -1 when there is no way
+func _walk(a: Vector3, b: Vector3) -> float:
+	var p := NavigationServer3D.map_get_path(get_world_3d().navigation_map, a, b, true, 3)
+	if p.size() < 2 or p[p.size() - 1].distance_to(b) > 2.0: return -1.0
+	var L := 0.0
+	for i in range(1, p.size()): L += p[i - 1].distance_to(p[i])
+	return L
+
 func _posts(site: String) -> Array:
 	var c := _site_center(site)
 	var routes: Array = Lanes.sets.get(site, [])
@@ -597,7 +605,13 @@ func _posts(site: String) -> Array:
 		if out.size() >= 5: break
 	# the map's own overwatch spots (an upstairs window over the site): the second defender of the site starts there
 	var ex: Array = info.get("posts_" + site.to_lower(), [])
-	for k in ex.size(): out.insert(mini(1 + k, out.size()), [ex[k][0], ex[k][1], [ex[k][1]]])
+	# (only when it is not much further from the defenders' start than the site itself; a far window is a later post,
+	# reached when they change posts - walking there first leaves the site empty)
+	var from: Vector3 = Lanes.mid(info["def"])
+	var base := _walk(from, c)
+	for k in ex.size():
+		var near: bool = base > 0.0 and _walk(from, ex[k][0]) <= base * 1.3
+		out.insert(mini((1 if near else 2) + k, out.size()), [ex[k][0], ex[k][1], [ex[k][1]]])
 	var fall := [[c + Vector3(-3, 0, -3), Vector3.INF, []], [c + Vector3(4, 0, 2), Vector3.INF, []], [c + Vector3(0, 0, 4), Vector3.INF, []]]
 	while out.size() < 3: out.append(fall[out.size()])
 	if not routes.is_empty(): _post_cache[site] = [Lanes.version, out]
