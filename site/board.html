@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>공유 게시판 · 미니 솔저</title>
+<meta name="description" content="미니 솔저에서 직접 만든 맵·스킨·총·효과의 공유코드를 올리고 받아 가는 게시판.">
+<meta property="og:title" content="공유 게시판 · 미니 솔저">
+<meta property="og:image" content="img/hero.jpg">
+<meta name="theme-color" content="#0b0f13">
+<link rel="icon" href="img/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="board.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="index.html">MINI <b>SOLDIER</b></a>
+  <nav class="nav">
+    <a href="index.html#modes">모드</a><a href="index.html#install">설치 방법</a><a href="board.html" class="on">공유 게시판</a>
+    <a class="dl" href="index.html#download">다운로드</a>
+  </nav>
+</div></header>
+
+<main class="wrap bd">
+  <h1>공유 게시판</h1>
+  <p class="bd-sub">직접 만든 맵·스킨·총·효과의 공유코드를 올리고 받아 가세요</p>
+  <div class="bd-bar">
+    <div class="bd-chips" id="chips"></div>
+    <input id="q" class="bd-in" type="search" placeholder="제목·닉네임 검색" maxlength="20" autocomplete="off">
+    <button id="write" class="bd-btn">＋ 올리기</button>
+  </div>
+  <div id="grid" class="bd-grid"></div>
+  <p id="state" class="bd-state"></p>
+  <button id="more" class="bd-btn ghost bd-more" hidden>더 보기</button>
+  <p class="bd-foot">게임과 관계없는 글·사진은 삭제됩니다 · <a href="#" id="adm">운영자 메뉴</a></p>
+</main>
+
+<div id="modal" class="bd-dim" hidden><div class="bd-modal" id="box"></div></div>
+<div id="toast" class="bd-toast" hidden></div>
+
+<script src="board-config.js"></script>
+<script src="board.js"></script>
+</body>
+</html>
