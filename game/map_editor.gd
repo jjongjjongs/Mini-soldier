@@ -1214,7 +1214,7 @@ func _panel_right() -> void:
 			var lv := WorkshopScreen.label((Lang.t(String(rw[4])) % cur) if not String(rw[4]).contains("%d") else (Lang.t(String(rw[4])) % int(cur)), 15, FG); lv.custom_minimum_size = Vector2(76, 0); lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hr.add_child(lv)
 			_small(hr, "+", func() -> void: _setv(k, clampf(snappedf(cur + stp, 0.01), lo, hi), true), 36)
 		if String(o[0]) == "sp_zombie":                # 좀비 출현: what comes out, how wide, from which wave
-			for rw in [["나오는 것", 8, [[0, "일반"], [1, "보스도"], [2, "보스만"]], int(JumpPiece.pv(o, 8, 0))],
+			for rw in [["나오는 것", 8, [[0, "일반" if Lang.code != "en" else "Normal"], [1, "보스도"], [2, "보스만"]], int(JumpPiece.pv(o, 8, 0))],
 					["넓이", 5, [[0.5, "작게 2m"], [1.0, "보통 4m"], [2.0, "넓게 8m"]], float(o[5])],
 					["시작 웨이브", 12, [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"], [7, "7"], [10, "10"]], int(JumpPiece.pv(o, 12, 1))]]:
 				_right.add_child(WorkshopScreen.label(String(rw[0]), 14, MUTED))

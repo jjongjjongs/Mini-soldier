@@ -304,6 +304,7 @@ static func label(t: String, size: int, col: Color) -> Label:
 
 static func button(t: String, primary: bool, size := 18) -> Button:
 	var b := Button.new(); b.text = t; b.focus_mode = Control.FOCUS_NONE
+	if Lang.code == "en" and size >= 14 and size <= 17 and Lang.t(t).length() >= 7: size -= 3      # English words are wider than the Korean the chips were sized for
 	b.add_theme_font_size_override("font_size", size)
 	b.add_theme_color_override("font_color", Color(0.08, 0.06, 0.04) if primary else ACCENT)
 	b.add_theme_color_override("font_hover_color", Color(0.08, 0.06, 0.04) if primary else ACCENT)
@@ -323,9 +324,10 @@ static func toast(host: Node, t: String) -> void:
 	for k in ["left", "right", "top", "bottom"]: m.add_theme_constant_override("margin_" + k, 14)
 	m.add_child(l); p.add_child(m)
 	p.anchor_left = 0.5; p.anchor_right = 0.5; p.anchor_top = 1.0; p.anchor_bottom = 1.0
-	p.offset_top = -120; p.grow_horizontal = Control.GROW_DIRECTION_BOTH; p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.offset_top = -120; p.offset_bottom = -40; p.grow_vertical = Control.GROW_DIRECTION_BEGIN      # a tall (many-line) toast grows upward, not off the screen
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH; p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.add_child(p)
-	host.get_tree().create_timer(2.0).timeout.connect(func() -> void: if is_instance_valid(p): p.queue_free())
+	host.get_tree().create_timer(2.0 + 1.3 * t.count("\n")).timeout.connect(func() -> void: if is_instance_valid(p): p.queue_free())
 
 const CLASS_NAMES := {"rookie": "루키", "scout": "스카우트", "tech": "테크", "sniper": "스나이퍼", "heavy": "헤비"}
 

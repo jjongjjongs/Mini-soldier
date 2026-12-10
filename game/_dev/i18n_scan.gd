@@ -50,6 +50,27 @@ func _run() -> void:
 		C.reset(); C.set_zmode(a.size() > 3 and a[3] == "1")
 		change_scene_to_file(a[0])
 	for i in int(a[1]): await process_frame
+	# STEPS="fn=arg;C.prop=val;C!fn=arg;wait=30": calls on the opened editor / screen (else the scene), or on Controls
+	var tgt: Node = current_scene
+	if a[0].begins_with("ws"):
+		tgt = current_scene.get_child(current_scene.get_child_count() - 1)
+		if a[0].get_slice_count(":") > 1: tgt = tgt.get_child(tgt.get_child_count() - 1)
+	for st in OS.get_environment("STEPS").split(";", false):
+		var k: String = st.get_slice("=", 0); var raw: String = st.get_slice("=", 1) if "=" in st else ""
+		var v = raw
+		if raw.is_valid_int(): v = int(raw)
+		elif raw.is_valid_float(): v = float(raw)
+		elif raw in ["true", "false"]: v = raw == "true"
+		elif raw == "{glb}": v = {"path": ProjectSettings.globalize_path("res://assets/guns/ak.glb"), "name": "ak.glb", "size": 100000}
+		elif raw.begins_with("{first:"): v = String(Workshop.items(raw.trim_prefix("{first:").trim_suffix("}"))[0]["id"])
+		if k == "wait":
+			for i in int(v): await process_frame
+		elif k.begins_with("C."): C.set(k.substr(2), v)
+		elif k.begins_with("C!"): C.callv(k.substr(2), [] if raw == "" else [v])
+		elif k.begins_with("%"): tgt.get("_d")[k.substr(1)] = v
+		elif k.begins_with("@"): tgt.set(k.substr(1), v)
+		else: tgt.callv(k, [] if raw == "" else [v])
+		for i in 4: await process_frame
 	var seen := {}
 	for n in root.find_children("*", "Control", true, false):
 		if not (n as Control).is_visible_in_tree(): continue
