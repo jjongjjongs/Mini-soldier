@@ -13,6 +13,7 @@ PAV = len(a) > 3 and a[3] == "pavilion"
 GATE = len(a) > 3 and a[3] == "gate"       # open gate / corridor: columns + roof only
 FLH = float(a[4]) if len(a) > 4 else 4.0    # pavilion: upper floor height
 GAPX = float(a[5]) if len(a) > 5 else 1e9; GAPW = float(a[6]) if len(a) > 6 else 0.0   # opening in the front railing (stair top)
+OPT = globals().get("OPT") or {}      # enterable hall: door_f/b/l/r, win_f/b/l/r = bay indices; altar; props
 OPENW = float(a[7]) if len(a) > 7 else 0.0    # pavilion: no ground pillars in the middle |x| < OPENW/2 (a stair runs under it)     # 경회루-style: stone pillars over water, open wooden upper floor
 if not EMBED: bpy.ops.wm.read_factory_settings(use_empty=True)
 def lin(c): return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
@@ -79,7 +80,16 @@ else:
     PH = 0.12 if GATE else 0.9
     box((0, 0, PH / 2), (W + 3.0, D + 3.0, PH), STONE, 0.05 if not GATE else 0.02)
     if not GATE: box((0, 0, 0.93), (W + 2.6, D + 2.6, 0.06), STONE2, 0.02)
-    for k in (range(4) if not GATE else []):
+    def steps(side, c):                                  # 4 stone steps up the platform: side f/b/l/r, c = position along that side
+        for k in range(4):
+            o = (D if side in "fb" else W) / 2 + 1.5 - 0.18 + k * 0.35; hh = 0.225 * (4 - k)
+            if side in "fb": box((c, (-o if side == "f" else o), hh / 2), (3.0, 0.36, hh), STONE, 0.03)
+            else: box(((-o if side == "l" else o), c, hh / 2), (0.36, 3.0, hh), STONE, 0.03)
+    if OPT:
+        for side in "fblr":
+            if side in OPT.get("nosteps", ""): continue        # that door opens straight into the next hall
+            for i in OPT.get("door_" + side, []): steps(side, ((xs if side in "fb" else ys)[i] + BAY / 2))
+    for k in (range(4) if not GATE and not OPT else []):
         box((0, -(D + 3.0) / 2 - 0.35 - k * 0.35 + 1.05, 0.9 - 0.225 * (k + 1) + 0.11), (3.4, 0.36, 0.225 * (4 - k) * 1.0), STONE, 0.03)
     # columns on round stone bases
     for x in xs:
@@ -87,15 +97,48 @@ else:
             if x not in (xs[0], xs[-1]) and y not in (ys[0], ys[-1]): continue
             cyl((x, y, (0.18 if GATE else 1.0)), 0.32, 0.18, STONE2, 16, 0.3)
             cyl((x, y, (0.2 if GATE else 0.96) + CH / 2 + 0.08), 0.21, CH, COL, 16, 0.19)
-    # front doors (꽃살문) + side walls (gates / corridors stay open)
-    for i in (range(NB) if not GATE else []):
-        cx = (xs[i] + xs[i + 1]) / 2
-        box((cx, -D / 2 + 0.05, 0.96 + CH * 0.45), (BAY - 0.45, 0.08, CH * 0.85), DOOR, 0.02)
-        for k in range(3):
-            box((cx - BAY * 0.27 + k * BAY * 0.27, -D / 2 - 0.0, 0.96 + CH * 0.5), (BAY * 0.22, 0.09, CH * 0.62), PAPER, 0.01)
-    for x in ((xs[0], xs[-1]) if not GATE else []):
-        box((x, 0, 0.96 + CH * 0.45), (0.12, D - 0.4, CH * 0.85), WALL, 0.02)
-    if not GATE: box((0, D / 2, 0.96 + CH * 0.45), (W - 0.4, 0.12, CH * 0.85), WALL, 0.02)
+    Z0 = 0.96 + CH * 0.025; Z1 = 0.96 + CH * 0.875            # wall panels span Z0 .. Z1
+    def piece(side, c, w, z0, z1, m, th=0.12):
+        """a wall piece on a side: c = centre along the side, w = width"""
+        if side in "fb": box((c, (-D / 2 + 0.05 if side == "f" else D / 2), (z0 + z1) / 2), (w, th, z1 - z0), m, 0.02)
+        else: box(((xs[0] if side == "l" else xs[-1]), c, (z0 + z1) / 2), (th, w, z1 - z0), m, 0.02)
+    def bay(side, i):
+        n = NB if side in "fb" else ND; c = (xs if side in "fb" else ys)[i] + BAY / 2
+        bw = BAY - 0.45 if side == "f" else BAY + (0.0 if 0 < i < n - 1 else -0.2)
+        if i in OPT.get("door_" + side, []):               # open doorway 2.0 x 2.4 with the door leaves folded back
+            for s_ in (-1, 1): piece(side, c + s_ * (bw / 2 + 1.0) / 2, bw / 2 - 1.0, Z0, Z1, DOOR if side == "f" else WALL)
+            piece(side, c, 2.0, 0.96 + 2.4, Z1, DOOR if side == "f" else WALL)
+            for s_ in (-1, 1): piece(side, c + s_ * 1.04, 0.1, 0.96, 0.96 + 2.45, DOOR, 0.2)
+        elif i in OPT.get("win_" + side, []):              # low window: sill 0.95 m, opening 2.2 x 1.25 (climb through)
+            piece(side, c, bw, Z0, 0.96 + 0.95, WALL); piece(side, c, bw, 0.96 + 2.2, Z1, WALL)
+            for s_ in (-1, 1): piece(side, c + s_ * (bw / 2 + 1.1) / 2, bw / 2 - 1.1, 0.96 + 0.95, 0.96 + 2.2, WALL)
+            piece(side, c, 2.36, 0.96 + 0.9, 0.96 + 0.98, DOOR, 0.24); piece(side, c, 2.36, 0.96 + 2.17, 0.96 + 2.25, DOOR, 0.2)
+            for s_ in (-1, 1): piece(side, c + s_ * 1.14, 0.08, 0.96 + 0.95, 0.96 + 2.2, DOOR, 0.2)
+        elif side == "f":                                  # closed 꽃살문
+            piece(side, c, bw, Z0, Z1, DOOR, 0.08)
+            for k in range(3): box((c - BAY * 0.27 + k * BAY * 0.27, -D / 2 - 0.0, 0.96 + CH * 0.5), (BAY * 0.22, 0.09, CH * 0.62), PAPER, 0.01)
+        else: piece(side, c, bw, Z0, Z1, WALL)
+    if OPT:
+        for side in "fblr":
+            for i in range(NB if side in "fb" else ND): bay(side, i)
+        box((0, 0, 0.98), (W - 0.3, D - 0.3, 0.05), mat("H_Floor", (0.70, 0.55, 0.38), 0.8), 0.0)   # pale wooden floor (the room reads bright)
+        box((0, 0, 0.96 + CH + 0.05), (W + 0.2, D + 0.2, 0.08), PAPER, 0.0)        # flat ceiling under the roof
+        for x in xs[1:-1]:                                                           # inner columns (cover)
+            for y in ys[1:-1]: cyl((x, y, 0.96 + CH / 2), 0.21, CH, COL, 16, 0.19)
+        if OPT.get("altar"):                                                         # 불단: a wide low dais at the back wall
+            box((0, D / 2 - 1.3, 0.96 + 0.55), (BAY * 1.6, 1.4, 1.1), DOOR, 0.04); box((0, D / 2 - 1.3, 0.96 + 1.16), (BAY * 1.7, 1.55, 0.12), DAN2, 0.03)
+            cyl((0, D / 2 - 1.2, 0.96 + 1.75), 0.55, 1.1, DAN2, 12, 0.3)
+        for kx, ky, kw, kd, kh in OPT.get("props", []): box((kx, ky, 0.96 + kh / 2), (kw, kd, kh), DOOR, 0.04)   # chests / low tables
+    else:
+        # front doors (꽃살문) + side walls (gates / corridors stay open)
+        for i in (range(NB) if not GATE else []):
+            cx = (xs[i] + xs[i + 1]) / 2
+            box((cx, -D / 2 + 0.05, 0.96 + CH * 0.45), (BAY - 0.45, 0.08, CH * 0.85), DOOR, 0.02)
+            for k in range(3):
+                box((cx - BAY * 0.27 + k * BAY * 0.27, -D / 2 - 0.0, 0.96 + CH * 0.5), (BAY * 0.22, 0.09, CH * 0.62), PAPER, 0.01)
+        for x in ((xs[0], xs[-1]) if not GATE else []):
+            box((x, 0, 0.96 + CH * 0.45), (0.12, D - 0.4, CH * 0.85), WALL, 0.02)
+        if not GATE: box((0, D / 2, 0.96 + CH * 0.45), (W - 0.4, 0.12, CH * 0.85), WALL, 0.02)
 
     top = (0.2 if GATE else 0.96) + CH
 # beams + dancheong bands (창방 / 평방), brackets (공포) as stacked blocks

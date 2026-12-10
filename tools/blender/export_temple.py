@@ -97,9 +97,10 @@ data = {"bounds": [-70, -60, 140, 120], "att": att, "def": dfn,
         "site_a": poly_c(SITE_A, 11, 8), "site_b": poly_c(SITE_B, 13, 10),
         "site_a_c": G(*SITE_A, 0.0), "site_b_c": [SITE_B[0] - 70, GH_BASE, SITE_B[1] - 60],
         "mid": G(80, 72, 0.5), "outline": [[x - 70, y - 60] for x, y in OUTLINE],
-        "trunks": inside_trees,
+        "trunks": inside_trees, "vaults": json.loads(bpy.context.scene.get("vaults", "[]")),
         "cave": [[r[0][0] - 70, r[0][2], r[0][1] - 60, r[1][0] - 70, r[1][2], r[1][1] - 60, r[2]] for r in RAMPS if r[3] == "cave"]}
 json.dump(data, open(OUTDIR + "/temple.json", "w"))
+if "--no-render" in sys.argv: print("EXPORTED (no overview)"); sys.exit(0)
 # radar overview: orthographic top render covering the bounds exactly
 sc = bpy.context.scene
 for o in list(bpy.data.objects):

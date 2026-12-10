@@ -139,7 +139,7 @@ for (x0, y0, h0), (x1, y1, h1), w, k in RAMPS:
     if k == "stairs":                                   # side cheek stones
         for side in (-1, 1):
             dx, dy = x1 - x0, y1 - y0; nx, ny = -dy / L * (w / 2 + 0.25) * side, dx / L * (w / 2 + 0.25) * side
-            if abs(h1 - h0) > 3.5 and side < 0: continue          # 경회루 stair: no cheek on the deck side
+            if h1 == GH_DECK and side < 0: continue          # 경회루 stair: no cheek on the deck side
             for s in range(n):
                 t = (s + 0.5) / n; x = x0 + dx * t + nx; y = y0 + dy * t + ny; z = h0 + (h1 - h0) * (s + 1) / n
                 p = B(x, y); box((p.x, p.y, z - 0.1), (L / n + 0.05, 0.5, 0.9), STONEM, rot=ang, bev=0.05, name="Stone")
@@ -164,11 +164,11 @@ for t, label in ((0.0, "in"), (1.0, "out")):           # glow at the cave mouths
 print("buildings")
 HANOK = open(os.path.join(HERE, "build_hanok.py")).read()
 def building(kind, x, y, rot, args):
-    g = {"EMBED": True, "LOW": True, "ARGS": ["/tmp/x.blend"] + [str(v) for v in args], "__name__": "hanok"}
+    g = {"EMBED": True, "LOW": True, "ARGS": ["/tmp/x.blend"] + [str(v) for v in args], "__name__": "hanok", "OPT": HALL_OPTS.get((x, y))}
     exec(HANOK, g)
     o = g["RESULT"]; o.name = "Bld_" + kind
     z = GH_BASE if (x, y) == (31, 28) else hat(x, y)
-    if kind == "pavilion" and (x, y) != (31, 28): z = hat(x, y + 4)     # 만세루: stands at the foot of the stairs
+    if kind == "pavilion" and (x, y) != (31, 28): z = MS_BASE           # 만세루: stands at the foot of the stairs
     p = B(x, y); o.location = (p.x, p.y, z - (0.0 if kind in ("pavilion",) else 0.15)); o.rotation_euler.z = -math.radians(rot)
     if kind == "gate":                                    # open gate: sink the thin sill to the lowest ground under it (no lip to trip on)
         bpy.context.view_layer.update(); lz = min(v.co.z for v in o.data.vertices)
@@ -186,10 +186,37 @@ def building(kind, x, y, rot, args):
         if low < top - 0.3:
             cc = o.matrix_world @ Vector(((x0 + x1) / 2, (y0 + y1) / 2, lz))
             box((cc.x, cc.y, (top + low - 1.0) / 2), (x1 - x0, y1 - y0, top - low + 1.0), STONEM, rot=-math.radians(rot), bev=0.04)
+    opt = HALL_OPTS.get((x, y))
+    if opt:                                               # low windows: inside / outside / sill points for the bots' jump links (Godot coords)
+        bpy.context.view_layer.update(); nb, nd = int(args[0]), int(args[1]); Wd, Dp = nb * 3.2, nd * 3.2
+        for side in "fblr":
+            for i in opt.get("win_" + side, []):
+                c = -(Wd if side in "fb" else Dp) / 2 + i * 3.2 + 1.6
+                w0 = {"f": (c, -Dp / 2), "b": (c, Dp / 2), "l": (-Wd / 2, c), "r": (Wd / 2, c)}[side]
+                nrm = {"f": (0, -1), "b": (0, 1), "l": (-1, 0), "r": (1, 0)}[side]
+                # inside floor, the ground beyond the platform edge, the sill, the platform ledge (bots: in <-> ground via sill + ledge)
+                pts = [o.matrix_world @ Vector((w0[0] + nrm[0] * d_, w0[1] + nrm[1] * d_, zz)) for d_, zz in ((-0.9, 1.0), (2.7, 0.0), (0.0, 1.95), (1.2, 0.96))]
+                pts[1].z = hat(pts[1].x + 70.0, 60.0 - pts[1].y)
+                VAULTS.append([[round(q.x, 2), round(q.z, 2), round(-q.y, 2)] for q in pts])
     if kind == "bell":
         bpy.ops.mesh.primitive_cone_add(vertices=24, radius1=0.75, radius2=0.5, depth=1.6, location=(p.x, p.y, z + 2.8)); b = bpy.context.active_object; b.name = "CaveRock_bell"; b.data.materials.append(BRONZE)
     return o
+VAULTS = []
 for kind, x, y, rot, args in BUILDINGS: building(kind, x, y, rot, args)
+import json as _json; SC["vaults"] = _json.dumps(VAULTS)
+# ---------------------------------------------------------------- 만세루 stair landing + 담장 (cover walls)
+(lx0, ly0), (lx1, ly1) = MS_LANDING; lc = B((lx0 + lx1) / 2, (ly0 + ly1) / 2)
+box((lc.x, lc.y, MS_DECK - 0.2), (2.4, abs(ly1 - ly0), 0.4), STEPM, bev=0.03)
+box((lc.x, lc.y, (4.5 + MS_DECK - 0.4) / 2), (2.4, abs(ly1 - ly0), MS_DECK - 0.4 - 4.5), STONEM, bev=0.04)   # pier under the stair head
+PLASTER = mat("T_Plaster", (0.66, 0.58, 0.46), 0.9); CAPM = mat("T_DamCap", (0.20, 0.21, 0.23), 0.6)
+def damjang(p0, p1, hh, z):
+    L = math.hypot(p1[0] - p0[0], p1[1] - p0[1]); ang = math.atan2(-(p1[1] - p0[1]), p1[0] - p0[0]); c = B((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
+    box((c.x, c.y, z + 0.05), (L, 0.62, 0.7), STONEM, rot=ang, bev=0.05, name="Stone_dam")                    # stone footing
+    box((c.x, c.y, z + (0.4 + hh - 0.2) / 2), (L - 0.06, 0.46, hh - 0.6), PLASTER, rot=ang, bev=0.03, name="Stone_dam")
+    box((c.x, c.y, z + hh - 0.14), (L + 0.16, 0.86, 0.12), CAPM, rot=ang, bev=0.04, name="Stone_dam")         # tile cap: eave + ridge
+    box((c.x, c.y, z + hh - 0.03), (L + 0.1, 0.5, 0.16), CAPM, rot=ang, bev=0.06, name="Stone_dam")
+for p0, p1, hh in DAMJANG:
+    damjang(p0, p1, hh, min(hat(*p0), hat(*p1), hat((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)))
 # ---------------------------------------------------------------- pagoda + lanterns at A
 print("pagoda")
 ax, ay = SITE_A; p = B(ax, ay); z0 = hat(ax, ay)

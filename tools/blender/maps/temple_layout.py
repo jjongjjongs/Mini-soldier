@@ -59,24 +59,44 @@ BRIDGES = [(gh(12.5, -3.0), gh(21.5, -3.0), 4.8, 3.0), (gh(12.5, 3.0), gh(21.5, 
            (gh(6.0, -10.2), gh(6.0, -21.0), 4.8, 3.0), (gh(-5.0, 9.8), gh(-5.0, 15.5), 4.8, 3.0)]      # 남쪽 · 북쪽 다리
 for (x0, y0), (x1, y1), hz, w in BRIDGES:                   # bridges are walkable strips too
     RAMPS.append(((x0, y0, hz), (x1, y1, hz), w, "bridge"))
+# 만세루 upper floor: a stone stair on the A terrace + a landing over to the deck
+MS_BASE = 5.18; MS_DECK = MS_BASE + 5.6 + 0.36      # the pavilion stands on the stair slope under it
+RAMPS.append(((114.0, 46.4, 7.2), (106.0, 46.4, MS_DECK), 2.0, "stairs"))
+MS_LANDING = ((105.0, 45.4), (105.0, 50.4))
+RAMPS.append(((105.0, 45.4, MS_DECK), (105.0, 50.4, MS_DECK), 2.2, "bridge"))
 SITE_A = (102, 40); SITE_B = (31, 28)
 ATT_SPAWN = (76, 112); DEF_SPAWN = (96, 14)
 # buildings: (kind, x, y, rot_deg, args for build_hanok [bays, depth, mode, floor])
 BUILDINGS = [
     ("hall", 104, 27, -7, [5, 3]),                 # 대웅전
-    ("hall", 82, 36, 20, [3, 1]),                  # 승방 (서)
-    ("hall", 126, 38, -17, [3, 1]),                # 승방 (동)
-    ("pavilion", 100, 54, 0, [4, 2, "pavilion", 5.6, 99, 0, 6.8]),   # 만세루 (아래 통과, 가운데 기둥 없음)
+    ("hall", 82, 36, 20, [3, 2]),                  # 승방 (서) - two bays deep so it is a room
+    ("hall", 126, 38, -17, [3, 2]),                # 승방 (동)
+    ("pavilion", 100, 54, 180, [4, 2, "pavilion", 5.6, -5.0, 2.0, 6.8]),   # 만세루 (아래 통과, 가운데 기둥 없음); turned so the railing gap faces the A terrace stair
     ("bell", 70, 70, 12, [1, 1, "gate"]),                 # 범종각
     ("pavilion", 31, 28, 14, [6, 4, "pavilion", 4.4, -1.6, 2.0]),   # 경회루 (B) on its stone island; railing open at the stair top
     ("hall", 96, 78, 6, [3, 2]),                   # 요사채
-    ("hall", 106, 82, -9, [3, 2]),
+    ("hall", 106, 81, -9, [3, 2]),               # its west door lines up with the east door of the hall above
     ("hall", 86, 86, 3, [2, 2]),
     ("gate", 64, 86.5, 0, [3, 1, "gate"]),         # 천왕문 (top of the first stairs)
     ("gate", 64, 106, 0, [1, 1, "gate"]),          # 일주문 (in line with the stairs)
     ("gate", 64.1, 16.7, 58, [3, 1, "gate"]),       # 수정전 문: straddles the top of the pond-terrace stairs
     ("hall", 80, 14, 0, [3, 2]),                   # 산신각 (수비)
 ]
+# enterable halls: build_hanok OPT by (x, y) - bay indices, f = front (the side with the steps), l / r = local -x / +x
+HALL_OPTS = {
+    (104, 27): {"door_f": [1, 2, 3], "door_b": [4], "win_l": [1], "win_r": [1], "altar": True,
+                "props": [(-5.6, 2.6, 1.6, 0.9, 1.0), (5.2, -2.4, 0.9, 1.6, 1.0)]},                         # 대웅전
+    (82, 36): {"door_r": [0], "win_r": [1], "door_f": [0], "win_f": [2], "props": [(1.6, 2.2, 1.6, 0.8, 0.95)]},      # 승방 (서)
+    (126, 38): {"door_l": [0], "win_l": [1], "door_f": [2], "win_f": [0], "props": [(-1.6, 2.2, 1.6, 0.8, 0.95)]},    # 승방 (동)
+    (96, 78): {"door_f": [1], "door_b": [1], "door_r": [0], "nosteps": "r", "win_l": [0], "props": [(-3.2, 2.3, 1.4, 0.8, 0.95)]},   # 요사채
+    (106, 81): {"door_l": [1], "nosteps": "l", "door_b": [1], "win_f": [1], "win_r": [0], "props": [(3.2, 2.3, 1.4, 0.8, 0.95)]},
+    (86, 86): {"door_f": [0], "door_b": [1], "win_r": [0], "props": [(2.0, -2.2, 0.8, 1.4, 0.95)]},
+    (80, 14): {"door_f": [1], "door_l": [0], "win_r": [0], "win_b": [1], "props": [(3.0, 2.2, 1.6, 0.8, 0.95)]},      # 산신각
+}
+# 담장 (tile-capped walls) as cover round B: (x0, y0) -> (x1, y1), height. Island pieces in 경회루-local coords.
+DAMJANG = [((27.5, 56.0), (34.0, 54.5), 1.8), ((38.0, 52.5), (42.0, 49.5), 1.1), ((32.5, 9.6), (37.5, 10.8), 1.1),
+           (gh(11.8, -1.5), gh(11.8, 1.5), 1.8), (gh(3.5, -8.3), gh(8.5, -8.3), 1.1), (gh(-7.5, 8.3), gh(-2.5, 8.3), 1.1),
+           (gh(-13.2, -3.0), gh(-13.2, 3.0), 1.8)]
 def inside(pt, poly):
     x, y = pt; c = False; n = len(poly)
     for i in range(n):

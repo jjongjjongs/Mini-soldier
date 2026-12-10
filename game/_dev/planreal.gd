@@ -16,7 +16,7 @@ func _run() -> void:
 	current_scene.add_child(so)
 	for i in 10: await process_frame
 	var card: Dictionary = SortieScreen.maps_for("bomb").filter(func(m): return m["id"] == id)[0]
-	print("SORTIE card: ", card["name"], " · ", card["size"], " · ", card["tag"], " · plan ", card["plan"])
+	print("SORTIE card: ", card["name"], " · ", card["size"], " · ", card["tag"], " · plan ", card.get("plan", "-"))
 	C.sel_map = id; so._refresh()
 	await _shot("r1_sortie")
 	so._launch()

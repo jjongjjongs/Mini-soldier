@@ -61,6 +61,9 @@ func build_temple() -> Dictionary:
 		var c := (a + b) * 0.5; var dir := (b - a) / L
 		var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(L + 0.6, 40.0, 1.0)
 		cs.shape = bx; sb.add_child(cs); sb.position = Vector3(c.x, 15.0, c.y); sb.rotation.y = -atan2(dir.y, dir.x); nav.add_child(sb)
+	# low windows of the halls: a two-way jump link over each sill for the bots
+	for v in d.get("vaults", []):
+		JumpLinks.add_link(nav, Vector3(v[0][0], v[0][1], v[0][2]), Vector3(v[1][0], v[1][1], v[1][2]), "up", [Vector3(v[2][0], v[2][1], v[2][2]), Vector3(v[3][0], v[3][1], v[3][2])], true)   # inside <-> yard, over the sill and the platform ledge
 	Radar.overview = load("res://assets/maps/temple_overview.png")
 	var ac: Array = d["site_a_c"]; var bc: Array = d["site_b_c"]
 	_site_mark("A", Vector3(ac[0], float(ac[1]) + 0.06, ac[2]), PLANT)

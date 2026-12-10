@@ -41,7 +41,7 @@ for (x0, y0, h0), (x1, y1, h1), w, k in RAMPS:
     h[m] = h0 + (h1 - h0) * tt[m]; kind[m] = 5 if k == "cave" else (1 if k == "bridge" else 2)
 # landings: where a stair / path / tunnel ends with lower ground ahead, carry its end height on for RAMP_PAD m
 for (x0, y0, h0), (x1, y1, h1), w, k in RAMPS:
-    if k == "bridge" or h1 == GH_DECK: continue           # 경회루 stair has its own stone landing
+    if k == "bridge" or h1 in (GH_DECK, MS_DECK): continue           # 경회루 stair has its own stone landing
     dx, dy = x1 - x0, y1 - y0; L = math.hypot(dx, dy); ux, uy = dx / L, dy / L
     t = ((xx - x0) * ux + (yy - y0) * uy) / L; s = np.abs(-(xx - x0) * uy + (yy - y0) * ux)
     for lo, hi, he in ((-RAMP_PAD / L, -0.02, h0), (1.02, 1 + RAMP_PAD / L, h1)):

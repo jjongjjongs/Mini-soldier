@@ -25,9 +25,9 @@ def vis(o): o["vis"] = True; return o
 P = {}
 # ================================================================ 산사
 HANOK = open(os.path.join(HERE, "build_hanok.py")).read()
-def hanok(args):
+def hanok(args, opt=None):
     def f():
-        gg = {"EMBED": True, "LOW": True, "ARGS": ["/tmp/x.blend"] + [str(v) for v in args], "__name__": "hanok"}
+        gg = {"EMBED": True, "LOW": True, "ARGS": ["/tmp/x.blend"] + [str(v) for v in args], "__name__": "hanok", "OPT": opt}
         exec(HANOK, gg)
     return f
 P["hanok_hall"] = ("한옥 법당 (5칸)", "산사", "", hanok([5, 3]))
@@ -36,6 +36,18 @@ P["hanok_room"] = ("한옥 승방 (3칸)", "산사", "", hanok([3, 1]))
 P["hanok_pavilion"] = ("누각 (2층 마루)", "산사", "", hanok([4, 2, "pavilion", 5.6, 99, 0, 6.8]))
 P["hanok_gate3"] = ("한옥 대문 (3칸)", "산사", "", hanok([3, 1, "gate"]))
 P["hanok_gate1"] = ("일주문", "산사", "", hanok([1, 1, "gate"]))
+# enterable halls (산사 remake): open doors, low windows to climb through, floor + ceiling, altar / chest inside
+P["hanok_hall_in"] = ("한옥 법당 (들어감)", "산사", "", hanok([5, 3], {"door_f": [1, 2, 3], "door_b": [4], "win_l": [1], "win_r": [1], "altar": True,
+    "props": [(-5.6, 2.6, 1.6, 0.9, 1.0), (5.2, -2.4, 0.9, 1.6, 1.0)]}))
+P["hanok_house_in"] = ("한옥 요사채 (들어감)", "산사", "", hanok([3, 2], {"door_f": [1], "door_b": [1], "win_l": [0], "win_r": [1], "props": [(-3.2, 2.3, 1.4, 0.8, 0.95)]}))
+PLASTER = mat("x_plaster", (0.66, 0.58, 0.46), 0.9, grime=0.2); DAMCAP = mat("x_damcap", (0.20, 0.21, 0.23), 0.6, grime=0.1)
+def damjang(L, hh):
+    def f():
+        box(V((0, 0, 0.2)), (L, 0.62, 0.4), STONE); box(V((0, 0, (0.4 + hh - 0.2) / 2)), (L - 0.06, 0.46, hh - 0.6), PLASTER)
+        box(V((0, 0, hh - 0.14)), (L + 0.16, 0.86, 0.12), DAMCAP); box(V((0, 0, hh - 0.03)), (L + 0.1, 0.5, 0.16), DAMCAP)
+    return f
+P["dam_wall"] = ("담장 (높음 5m)", "산사", "x_plaster", damjang(5.0, 1.8))
+P["dam_wall_low"] = ("담장 (낮음 5m)", "산사", "x_plaster", damjang(5.0, 1.1))
 def bell():
     hanok([1, 1, "gate"])()
     bpy.ops.mesh.primitive_cone_add(vertices=24, radius1=0.75, radius2=0.5, depth=1.6, location=(0, 0, 2.8)); bpy.context.active_object.data.materials.append(BRONZE)
