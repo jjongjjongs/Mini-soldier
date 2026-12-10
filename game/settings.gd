@@ -7,6 +7,9 @@ var _sens_val: Label
 var _ssens_val: Label
 var _lang_btns: Array = []
 var _ver: Label
+var _data_msg: Label
+var _imp_btn: Button
+var _imp_armed := false
 
 func _ready() -> void:
 	layer = 95
@@ -19,6 +22,7 @@ func open() -> void:
 	_sheet.visible = true
 
 func close() -> void:
+	_disarm(); _say("")
 	_sheet.visible = false
 
 func _build() -> void:
@@ -40,7 +44,7 @@ func _build() -> void:
 	panel.add_theme_stylebox_override("panel", sb)
 	_sheet.add_child(panel)
 
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8)
 	panel.add_child(v)
 
 	var head := HBoxContainer.new()
@@ -122,6 +126,33 @@ func _build() -> void:
 	he.pressed.connect(_open_hud_editor)
 	v.add_child(he)
 
+	# all data (records, coins, purchases, 제작 items, imported models) -> one file in Download/MiniSoldier and back
+	v.add_child(_sep())
+	var drow := HBoxContainer.new(); drow.add_theme_constant_override("separation", 8)
+	var dleft := VBoxContainer.new(); dleft.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dleft.add_theme_constant_override("separation", 0)
+	var dl := Label.new(); dl.text = "데이터"; dl.add_theme_font_size_override("font_size", 24)
+	dleft.add_child(dl)
+	var ds := Label.new(); ds.text = "기록·코인·구매·제작물 전체"; ds.add_theme_font_size_override("font_size", 16)
+	ds.add_theme_color_override("font_color", Color(0.45, 0.52, 0.58))
+	dleft.add_child(ds)
+	drow.add_child(dleft)
+	var eb := Button.new(); eb.text = "내보내기"; eb.focus_mode = Control.FOCUS_NONE
+	eb.custom_minimum_size = Vector2(120, 44); eb.add_theme_font_size_override("font_size", 22)
+	eb.pressed.connect(_export_data)
+	drow.add_child(eb)
+	_imp_btn = Button.new(); _imp_btn.text = "불러오기"; _imp_btn.focus_mode = Control.FOCUS_NONE
+	_imp_btn.custom_minimum_size = Vector2(120, 44); _imp_btn.add_theme_font_size_override("font_size", 22)
+	_imp_btn.pressed.connect(_import_data)
+	drow.add_child(_imp_btn)
+	v.add_child(drow)
+	_data_msg = Label.new(); _data_msg.add_theme_font_size_override("font_size", 16)
+	_data_msg.add_theme_color_override("font_color", Color(1.0, 0.72, 0.38))
+	_data_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_data_msg.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_data_msg.visible = false
+	v.add_child(_data_msg)
+
 	var ver := Label.new(); _ver = ver
 	ver.add_theme_font_size_override("font_size", 18)
 	ver.add_theme_color_override("font_color", Color(0.45, 0.52, 0.58))
@@ -138,6 +169,55 @@ func _set_lang(c: String) -> void:
 	var scene := get_tree().current_scene
 	if scene and scene.scene_file_path.ends_with("Menu.tscn"):      # (texts put together in code are made again)
 		get_tree().reload_current_scene()
+
+func _say(t: String) -> void:
+	_data_msg.text = t; _data_msg.visible = t != ""
+	if _ver: _ver.visible = t == ""            # (the message takes the version line's place: the sheet stays inside a 720-high screen)
+
+func _disarm() -> void:
+	_imp_armed = false
+	if _imp_btn: _imp_btn.text = "불러오기"
+
+## Android: the file lives in Download/, which needs the all-files permission (asked once, then tap again)
+func _storage_ok() -> bool:
+	if ModelLib.can_read(): return true
+	ModelLib.ask_permission()
+	_say(Lang.t("파일 접근 권한을 허용한 뒤 다시 눌러 주세요."))
+	return false
+
+func _export_data() -> void:
+	Sfx.play("ui"); _disarm()
+	if not _storage_ok(): return
+	var r := Backup.export_all()
+	if r.get("ok", false):
+		_say(Lang.t("저장했습니다: Download/MiniSoldier/%s (파일 %d개 · %s)") % [Backup.FILE, int(r.n), _size(int(r.bytes))])
+	else:
+		_say(Lang.t("저장하지 못했습니다. 파일 접근 권한을 확인해 주세요."))
+
+func _import_data() -> void:
+	Sfx.play("ui")
+	if not _storage_ok(): return
+	if not Backup.exists():
+		_disarm(); _say(Lang.t("Download/MiniSoldier 폴더에 %s 파일이 없습니다.") % Backup.FILE); return
+	if not _imp_armed:                         # first tap: say what will happen, second tap does it
+		var i := Backup.info()
+		if i.is_empty() or String(i.get("app", "")) != "minisoldier":
+			_say(Lang.t("이 파일은 미니 솔저 백업 파일이 아닙니다.")); return
+		_imp_armed = true; _imp_btn.text = "덮어쓰기"
+		_say(Lang.t("%s 에 저장한 데이터입니다. 지금 이 앱의 데이터를 모두 덮어씁니다. 계속하려면 [덮어쓰기]를 누르세요.") % String(i.get("time", "?")))
+		return
+	_disarm()
+	var r := Backup.import_all()
+	if not r.get("ok", false):
+		_say(Lang.t("불러오지 못했습니다.")); return
+	_say(Lang.t("불러왔습니다 (파일 %d개).") % int(r.n))
+	_sync()
+	var scene := get_tree().current_scene
+	if scene and scene.scene_file_path.ends_with("Menu.tscn"):
+		get_tree().reload_current_scene()
+
+func _size(b: int) -> String:
+	return ("%.1f MB" % (b / 1048576.0)) if b >= 1048576 else ("%d KB" % maxi(1, b / 1024))
 
 func _open_hud_editor() -> void:
 	Sfx.play("ui")

@@ -92,7 +92,8 @@ func _on_done(result: int, code: int, _headers: PackedStringArray, body: PackedB
 	var best := 0
 	var besturl := ""
 	if typeof(data) == TYPE_DICTIONARY and data.has("assets"):
-		var re := RegEx.create_from_string("(?:minisoldier|reborn)-v(\\d+)\\.apk")
+		# an install with the old app id can only take the old-id build (reborn-vN.apk); the new app takes minisoldier-vN.apk
+		var re := RegEx.create_from_string(("reborn" if Backup.is_old_app() else "minisoldier") + "-v(\\d+)\\.apk")
 		for a in data["assets"]:
 			var m := re.search(str(a.get("name", "")))
 			if m:

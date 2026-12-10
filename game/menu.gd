@@ -46,6 +46,42 @@ func _ready() -> void:
 	if not Updater.checked.is_connected(_on_update_checked):
 		Updater.checked.connect(_on_update_checked)
 	Updater.refresh()
+	if Backup.is_old_app() and not _moved_seen: _moved_notice()
+
+# ---- the app id changed: an install with the old id is told how to carry its data to the new app (once per launch)
+static var _moved_seen := false
+const SITE := "https://jjongjjongs.github.io/Reborn/"
+func _moved_notice() -> void:
+	_moved_seen = true
+	var dim := ColorRect.new(); dim.color = Color(0.02, 0.03, 0.04, 0.86)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT); dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(dim)
+	var box := PanelContainer.new()
+	box.anchor_left = 0.5; box.anchor_right = 0.5; box.anchor_top = 0.5; box.anchor_bottom = 0.5
+	box.offset_left = -330; box.offset_right = 330; box.offset_top = -115; box.offset_bottom = 115
+	box.grow_horizontal = Control.GROW_DIRECTION_BOTH; box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var sb := _sb(Color(0.09, 0.12, 0.15), ACCENT, 2, 16); sb.set_content_margin_all(24)
+	box.add_theme_stylebox_override("panel", sb)
+	dim.add_child(box)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 14); box.add_child(v)
+	var t := Label.new(); t.text = "앱이 새로 바뀌었습니다"
+	t.add_theme_font_size_override("font_size", 30); t.add_theme_color_override("font_color", ACCENT)
+	v.add_child(t)
+	var b := Label.new(); b.text = "이 앱은 더 이상 업데이트되지 않습니다.\n설정 › 데이터 › 내보내기를 누른 뒤, 새 미니 솔저를 설치해 불러오기를 누르세요."
+	b.add_theme_font_size_override("font_size", 21); b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.custom_minimum_size = Vector2(600, 0)
+	v.add_child(b)
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); row.alignment = BoxContainer.ALIGNMENT_END
+	for it in [["나중에", ""], ["내보내기", "exp"], ["새 앱 받기", "site"]]:
+		var bt := Button.new(); bt.text = it[0]; bt.focus_mode = Control.FOCUS_NONE
+		bt.custom_minimum_size = Vector2(150, 50); bt.add_theme_font_size_override("font_size", 22)
+		bt.pressed.connect(func() -> void:
+			Sfx.play("ui")
+			if it[1] == "site": OS.shell_open(SITE); return
+			dim.queue_free()
+			if it[1] == "exp": Settings.open())
+		row.add_child(bt)
+	v.add_child(row)
 
 # ---- top bar: avatar + name/level, gold ----
 func _top_bar() -> void:
