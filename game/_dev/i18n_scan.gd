@@ -46,6 +46,9 @@ func _run() -> void:
 		var ws := WorkshopScreen.new(); current_scene.add_child(ws)
 		for i in 5: await process_frame
 		if a[0].get_slice_count(":") > 1: ws._open_editor(a[0].get_slice(":", 1), "")
+	elif a[0] == "solo":                                      # zombie mode with an AI squad mate: the co-op rules (NetGame) run offline
+		C.reset(); C.set_zmode(true)
+		root.get_node("Net").solo_start(1, "reg")
 	else:
 		C.reset(); C.set_zmode(a.size() > 3 and a[3] == "1")
 		change_scene_to_file(a[0])
@@ -63,6 +66,17 @@ func _run() -> void:
 		elif raw in ["true", "false"]: v = raw == "true"
 		elif raw == "{glb}": v = {"path": ProjectSettings.globalize_path("res://assets/guns/ak.glb"), "name": "ak.glb", "size": 100000}
 		elif raw.begins_with("{first:"): v = String(Workshop.items(raw.trim_prefix("{first:").trim_suffix("}"))[0]["id"])
+		if k.begins_with("N:"):                              # N:<ClassName>.fn=arg | N:<ClassName>.@prop=val : the first node of that class
+			var cn: String = k.substr(2).get_slice(".", 0); var mem: String = k.substr(2).get_slice(".", 1)
+			var hit: Node = null
+			for n in root.find_children("*", "", true, false):
+				var sc = n.get_script()
+				if sc != null and sc.get_global_name() == cn: hit = n; break
+			if hit == null: print("STEP: no node of class ", cn)
+			elif mem.begins_with("@"): hit.set(mem.substr(1), v)
+			else: hit.callv(mem, [] if raw == "" else [v])
+			for i in 4: await process_frame
+			continue
 		if k == "wait":
 			for i in int(v): await process_frame
 		elif k.begins_with("C."): C.set(k.substr(2), v)

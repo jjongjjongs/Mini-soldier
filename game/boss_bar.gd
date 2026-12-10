@@ -20,7 +20,7 @@ func _ready() -> void:
 	add_child(_banner)
 
 func add_boss(boss: Node, title: String) -> void:
-	_banner.text = Lang.t("⚠ 보스 등장 · %s") % title
+	_banner.text = Lang.t("⚠ 보스 등장 · %s") % Lang.t(title)
 	_banner.visible = true; _banner_t = 3.2
 	var i := _rows.size()
 	var box := Control.new(); box.mouse_filter = Control.MOUSE_FILTER_IGNORE
