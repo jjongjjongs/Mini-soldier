@@ -33,10 +33,10 @@ func _ready() -> void:
 		var zg3 := ZoneGates.new(); add_child(zg3)
 		zg3.setup_made(_map["gates"], _map.get("nav"))
 		wm.zones = zg3
-	elif ZoneGates.has_zones("zombie_reststop") and Controls.sel_map == "reststop":
+	elif ZoneGates.has_zones("reststop4") and Controls.sel_map == "reststop":
 		var navs := find_children("*", "NavigationRegion3D", true, false)
 		var zg := ZoneGates.new(); add_child(zg)
-		zg.setup("zombie_reststop", navs[0] if navs.size() > 0 else null, _map.get("bounds", Rect2()))
+		zg.setup("reststop4", navs[0] if navs.size() > 0 else null, _map.get("bounds", Rect2()))
 		wm.zones = zg
 	if not coop_client: add_child(wm)
 	if Net.active():
@@ -46,7 +46,7 @@ func _build_world() -> void:
 	var custom: bool = MapCustom.modes(MapCustom.def_of(Controls.sel_map)).get("zombie", false)
 	if not custom and not Controls.sel_map in ["reststop", "ruins", "school", "bridge"]: Controls.sel_map = "reststop"     # survival has its own maps (+ made maps with 좀비 출현)
 	MapPlan.climb_links = custom                  # made maps: zombies climb the crate stairs too
-	Zombie.use_jump_links = custom
+	Zombie.use_jump_links = custom or Controls.sel_map in ["reststop", "school"]      # remade plans: zombies climb in through the low windows
 	_map = MapBuilder.build(Controls.sel_map, self)
 	MapPlan.climb_links = false
 	if custom: JumpLinks.ensure(self)

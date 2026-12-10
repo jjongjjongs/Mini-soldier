@@ -37,8 +37,8 @@ const ZOMBIE_MAPS := [
 		"rects": [[0, 0, 41, 41, "4a5a4a"], [0, 59, 41, 41, "31402c"], [82, 0, 18, 100, "31402c"], [45, 0, 33, 100, "8c8678"], [65, 0, 12, 100, "1d4a63"],
 			[0, 41, 51, 18, "6b7280"], [44, 43, 10, 14, "5f5a52"], [54, 43, 13, 14, "a09a8c"], [46, 12, 16, 25, "b5ab92"], [56, 29, 3, 3, "ff7a1a"], [5, 43, 9, 12, "e9e4d8"]],
 		"ready": true, "ground": Color("2b2a2e")},
-	{"id": "school", "plan": "zombie_school", "name": "폐교", "en": "ABANDONED SCHOOL", "size": "76×60m · 좀비 전용", "tag": "교실 농성 · 긴 복도 · 옥상 · 운동장 순환로", "ready": true, "ground": Color("2b2a2e")},
-	{"id": "reststop", "plan": "zombie_reststop", "name": "폐휴게소", "en": "REST STOP", "size": "64×56m · 좀비 전용", "tag": "편의점 농성 · 주유소 지붕 · 모텔 · 주차장 순환로", "ready": true, "ground": Color("2b2a2e")},
+	{"id": "school", "plan": "school4", "name": "폐교", "en": "ABANDONED SCHOOL", "size": "76×60m · 좀비 전용", "tag": "교실 2층 · 긴 복도 · 체육관 · 낮은 창으로 좀비 침입", "ready": true, "ground": Color("2b2a2e")},
+	{"id": "reststop", "plan": "reststop4", "name": "폐휴게소", "en": "REST STOP", "size": "64×56m · 좀비 전용", "tag": "편의점 2층 · 주유소 지붕 · 식당 · 모텔 2층 · 구역 개방", "ready": true, "ground": Color("2b2a2e")},
 ]
 const TRAIN_MAPS := [
 	{"id": "range", "name": "훈련장", "en": "TRAINING", "size": "64×54m · 혼자", "tag": "사격장 · 더미 · 무기 보관대 · 킬하우스 · 이동 코스",

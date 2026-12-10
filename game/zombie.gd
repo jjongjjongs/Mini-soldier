@@ -239,13 +239,16 @@ func _on_link(details: Dictionary) -> void:
 	if _dead or _climbing: return
 	var a: Vector3 = details.get("link_entry_position", global_position)
 	var b: Vector3 = details.get("link_exit_position", global_position)
-	if b.y < a.y + 0.6: return                 # going down: just walk off the edge
-	_climbing = true
-	var flat := Vector3(b.x - a.x, 0, b.z - a.z)
-	if flat.length() > 0.1: look_at(global_position + flat, Vector3.UP)
 	var steps: Array = []
 	var owner_n = details.get("owner", null)
 	if owner_n is Node and (owner_n as Node).has_meta("via"): steps = ((owner_n as Node).get_meta("via") as Array).duplicate()
+	var top := b.y
+	for st in steps: top = maxf(top, (st as Vector3).y)
+	if top < a.y + 0.6: return                 # going down: just walk off the edge (a window sill on the way still counts as a climb)
+	if steps.size() > 1 and (steps[0] as Vector3).distance_to(a) > (steps[steps.size() - 1] as Vector3).distance_to(a): steps.reverse()
+	_climbing = true
+	var flat := Vector3(b.x - a.x, 0, b.z - a.z)
+	if flat.length() > 0.1: look_at(global_position + flat, Vector3.UP)
 	steps.append(b)
 	_body.rotation.x = -0.3                     # lean in, arms reaching up
 	var t := create_tween(); _climb_tw = t

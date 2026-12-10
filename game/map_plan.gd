@@ -59,6 +59,8 @@ func build_plan(file: String) -> Dictionary:
 	for o in plan.get("kit", []):
 		nav.add_child(MapKit.make([String(o[0]), float(o[1]) - _hw, float(o[3]), float(o[2]) - _hh, float(o[4]), 1.0, "", 1]))
 	if String(plan.get("name", "")) == "zombie_reststop": _reststop_props()
+	if String(plan.get("name", "")) == "reststop4": _reststop4_props()
+	_plan_lights()
 	if String(plan.get("name", "")) == "zombie_school": _school_lights()
 	Radar.overview = _overview()
 	var bomb := plan.has("siteA") and plan.has("siteB")
@@ -163,6 +165,41 @@ func _school_lights() -> void:
 		l.position = Vector3(float(sp[0]) - _hw, 2.9, float(sp[1]) - _hh); nav.add_child(l)
 		if k % 3 != 1: l.set_script(preload("res://flicker_light.gd"))
 		k += 1
+
+## room lights written into the plan: "lights": [[x, y, z, flicker 0/1]] (plan metres)
+func _plan_lights() -> void:
+	for sp in plan.get("lights", []):
+		var l := OmniLight3D.new(); l.light_color = Color(0.92, 0.94, 1.0); l.light_energy = 1.3; l.omni_range = 7.0
+		l.position = Vector3(float(sp[0]) - _hw, float(sp[2]), float(sp[1]) - _hh); nav.add_child(l)
+		if sp.size() > 3 and int(sp[3]) == 1: l.set_script(preload("res://flicker_light.gd"))
+
+## 폐휴게소 (remake): pump-island roof trim, highway sign, shop sign, road paint
+func _reststop4_props() -> void:
+	var P := func(x: float, y: float, h := 0.0) -> Vector3: return Vector3(x - _hw, h, y - _hh)
+	var red := Color(0.72, 0.16, 0.12); var white := Color(0.86, 0.85, 0.80); var grey := Color(0.36, 0.37, 0.38)
+	for e in [[33.0, 8.9, 10.4, 0.0], [33.0, 14.1, 10.4, 0.0], [27.9, 11.5, 5.4, 90.0]]:
+		box(P.call(e[0], e[1], 2.98), Vector3(e[2], 0.22, 0.14), red, e[3], false, false)
+		box(P.call(e[0], e[1], 3.17), Vector3(e[2], 0.16, 0.14), white, e[3], false, false)
+	for x in [30.0, 34.0, 38.0]:
+		box(P.call(x, 16.5, 0.1), Vector3(2.2, 0.2, 1.0), grey, 0.0, true)
+		box(P.call(x, 16.5, 0.95), Vector3(0.7, 1.5, 0.5), white, 0.0, true)
+		box(P.call(x, 16.5, 1.82), Vector3(0.74, 0.26, 0.54), red, 0.0, false, false)
+	cyl(P.call(24.0, 4.6, 4.0), 0.22, 8.0, grey)
+	box(P.call(24.0, 4.6, 8.4), Vector3(3.4, 1.8, 0.3), red, 0.0, false, false)
+	for side in [-1.0, 1.0]:
+		var lb := Label3D.new(); lb.text = Lang.t("휴게소\n24H"); lb.font_size = 96; lb.pixel_size = 0.01
+		lb.modulate = Color(1, 0.96, 0.86); lb.outline_size = 0; lb.line_spacing = -18
+		lb.position = P.call(24.0, 4.6 + 0.17 * side, 8.4); lb.rotation_degrees.y = 0.0 if side > 0 else 180.0
+		nav.add_child(lb)
+	box(P.call(22.1, 13.5, 3.75), Vector3(0.16, 0.8, 7.0), Color(0.14, 0.30, 0.22), 0.0, false, false)
+	var sl := Label3D.new(); sl.text = "MINI MART"; sl.font_size = 64; sl.pixel_size = 0.01
+	sl.modulate = Color(0.95, 0.92, 0.70); sl.outline_size = 0
+	sl.position = P.call(22.2, 13.5, 3.75); sl.rotation_degrees.y = 90.0
+	nav.add_child(sl)
+	for i in 14:
+		box(P.call(5.0 + i * 4.0, 4.0, 0.012), Vector3(2.0, 0.02, 0.18), white, 0.0, false, false)
+	for i in 6:
+		box(P.call(9.0 + i * 3.0, 47.0, 0.012), Vector3(0.12, 0.02, 4.6), white, 0.0, false, false)
 
 func _plan_props() -> void:
 	var theme := String(plan.get("theme", "old"))

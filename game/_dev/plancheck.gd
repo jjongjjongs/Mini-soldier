@@ -20,6 +20,10 @@ func _run() -> void:
 	change_scene_to_file(String(sp.get("scene", "res://BombMode.tscn")))
 	for i in 240: await physics_frame
 	var sc = current_scene
+	if int(sp.get("open_zones", 0)) > 0:                    # survival: drop the area barricades first (wave N)
+		for z in sc.find_children("*", "ZoneGates", true, false):
+			for wv in range(1, int(sp["open_zones"]) + 1): z.open_for_wave(wv)
+		for i in 120: await physics_frame
 	var st: PhysicsDirectSpaceState3D = sc.get_world_3d().direct_space_state
 	for r in sp.get("rays", []):
 		var q := PhysicsRayQueryParameters3D.create(P(r[1], r[2], r[3]), P(r[4], r[5], r[6])); q.collision_mask = 1

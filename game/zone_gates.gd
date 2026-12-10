@@ -8,6 +8,14 @@ extends Node3D
 # per plan: zones in opening order (zone 0 is open from the start). cells are 2 m
 # ASCII-plan cells; gates are [x0, y0, x1, y1) cell rects, spawns are cells.
 const ZONES := {
+	"reststop4": [
+		{"name": "주유소 · 식당", "spawns": [[1, 1], [16, 1], [30, 1]], "gates": []},
+		{"name": "편의점", "spawns": [[5, 13]], "gates": [[11, 6, 12, 10], [6, 16, 7, 17]]},
+		{"name": "주차장", "spawns": [[1, 26], [16, 26], [1, 20]],
+			"gates": [[11, 15, 13, 16], [20, 17, 21, 18], [14, 17, 15, 18], [22, 17, 23, 18], [1, 16, 3, 17]]},
+		{"name": "모텔", "spawns": [[30, 14], [30, 24], [26, 20]],
+			"gates": [[22, 13, 23, 15], [22, 9, 23, 10], [22, 19, 23, 20], [24, 2, 25, 3], [24, 25, 25, 26], [29, 3, 31, 4], [29, 25, 31, 26]]},
+	],
 	"zombie_reststop": [
 		{"name": "주유소 · 편의점", "spawns": [[1, 1], [30, 2]], "gates": []},
 		{"name": "주차장", "spawns": [[1, 18], [23, 24]],
