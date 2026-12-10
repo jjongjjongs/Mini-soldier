@@ -135,36 +135,24 @@
 
 <section id="board"><div class="wrap">
   <div class="sec-k">SUPPORT</div>
-  <h2>문의 게시판</h2>
-  <p class="sec-sub">버그, 건의, 질문을 남겨 주세요. 답변이 달리면 글 옆에 표시돼요.</p>
-  <div class="bd-top">
-    <div class="bd-tabs"><button class="on">전체</button><button>버그 제보</button><button>건의</button><button>질문</button></div>
-    <a class="btn main bd-write" href="#write">문의 쓰기</a>
+  <h2>문의하기</h2>
+  <p class="sec-sub">버그, 건의, 질문을 보내 주세요. 보내신 내용은 개발자만 볼 수 있어요.</p>
+  <div class="iq-grid">
+    <div class="iq-card"><span class="bd-cat c1">버그 제보</span><b>게임이 이상해요</b><p>튕김, 멈춤, 화면 깨짐 등. 게임 버전, 폰 기종, 어떤 모드였는지 적어 주시면 빨리 고칠 수 있어요.</p></div>
+    <div class="iq-card"><span class="bd-cat c2">건의</span><b>이런 게 있으면 좋겠어요</b><p>새 맵, 무기, 모드, 불편한 점. 짧게 적어 주셔도 괜찮아요.</p></div>
+    <div class="iq-card"><span class="bd-cat c3">질문</span><b>이건 어떻게 하나요?</b><p>설치, 멀티 접속, 조작법 등. 먼저 위의 자주 묻는 질문도 확인해 보세요.</p></div>
   </div>
-  <div class="bd-list">
-    <!-- 시안용 예시 글이에요. 실제 글이 아니에요. -->
-    <a class="bd-row" href="#"><span class="bd-cat c1">버그 제보</span><span class="bd-tt">멀티에서 방에 들어가면 가끔 튕겨요 <i class="lock">비밀글</i></span><span class="bd-st done">답변 완료</span><span class="bd-meta">예시 닉네임 · 12.08</span></a>
-    <a class="bd-row" href="#"><span class="bd-cat c2">건의</span><span class="bd-tt">점프맵 코스 더 만들어 주세요</span><span class="bd-st done">답변 완료</span><span class="bd-meta">예시 닉네임 · 12.07</span></a>
-    <a class="bd-row" href="#"><span class="bd-cat c3">질문</span><span class="bd-tt">멀리 있는 친구랑은 어떻게 같이 하나요?</span><span class="bd-st wait">답변 대기</span><span class="bd-meta">예시 닉네임 · 12.06</span></a>
-    <a class="bd-row" href="#"><span class="bd-cat c1">버그 제보</span><span class="bd-tt">업데이트 후 설정이 초기화됐어요</span><span class="bd-st wait">답변 대기</span><span class="bd-meta">예시 닉네임 · 12.05</span></a>
+  <div class="iq-box">
+    <div>
+      <b>문의 양식 열기</b>
+      <p>구글 설문지가 새 창으로 열려요. 로그인 없이 쓸 수 있고 1분이면 끝나요.</p>
+    </div>
+    <a class="btn main" id="iq-btn" href="#" target="_blank" rel="noopener">문의 쓰기</a>
   </div>
-  <div class="bd-more"><span>1</span><a href="#">2</a><a href="#">3</a><a href="#">다음 ›</a></div>
-
-  <form class="bd-form" id="write" onsubmit="return false">
-    <h3>문의 쓰기</h3>
-    <div class="bd-f2">
-      <label>분류<select><option>버그 제보</option><option>건의</option><option>질문</option></select></label>
-      <label>닉네임<input type="text" placeholder="게임 닉네임" maxlength="16"></label>
-    </div>
-    <label>제목<input type="text" placeholder="한 줄로 적어 주세요" maxlength="60"></label>
-    <label>내용<textarea rows="5" placeholder="버그라면 게임 버전, 폰 기종, 어떤 모드에서 생겼는지 적어 주시면 빨리 고칠 수 있어요."></textarea></label>
-    <div class="bd-f2">
-      <label>비밀번호 (글 수정 · 삭제용)<input type="password" placeholder="4자 이상"></label>
-      <label class="chk"><input type="checkbox"> 비밀글로 쓰기 (나와 운영자만 볼 수 있어요)</label>
-    </div>
-    <p class="note">전화번호, 주소 같은 개인정보는 적지 말아 주세요.</p>
-    <button class="btn main" type="submit">등록</button>
-  </form>
+  <ul class="iq-note">
+    <li>답변이 필요하면 양식에 답변 받을 이메일을 적어 주세요. 적지 않으면 답변을 드릴 수 없어요.</li>
+    <li>전화번호, 주소 같은 개인정보는 적지 말아 주세요.</li>
+  </ul>
 </div></section>
 
 <footer><div class="wrap">

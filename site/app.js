@@ -22,3 +22,11 @@ const TAG = "game-latest";
     document.querySelectorAll(".js-file").forEach(e => e.textContent = apk.name);
   } catch (e) { /* 오프라인 등: 기본 링크 유지 */ }
 })();
+
+// 문의 양식 (구글 설문지) 주소. 비어 있으면 버튼이 "준비 중"으로 보여요.
+const INQUIRY_FORM_URL = '';
+(function(){
+  const b = document.getElementById('iq-btn'); if(!b) return;
+  if(INQUIRY_FORM_URL){ b.href = INQUIRY_FORM_URL; }
+  else { b.textContent = '준비 중'; b.classList.add('off'); b.removeAttribute('href'); }
+})();
