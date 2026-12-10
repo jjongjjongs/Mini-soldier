@@ -240,7 +240,7 @@ func _process(dt: float) -> void:
 		_beacon_t -= dt
 		if _beacon_t <= 0.0:
 			_beacon_t = 1.0
-			var info := {"g": "minisoldier", "v": 1, "name": "%s 의 방" % Profile.nick(), "map": settings["map"], "diff": settings["diff"], "mode": settings.get("mode", "coop"),
+			var info := {"g": "minisoldier", "v": 1, "name": Lang.t("%s 의 방") % Profile.nick(), "map": settings["map"], "diff": settings["diff"], "mode": settings.get("mode", "coop"),
 				"waves": settings["waves"], "count": lobby.size(), "playing": playing}
 			_beacon.put_packet(JSON.stringify(info).to_utf8_buffer())
 	if _listen:
@@ -458,7 +458,7 @@ func _send_models(mids: Array) -> void:
 		var answered := _want.size() >= multiplayer.get_peers().size()
 		if answered and _have.size() >= _want.size(): break
 		if not answered and t > 20.0: break
-		_progress("내 모델 보내는 중 %d%%" % int(100.0 * sent / maxf(total * maxi(1, _want.values().filter(func(w) -> bool: return not (w as Array).is_empty()).size()), 1.0)) if sent > 0 else "내 모델 확인 중…")
+		_progress(Lang.t("내 모델 보내는 중 %d%%") % int(100.0 * sent / maxf(total * maxi(1, _want.values().filter(func(w) -> bool: return not (w as Array).is_empty()).size()), 1.0)) if sent > 0 else "내 모델 확인 중…")
 		await get_tree().process_frame; t += get_process_delta_time()
 	for c in conns: (c["s"] as StreamPeerTCP).disconnect_from_host()
 	srv.stop()
@@ -507,7 +507,7 @@ func _models_offer(mids: Array) -> void:
 				if left <= 0:
 					f.close(); f = null
 					ModelLib.store_received(String(cur["mid"]), String(cur["json"])); done += 1
-		_progress("방장 맵의 모델 받는 중 %d%%  (%.1f MB)" % [int(100.0 * done / miss.size()) if left <= 0 else int(100.0 * (done + 1.0 - float(left) / maxf(float(cur.get("n", 1)), 1.0)) / miss.size()), got / 1048576.0])
+		_progress(Lang.t("방장 맵의 모델 받는 중 %d%%  (%.1f MB)") % [int(100.0 * done / miss.size()) if left <= 0 else int(100.0 * (done + 1.0 - float(left) / maxf(float(cur.get("n", 1)), 1.0)) / miss.size()), got / 1048576.0])
 		await get_tree().process_frame; t += get_process_delta_time()
 	sp.disconnect_from_host()
 	_progress_end(); _models_done.rpc_id(1)

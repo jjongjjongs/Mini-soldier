@@ -223,17 +223,17 @@ func _refresh() -> void:
 	if _sel.begins_with("set:"):
 		var bd := Profile.bundle(_sel.substr(4))
 		var pr := Profile.bundle_price(bd)
-		_name.text = "세트 · " + String(bd["name"])
+		_name.text = Lang.t("세트 · ") + Lang.t(String(bd["name"]))
 		if int(pr[2]) == 0: _btn.text = "모두 보유"; col = Color(0.2, 0.26, 0.3)
 		else:
-			_btn.text = "◆ %d  세트 구매" % int(pr[0])
-			if Missions.coins() < int(pr[0]): _btn.text = "◆ %d  (코인 부족)" % int(pr[0]); col = Color(0.3, 0.3, 0.32)
+			_btn.text = Lang.t("◆ %d  세트 구매") % int(pr[0])
+			if Missions.coins() < int(pr[0]): _btn.text = Lang.t("◆ %d  (코인 부족)") % int(pr[0]); col = Color(0.3, 0.3, 0.32)
 		_set_list = _set_contents(bd)
 	elif _sel.begins_with("gold:"):
 		var w := _sel.substr(5)
-		_name.text = "금장 · %s" % Weapons.get_w(w)["name"]
+		_name.text = Lang.t("금장 · %s") % Lang.t(String(Weapons.get_w(w)["name"]))
 		if not Profile.mastered(w):
-			_btn.text = "숙련 %d / %d 처치" % [Profile.stat("k_" + w), Profile.mastery_goal(w)]; col = Color(0.3, 0.3, 0.32)
+			_btn.text = Lang.t("숙련 %d / %d 처치") % [Profile.stat("k_" + w), Profile.mastery_goal(w)]; col = Color(0.3, 0.3, 0.32)
 		elif Profile.gold_on(w):
 			_btn.text = "금장 끄기"; col = Color(0.2, 0.26, 0.3)
 		else:
@@ -246,26 +246,26 @@ func _refresh() -> void:
 		var equipped := Profile.equipped(scat) == _sel
 		var price := Profile.price_today(_sel)
 		if sel.has("body") and not Profile.owns(String(sel["body"])):
-			_btn.text = "%s 먼저 구매" % String(Profile.item(String(sel["body"])).get("name", "캐릭터")); col = Color(0.3, 0.3, 0.32)
+			_btn.text = Lang.t("%s 먼저 구매") % Lang.t(String(Profile.item(String(sel["body"])).get("name", "캐릭터"))); col = Color(0.3, 0.3, 0.32)
 		elif scat == "counter" and owned:
-			_btn.text = "달려 있음 · %d 처치" % CosX.kills(String(sel["wid"])); col = Color(0.2, 0.26, 0.3)
+			_btn.text = Lang.t("달려 있음 · %d 처치") % CosX.kills(String(sel["wid"])); col = Color(0.2, 0.26, 0.3)
 		elif scat == "zweapon" and owned:
 			var wid := String(sel["wid"]); var lv := Profile.wlevel(wid); var uc := Profile.upgrade_cost(wid)
-			_name.text = "%s  %s" % [String(sel.get("name", "")), stars(lv)]
+			_name.text = "%s  %s" % [Lang.t(String(sel.get("name", ""))), stars(lv)]
 			if uc < 0:
-				_btn.text = "최대 강화 ★%d" % lv; col = Color(0.2, 0.26, 0.3)
+				_btn.text = Lang.t("최대 강화 ★%d") % lv; col = Color(0.2, 0.26, 0.3)
 			else:
-				_btn.text = "◆ %d  강화 ★%d → ★%d" % [uc, lv, lv + 1]
-				if Missions.coins() < uc: _btn.text = "◆ %d  강화 (코인 부족)" % uc; col = Color(0.3, 0.3, 0.32)
+				_btn.text = Lang.t("◆ %d  강화 ★%d → ★%d") % [uc, lv, lv + 1]
+				if Missions.coins() < uc: _btn.text = Lang.t("◆ %d  강화 (코인 부족)") % uc; col = Color(0.3, 0.3, 0.32)
 		elif equipped:
 			_btn.text = "장착 중"; col = Color(0.2, 0.26, 0.3)
 		elif owned:
 			_btn.text = "장착하기"; col = OK
 		elif sel.get("mastery", false):
-			_btn.text = "숙련 무기 %d / 9" % Profile.mastered_count(); col = Color(0.3, 0.3, 0.32)
+			_btn.text = Lang.t("숙련 무기 %d / 9") % Profile.mastered_count(); col = Color(0.3, 0.3, 0.32)
 		else:
-			_btn.text = "◆ %d  구매" % price
-			if Missions.coins() < price: _btn.text = "◆ %d  (코인 부족)" % price; col = Color(0.3, 0.3, 0.32)
+			_btn.text = Lang.t("◆ %d  구매") % price
+			if Missions.coins() < price: _btn.text = Lang.t("◆ %d  (코인 부족)") % price; col = Color(0.3, 0.3, 0.32)
 	for k in ["normal", "hover", "pressed", "disabled"]: _btn.add_theme_stylebox_override(k, _sb(col, col, 0))
 	for k in ["font_color", "font_hover_color", "font_pressed_color"]: _btn.add_theme_color_override(k, Color(0.08, 0.05, 0.02) if col != Color(0.2, 0.26, 0.3) else FG)
 	_rebuild_preview()
@@ -320,7 +320,7 @@ func _card(it: Dictionary) -> Control:
 	elif cat == "zweapon":
 		sw.color = Color(0.16, 0.08, 0.06)
 		var w := Weapons.get_w(String(it["wid"]))
-		var tl := _lbl("좀비 모드 전용 · " + String(w["cls"]), 13, Color(1.0, 0.6, 0.35)); tl.position = Vector2(8, 8); sw.add_child(tl)
+		var tl := _lbl(Lang.t("좀비 모드 전용 · ") + Lang.t(String(w["cls"])), 13, Color(1.0, 0.6, 0.35)); tl.position = Vector2(8, 8); sw.add_child(tl)
 		var t2 := _lbl(["주무기", "보조", "근접"][int(w["slot"])], 13, MUTED); t2.position = Vector2(8, 28); sw.add_child(t2)
 	elif cat == "skin":                 # the skin's main colours side by side (base = the character's own look)
 		var mats: Dictionary = it.get("mats", {})
@@ -341,12 +341,13 @@ func _card(it: Dictionary) -> Control:
 	var bar := ColorRect.new(); bar.color = rar[1]; bar.size = Vector2(176, 4); bar.position = Vector2(0, 52); bar.mouse_filter = Control.MOUSE_FILTER_IGNORE; sw.add_child(bar)
 	v.add_child(sw)
 	var top := HBoxContainer.new(); top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var n := _lbl(it["name"], 17, FG); n.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(n)
+	var nm: String = Lang.t(String(it["name"]))
+	var n := _lbl(nm, 17 if nm.length() <= 13 or Lang.code != "en" else 14, FG); n.size_flags_horizontal = Control.SIZE_EXPAND_FILL; n.clip_text = true; n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; top.add_child(n)
 	top.add_child(_lbl(rar[0] if price > 0 else "", 12, rar[1])); v.add_child(top)
 	var today := Profile.price_today(id)
 	if cat == "zweapon" and owned:
 		var zl := Profile.wlevel(String(it["wid"]))
-		var zt := _lbl("보유  " + stars(zl), 15, OK); v.add_child(zt)
+		var zt := _lbl(Lang.t("보유  ") + stars(zl), 15, OK); v.add_child(zt)
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _sel = id; _refresh())
 		return b
 	var tag := "캐릭터 필요" if locked else ("장착 중" if equipped else (("달려 있음" if cat == "counter" else "보유") if owned else ("숙련 보상" if mast else ("◆ %d" % today))))
@@ -381,7 +382,7 @@ func _set_card(bd: Dictionary) -> Control:
 	else:
 		var hb := HBoxContainer.new(); hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hb.add_child(_lbl("◆%d" % int(pr[1]), 13, MUTED)); hb.add_child(_lbl("  ◆%d" % int(pr[0]), 16, Color(1.0, 0.8, 0.35)))
-		hb.add_child(_lbl("  %d/%d개" % [int(pr[2]), (bd["items"] as Array).size()], 12, MUTED)); v.add_child(hb)
+		hb.add_child(_lbl(Lang.t("  %d/%d개") % [int(pr[2]), (bd["items"] as Array).size()], 12, MUTED)); v.add_child(hb)
 	b.pressed.connect(func() -> void: Sfx.play("ui"); _sel = id; _refresh())
 	return b
 
@@ -390,7 +391,7 @@ func _set_contents(bd: Dictionary) -> Control:
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _sb(Color(0.04, 0.05, 0.065, 0.9), LINE, 1, 10, 8))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 1); v.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(v)
-	v.add_child(_lbl("세트에 든 것 (%d)" % (bd["items"] as Array).size(), 14, Color(1.0, 0.8, 0.35)))
+	v.add_child(_lbl(Lang.t("세트에 든 것 (%d)") % (bd["items"] as Array).size(), 14, Color(1.0, 0.8, 0.35)))
 	var catn := {}
 	for c in Profile.CATS: catn[c[0]] = c[1]
 	for id in bd["items"]:
@@ -398,7 +399,7 @@ func _set_contents(bd: Dictionary) -> Control:
 		var have := Profile.owns(String(id))
 		var h := HBoxContainer.new(); h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var a := _lbl(String(catn.get(String(it.get("cat", "")), "")), 12, MUTED); a.custom_minimum_size = Vector2(84, 0); h.add_child(a)
-		h.add_child(_lbl(String(it.get("name", "?")) + ("  · 보유" if have else ""), 12, MUTED if have else Color(0.6, 0.88, 1.0)))
+		h.add_child(_lbl(Lang.t(String(it.get("name", "?"))) + (Lang.t("  · 보유") if have else ""), 12, MUTED if have else Color(0.6, 0.88, 1.0)))
 		v.add_child(h)
 	add_child(p); p.reset_size(); p.position = _vpc.position + Vector2(0, _vpc.size.y - p.get_combined_minimum_size().y - 4)
 	return p
@@ -409,7 +410,7 @@ func _gift_card() -> Control:
 	for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, _sb(Color(0.08, 0.14, 0.10) if ready else CARD, OK if ready else LINE, 2 if ready else 1))
 	var v := VBoxContainer.new(); v.position = Vector2(10, 10); v.size = Vector2(176, 130); v.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(v)
 	var sw := ColorRect.new(); sw.custom_minimum_size = Vector2(176, 56); sw.color = Color(0.10, 0.16, 0.12); sw.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var gl := _lbl("선물  ◆ %d" % Profile.GIFT, 24, OK); gl.position = Vector2(30, 12); sw.add_child(gl); v.add_child(sw)
+	var gl := _lbl(Lang.t("선물  ◆ %d") % Profile.GIFT, 24, OK); gl.position = Vector2(30, 12); sw.add_child(gl); v.add_child(sw)
 	v.add_child(_lbl("무료 일일 선물", 17, FG))
 	v.add_child(_lbl("눌러서 받기" if ready else "내일 다시", 15, OK if ready else MUTED))
 	b.pressed.connect(func() -> void:
@@ -431,10 +432,10 @@ func _gold_card(w: String) -> Control:
 	var bar := ColorRect.new(); bar.color = Color(1.0, 0.85, 0.4); bar.size = Vector2(176, 4); bar.position = Vector2(0, 52); bar.mouse_filter = Control.MOUSE_FILTER_IGNORE; sw.add_child(bar)
 	v.add_child(sw)
 	var top := HBoxContainer.new(); top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var n := _lbl("금장 · " + String(Weapons.get_w(w)["name"]), 16, FG); n.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(n)
+	var n := _lbl(Lang.t("금장 · %s") % Lang.t(String(Weapons.get_w(w)["name"])), 16, FG); n.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(n)
 	top.add_child(_lbl("숙련", 12, Color(1.0, 0.85, 0.4))); v.add_child(top)
 	var k := int(Profile.stat("k_" + w)); var goal := Profile.mastery_goal(w)
-	v.add_child(_lbl(("켜짐" if on else "해금 · 누르면 켜기") if done else "처치 %d / %d" % [mini(k, goal), goal], 15, OK if done else MUTED))
+	v.add_child(_lbl(("켜짐" if on else "해금 · 누르면 켜기") if done else Lang.t("처치 %d / %d") % [mini(k, goal), goal], 15, OK if done else MUTED))
 	b.pressed.connect(func() -> void: Sfx.play("ui"); _sel = id; _refresh())
 	return b
 
@@ -448,21 +449,21 @@ func _zw_info(wid: String) -> void:
 	_zw_lbl.visible = true
 	_zw_lbl.size = Vector2(_vpc.size.x - 32, 200)
 	if wid == "": return
-	var t := String(Weapons.get_w(wid)["desc"])
+	var t := Lang.t(String(Weapons.get_w(wid)["desc"]))
 	if Profile.owns("zw_" + wid):
 		var lv := Profile.wlevel(wid)
 		var ls := Weapons.upg_lines(wid, lv)
-		t += "\n\n" + ("강화 %s  (최대)" % stars(lv) if ls.is_empty() else "다음 강화 ★%d\n· %s" % [lv + 1, "\n· ".join(ls)])
+		t += "\n\n" + (Lang.t("강화 %s  (최대)") % stars(lv) if ls.is_empty() else Lang.t("다음 강화 ★%d\n· %s") % [lv + 1, "\n· ".join(ls)])
 	else:
-		t += "\n\n구매 후 상점에서 ★5까지 강화 가능"
+		t += Lang.t("\n\n구매 후 상점에서 ★5까지 강화 가능")
 	_zw_lbl.text = t
 	_zw_lbl.size = Vector2(_vpc.size.x - 32, 200)
 
 ## zombie throwable: what it does + how to carry it
 func _zt_info(tid: String) -> void:
 	_zw_info("")
-	var t := String(Grenade.KINDS[tid]["desc"]) + "\n\n한 판에 2개. "
-	t += ("지금 들고 나가는 투척 무기" if Controls.znade == tid else "장비 · 투척 칸에서 고르면 수류탄 대신 들고 나감") if Profile.owns("zt_" + tid) else "구매 후 장비 · 투척 칸에서 수류탄 대신 고를 수 있음"
+	var t := Lang.t(String(Grenade.KINDS[tid]["desc"])) + Lang.t("\n\n한 판에 2개. ")
+	t += Lang.t(("지금 들고 나가는 투척 무기" if Controls.znade == tid else "장비 · 투척 칸에서 고르면 수류탄 대신 들고 나감") if Profile.owns("zt_" + tid) else "구매 후 장비 · 투척 칸에서 수류탄 대신 고를 수 있음")
 	_zw_lbl.text = t
 
 static func stars(lv: int) -> String:

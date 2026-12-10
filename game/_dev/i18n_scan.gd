@@ -23,6 +23,23 @@ func _run() -> void:
 		change_scene_to_file("res://Menu.tscn")
 		for i in 10: await process_frame
 		current_scene.add_child(SingleScreen.new() if a[0] == "single" else SortieScreen.for_kind(a[0].get_slice(":", 1)))
+	elif a[0].begins_with("shop"):                            # shop[:cat[:item]]
+		change_scene_to_file("res://Menu.tscn")
+		for i in 10: await process_frame
+		var sh := ShopScreen.new(); current_scene.add_child(sh)
+		for i in 5: await process_frame
+		if a[0].get_slice_count(":") > 1:
+			sh._cat = a[0].get_slice(":", 1)
+			sh._sel = a[0].get_slice(":", 2) if a[0].get_slice_count(":") > 2 else (("set:" + String(Profile.BUNDLES[0]["id"])) if sh._cat == "set" else String(Profile.items(sh._cat)[0]["id"]))
+			sh._refresh()
+	elif a[0].begins_with("coop"):                            # coop (home) | coop:<mode> (my room)
+		change_scene_to_file("res://Menu.tscn")
+		for i in 10: await process_frame
+		var N = root.get_node("Net")
+		if a[0].get_slice_count(":") > 1:
+			N.host_room()
+			if a[0].get_slice(":", 1) != "coop": N.set_opt("mode", a[0].get_slice(":", 1))
+		current_scene.add_child(CoopScreen.new())
 	else:
 		C.reset(); C.set_zmode(a.size() > 3 and a[3] == "1")
 		change_scene_to_file(a[0])

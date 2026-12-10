@@ -340,7 +340,7 @@ func _reststop_props() -> void:
 	cyl(P.call(15.0, 7.0, 4.0), 0.22, 8.0, grey)
 	box(P.call(15.0, 7.0, 8.4), Vector3(3.4, 1.8, 0.3), red, 0.0, false, false)
 	for side in [-1.0, 1.0]:
-		var lb := Label3D.new(); lb.text = "휴게소\n24H"; lb.font_size = 96; lb.pixel_size = 0.01
+		var lb := Label3D.new(); lb.text = Lang.t("휴게소\n24H"); lb.font_size = 96; lb.pixel_size = 0.01
 		lb.modulate = Color(1, 0.96, 0.86); lb.outline_size = 0; lb.line_spacing = -18
 		lb.position = P.call(15.0, 7.0 + 0.17 * side, 8.4); lb.rotation_degrees.y = 0.0 if side > 0 else 180.0
 		nav.add_child(lb)

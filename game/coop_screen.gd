@@ -75,7 +75,7 @@ func _show_home() -> void:
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _new_mode = kk2; _show_home())
 		c1.add_child(b); i += 1
 	var mk := Button.new(); mk.focus_mode = Control.FOCUS_NONE; mk.position = Vector2(18, 262); mk.size = Vector2(lw - 36, 62)
-	mk.text = "+ %s 방 만들기" % String(Net.MODES[_new_mode]["name"]); mk.add_theme_font_size_override("font_size", 22)
+	mk.text = Lang.t("+ %s 방 만들기") % Lang.t(String(Net.MODES[_new_mode]["name"])); mk.add_theme_font_size_override("font_size", 22)
 	for kk in ["font_color", "font_hover_color", "font_pressed_color"]: mk.add_theme_color_override(kk, Color(0.1, 0.06, 0.02))
 	for kk in ["normal", "hover", "pressed"]: mk.add_theme_stylebox_override(kk, _sb(ACCENT, ACCENT, 0, 12))
 	mk.pressed.connect(func() -> void:
@@ -90,7 +90,7 @@ func _show_home() -> void:
 	var info := _label("• 친구 폰이 같은 와이파이에 있거나, 내 폰 핫스팟에 연결되어 있으면 돼요 (인터넷 데이터 안 씀)\n• 멀리 있는 친구는 둘 다 Tailscale을 켜고 방 코드(5글자)로 · 이때는 데이터를 써요\n• 맵 · 난이도는 대기실에서 · 빈 자리는 AI로 채울 수 있어요\n• 방 안에서 모드를 바꿀 수도 있어요", 13, MUTED)
 	info.position = Vector2(20, 340); c1.add_child(info)
 	var ip := Net.lan_ip(); var ts := Net.ts_ip()
-	var net := _label("내 네트워크: %s%s" % [ip if ip != "" else ("없음" if ts != "" else "연결 안 됨 (와이파이 / 핫스팟 확인)"), ("  · Tailscale %s" % ts) if ts != "" else ""], 13, MUTED if ip != "" or ts != "" else Color(1, 0.55, 0.45))
+	var net := _label(Lang.t("내 네트워크: %s%s") % [ip if ip != "" else Lang.t("없음" if ts != "" else "연결 안 됨 (와이파이 / 핫스팟 확인)"), ("  · Tailscale %s" % ts) if ts != "" else ""], 13, MUTED if ip != "" or ts != "" else Color(1, 0.55, 0.45))
 	net.position = Vector2(20, h - 34); c1.add_child(net)
 
 	var rw := vs.x - 28 - (28 + lw + 16)
@@ -137,9 +137,9 @@ func _fill_rooms() -> void:
 		ps.content_margin_left = 8; ps.content_margin_right = 8; pill.add_theme_stylebox_override("panel", ps)
 		pill.add_child(_label(String(Net.MODES.get(md, Net.MODES["coop"])["name"]), 12, Color(1.0, 0.61, 0.45) if md == "coop" else Color(0.49, 0.71, 1.0)))
 		pill.position = Vector2(82 + n.get_minimum_size().x, 13); row.add_child(pill)
-		var sub := _label("%s · %s" % [SortieScreen.map_name(String(r.get("map", ""))), (_wave_name(int(r.get("waves", 10))) if md == "coop" else "AI " + _diff_name(String(r.get("diff", "reg"))))] + (" · 게임 중" if r.get("playing", false) else ""), 13, MUTED)
+		var sub := _label("%s · %s" % [Lang.t(SortieScreen.map_name(String(r.get("map", "")))), (_wave_name(int(r.get("waves", 10))) if md == "coop" else "AI " + _diff_name(String(r.get("diff", "reg"))))] + (Lang.t(" · 게임 중") if r.get("playing", false) else ""), 13, MUTED)
 		sub.position = Vector2(72, 40); row.add_child(sub)
-		var cnt := _label("%d명" % int(r.get("count", 1)), 16, Color(0.79, 0.82, 0.85)); cnt.position = Vector2(w - 200, 24); row.add_child(cnt)
+		var cnt := _label(Lang.t("%d명") % int(r.get("count", 1)), 16, Color(0.79, 0.82, 0.85)); cnt.position = Vector2(w - 200, 24); row.add_child(cnt)
 		if full:
 			var fl := _label("가득 참" if not r.get("playing", false) else "게임 중", 15, MUTED); fl.position = Vector2(w - 112, 25); row.add_child(fl)
 		else:
@@ -158,8 +158,8 @@ func _show_room() -> void:
 	var m: String = st.get("mode", "coop")
 	var kind := Net.mode_kind(m)
 	var hname := String(Net.lobby.get(1, {}).get("name", "방장")) if Net.lobby.has(1) else "방장"
-	var code := ("방 코드 %s%s" % [Net.room_code(), ("  · Tailscale %s" % Net.ts_code()) if Net.ts_ip() != "" else ""]) if host else "방장 %s" % hname
-	_top("‹ 나가기", "MULTI · 대기실", "%s 의 방" % hname, code + ("   ● 근처에 보임" if host else ""), func() -> void: Sfx.play("ui"); Net.leave(); _show_home())
+	var code := (Lang.t("방 코드 %s%s") % [Net.room_code(), ("  · Tailscale %s" % Net.ts_code()) if Net.ts_ip() != "" else ""]) if host else Lang.t("방장 %s") % hname
+	_top("‹ 나가기", "MULTI · 대기실", Lang.t("%s 의 방") % hname, code + (Lang.t("   ● 근처에 보임") if host else ""), func() -> void: Sfx.play("ui"); Net.leave(); _show_home())
 	var vs := get_viewport_rect().size
 	var W := SortieScreen.cols(vs.x)
 	var top := 92.0
@@ -193,13 +193,13 @@ func _show_room() -> void:
 			var opts := [6, 8, 10, 12] if m == "dm" else [3, 4, 5, 6]
 			var cur := int(st.get("tsize", 6 if m == "dm" else 4))
 			var its := []
-			for n in opts: its.append([("%d명" % n) if m == "dm" else ("%d vs %d" % [n, n])])
+			for n in opts: its.append([(Lang.t("%d명") % n) if m == "dm" else ("%d vs %d" % [n, n])])
 			mid.add_child(SortieScreen.chips(its, opts.find(cur), func(j: int) -> void: Net.set_opt("tsize", opts[j]), true, 44))
 			mid.add_child(SortieScreen.sec("AI 난이도", "빈 자리를 채우는 봇"))
 			mid.add_child(SortieScreen.diff_grid(diff, false, func(d: String) -> void: Net.set_opt("diff", d)))
 			var fill := bool(st.get("fill", true))
 			var fb := Button.new(); fb.focus_mode = Control.FOCUS_NONE; fb.custom_minimum_size = Vector2(0, 42)
-			fb.text = "빈 자리 AI로 채우고 시작 · %s" % ("켜짐" if fill else "꺼짐"); fb.add_theme_font_size_override("font_size", 15)
+			fb.text = Lang.t("빈 자리 AI로 채우고 시작 · %s") % Lang.t("켜짐" if fill else "꺼짐"); fb.add_theme_font_size_override("font_size", 15)
 			fb.add_theme_color_override("font_color", FG)
 			for kk in ["normal", "hover", "pressed"]: fb.add_theme_stylebox_override(kk, _sb(SEL_BG if fill else CARD, ACCENT if fill else LINE, 2 if fill else 1, 10))
 			fb.pressed.connect(func() -> void: Sfx.play("ui"); Net.set_opt("fill", not fill))
@@ -212,19 +212,19 @@ func _show_room() -> void:
 			mid.add_child(SortieScreen.kv("좀비 강도", _diff_name(diff)))
 		else:
 			var ts2 := int(st.get("tsize", 6 if m == "dm" else 4))
-			mid.add_child(SortieScreen.kv("인원" if m == "dm" else "팀 인원", ("%d명" % ts2) if m == "dm" else ("%d vs %d" % [ts2, ts2])))
+			mid.add_child(SortieScreen.kv("인원" if m == "dm" else "팀 인원", (Lang.t("%d명") % ts2) if m == "dm" else ("%d vs %d" % [ts2, ts2])))
 			mid.add_child(SortieScreen.kv("AI 난이도", _diff_name(diff)))
 			mid.add_child(SortieScreen.kv("빈 자리", "AI로 채움" if bool(st.get("fill", true)) else "비워 둠"))
 	if m == "coop":
 		var n := Net.count()
 		var sc: Array = SCALE[clampi(n, 1, 6)]
-		var box := SortieScreen.info("인원 자동 보정 · 지금 %d명 (AI 포함)" % n, "좀비 수 ×%.1f · 체력 ×%.2f · 쓰러진 동료는 2.5초 옆에 있으면 부활" % [sc[0], sc[1]])
+		var box := SortieScreen.info(Lang.t("인원 자동 보정 · 지금 %d명 (AI 포함)") % n, Lang.t("좀비 수 ×%.1f · 체력 ×%.2f · 쓰러진 동료는 2.5초 옆에 있으면 부활") % [sc[0], sc[1]])
 		mid.add_child(box)
 	# my loadout (everyone): the four slots + change
 	mid.add_child(SortieScreen.sec("내 장비"))
 	Controls.set_zmode(m == "coop")
 	var lo_txt := []
-	for j in 3: lo_txt.append(String(Weapons.get_w(Controls.loadout[j])["name"]))
+	for j in 3: lo_txt.append(Lang.t(String(Weapons.get_w(Controls.loadout[j])["name"])))
 	var lb := Button.new(); lb.focus_mode = Control.FOCUS_NONE; lb.custom_minimum_size = Vector2(0, 44)
 	lb.text = "%s ›" % " · ".join(lo_txt); lb.add_theme_font_size_override("font_size", 15); lb.add_theme_color_override("font_color", Color(1.0, 0.6, 0.3))
 	lb.clip_text = true
@@ -254,7 +254,7 @@ func _show_room() -> void:
 		var waiting: Array = []
 		for id in ids:
 			if not Net.lobby[id]["ready"]: waiting.append(String(Net.lobby[id]["name"]))
-		go.text = "출격 ›" if waiting.is_empty() else "출격 대기 · %s 준비 중" % ", ".join(waiting)
+		go.text = "출격 ›" if waiting.is_empty() else Lang.t("출격 대기 · %s 준비 중") % ", ".join(waiting)
 		go.disabled = not waiting.is_empty()
 		go.pressed.connect(func() -> void: Sfx.play("ui"); _fill_ai(); Net.start_match())
 	else:
@@ -310,7 +310,7 @@ func _team_box(parent: Control, t: int, pos: Vector2, size: Vector2, ids: Array)
 			var e: Dictionary = Net.lobby[humans[k]]
 			row.add_theme_stylebox_override("panel", _sb(CARD, LINE, 1, 8))
 			row.add_child(_avatar(String(e["name"]).substr(0, 1), AV_COLS[ids.find(humans[k]) % 6], Vector2(6, 4), 24.0))
-			var n := _label(String(e["name"]) + ("  (나)" if humans[k] == Net.me() else ""), 14, FG); n.position = Vector2(38, 6); row.add_child(n)
+			var n := _label(String(e["name"]) + (Lang.t("  (나)") if humans[k] == Net.me() else ""), 14, FG); n.position = Vector2(38, 6); row.add_child(n)
 			var rd: bool = e.get("ready", false)
 			var tg := _label("방장" if humans[k] == 1 else ("준비 완료" if rd else "준비 중"), 12, GREEN if rd or humans[k] == 1 else Color(0.88, 0.66, 0.41))
 			tg.position = Vector2(rw - 74, 8); row.add_child(tg)
@@ -333,10 +333,10 @@ func _team_box(parent: Control, t: int, pos: Vector2, size: Vector2, ids: Array)
 				ai.pressed.connect(func() -> void: Sfx.play("ui"); Net.add_bot(t)); row.add_child(ai)
 
 static func _diff_name(d: String) -> String:
-	for x in DIFFS: if x[0] == d: return x[1]
+	for x in DIFFS: if x[0] == d: return Lang.t(x[1])
 	return d
 static func _wave_name(w: int) -> String:
-	return "무한" if w == 0 else "%d 웨이브" % w
+	return Lang.t("무한") if w == 0 else Lang.t("%d 웨이브") % w
 
 # ------------------------------------------------------------------ widgets
 func _clear() -> void:

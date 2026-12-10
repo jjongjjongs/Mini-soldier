@@ -41,7 +41,7 @@ static func modes(d: Dictionary) -> Dictionary:
 ## "데스매치", "팀전", "폭파" - the modes a map's markers allow (cards / badges)
 static func mode_names(d: Dictionary) -> Array:
 	var md := modes(d); var out := []
-	for k in [["dm", "데스매치"], ["tdm", "팀전"], ["bomb", "폭파"], ["jump", "점프맵"], ["zombie", "좀비 서바이벌"]]: if md[k[0]]: out.append(k[1])
+	for k in [["dm", "데스매치"], ["tdm", "팀전"], ["bomb", "폭파"], ["jump", "점프맵"], ["zombie", "좀비 서바이벌"]]: if md[k[0]]: out.append(Lang.t(k[1]))
 	return out
 
 static func counts(d: Dictionary) -> Dictionary:

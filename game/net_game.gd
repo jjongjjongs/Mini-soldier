@@ -236,7 +236,7 @@ func _downed_tick(dt: float) -> void:
 			var cb: CoopBot = ais[aid]
 			if is_instance_valid(cb) and cb.alive and cb.global_position.distance_to(player.global_position) < REVIVE_R: helper = true
 		_revive = _revive + dt if helper else maxf(0.0, _revive - dt * 2.0)
-		txt = "쓰러짐 · 동료를 기다리는 중 %d초" % ceili(_bleed) if not helper else "부활 중…"
+		txt = Lang.t("쓰러짐 · 동료를 기다리는 중 %d초") % ceili(_bleed) if not helper else "부활 중…"
 		_rev_back.visible = _revive > 0.0; _rev_bar.size.x = 356.0 * clampf(_revive / REVIVE_T, 0.0, 1.0)
 		if _revive >= REVIVE_T:
 			downed = false; player.alive = true; Controls.hp = 50; player.invuln_t = 1.5
@@ -246,13 +246,13 @@ func _downed_tick(dt: float) -> void:
 			downed = false; dead = true
 			txt = "사망 · 동료가 버티면 다음 판에"
 	elif dead:
-		txt = ("관전 중: %s · 사격 버튼으로 교체" % _spec_name()) if spec else "사망 · 관전 중"
+		txt = (Lang.t("관전 중: %s · 사격 버튼으로 교체") % _spec_name()) if spec else "사망 · 관전 중"
 	else:
 		# helping: a downed teammate next to me
 		for id in puppets:
 			var rp: RemotePlayer = puppets[id]
 			if rp.downed and rp.global_position.distance_to(player.global_position) < REVIVE_R:
-				txt = "%s 부활 중…" % rp.pname; break
+				txt = Lang.t("%s 부활 중…") % rp.pname; break
 	_hud.text = txt
 	_hud.add_theme_color_override("font_color", Color(1, 0.45, 0.4) if downed or dead else Color(0.55, 1, 0.6))
 	# everyone down / dead -> defeat (the host decides)

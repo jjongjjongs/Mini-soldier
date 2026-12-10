@@ -107,7 +107,7 @@ func state(d: PackedFloat32Array, w: String) -> void:
 	_set_weapon(w)
 	if downed != was_down or f & 8 != 0:
 		_body.set_dead(downed or f & 8 != 0)
-	_bar.text = ("쓰러짐" if downed else ("사망" if f & 8 != 0 else "▮".repeat(clampi(int(ceil(hp / 10.0)), 0, 10))))
+	_bar.text = (Lang.t("쓰러짐") if downed else (Lang.t("사망") if f & 8 != 0 else "▮".repeat(clampi(int(ceil(hp / 10.0)), 0, 10))))
 	_bar.modulate = Color(1, 0.4, 0.35) if downed or hp < 35 else Color(0.5, 1, 0.55)
 
 func _physics_process(dt: float) -> void:

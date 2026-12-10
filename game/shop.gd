@@ -214,7 +214,7 @@ func _process(_dt: float) -> void:
 	_pts.text = "◆ %d" % Controls.points
 	_hp.text = "HP %d / %d" % [Controls.hp, Controls.hp_max]
 	_timer_bar.value = clampf(Controls.prep_left, 0.0, PREP_MAX)
-	_timer_lbl.text = "%d초" % ceili(Controls.prep_left)
+	_timer_lbl.text = Lang.t("%d초") % ceili(Controls.prep_left)
 	for r in _rows:
 		var upg: Dictionary = r["upg"]
 		var b: Button = r["btn"]
@@ -223,7 +223,7 @@ func _process(_dt: float) -> void:
 		for i in pips.size():
 			(pips[i] as ColorRect).color = C_OK if i < lv else C_LINE
 		if upg["id"] == "nade":
-			r["name"].text = "수류탄  ×%d" % Controls.grenades
+			r["name"].text = Lang.t("수류탄  ×%d") % Controls.grenades
 		if _maxed(upg):
 			b.text = "최대"
 			b.disabled = true
