@@ -201,6 +201,7 @@ func _refresh() -> void:
 		var on: bool = c[0] == _cat
 		var b := Button.new(); b.text = c[1]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(150, 56); b.add_theme_font_size_override("font_size", 19)
+		b.clip_text = true; b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS       # a long (English) name must not push the button under the scroll bar
 		for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, _sb(Color(0.118, 0.086, 0.051) if on else CARD, ACCENT if on else LINE, 2 if on else 1))
 		var cid: String = c[0]
 		if cid == "set": b.text = "세트  NEW"

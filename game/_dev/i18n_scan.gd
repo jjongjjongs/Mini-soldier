@@ -36,6 +36,12 @@ func _run() -> void:
 			var shown: String = v if n.auto_translate_mode == Node.AUTO_TRANSLATE_MODE_DISABLED else TranslationServer.translate(v)
 			if _han(shown) and not seen.has(shown) and n.auto_translate_mode != Node.AUTO_TRANSLATE_MODE_DISABLED:
 				seen[shown] = true; print("KO: ", JSON.stringify(shown), "   @ ", str(n.get_path()).right(60))
+	if lc == "ko":                      # Korean mode: nothing may come out translated
+		var bad := 0
+		for n in root.find_children("*", "Control", true, false):
+			var v = n.get("text")
+			if typeof(v) == TYPE_STRING and v != "" and _han(v) and TranslationServer.translate(v) != v: bad += 1; print("EN IN KO MODE: ", v)
+		print("english shown in korean mode: ", bad)
 	print("korean left: ", seen.size())
 	root.get_viewport().get_texture().get_image().save_png(a[2])
 	quit()
