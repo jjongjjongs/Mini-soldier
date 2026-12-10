@@ -881,41 +881,117 @@ func _place_hands(kind: String, sh_l: Vector3) -> void:
 		var rl := _reach("L")
 		_hand("L", _gun_s.affine_inverse() * (sh_l + Vector3(rl * 0.22, -rl * 0.22, -rl * 0.62 + pocket_off.z)), Vector3(0.15, 1.0, -0.25), Vector3(0.35, 0.1, -1), 0.0, 18.0, Vector3(-0.6, -1.0, 0.0))
 
-## first-person arms: keep only the triangles skinned to the arm / hand bones (any body)
+## first-person arms: the equipped body's own arms, cut off straight across the upper arm (any body).
+## The cut is made in the rest pose (arms straight out to the sides): everything past a plane across each upper arm
+## stays, triangles crossing the plane are pulled onto it (a straight sleeve end, no torn edge), and what stays is
+## skinned to the arm bones only (cloth near the shoulder that hung on the spine would stay behind and stretch).
+## (before: "all three corners mostly on an arm bone" -> holes in the sleeve and a ragged end; owner 2026-12)
 const ARM_BONES := ["Shoulder", "UpperArm", "LowerArm", "Hand", "Thumb", "Index", "Middle", "Ring", "Pinky"]
+const ARM_NEAR := 0.07                # unweighted bits this close to the arm axis still belong to the arm
+const ARM_BLEND := 0.05               # half width of the elbow / wrist bend zone
+const ARM_WRIST := 0.05               # the model's own weights come back over this length before the wrist
+const ARM_CUT := 0.30                 # where along the upper arm (0 = shoulder joint, 1 = elbow)
 func arms_only() -> void:
 	for mi in find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		if m.skin == null or not (m.mesh is ArrayMesh) or not m.visible:
 			m.visible = false; continue
 		var skel := m.get_node_or_null(m.skeleton) as Skeleton3D
+		# bind slots: which are arm bones, and the two cut planes [point, direction along the arm, upper-arm slot]
+		var nb := m.skin.get_bind_count()
+		var arm_b := PackedByteArray(); arm_b.resize(nb)
+		var org := {}
+		for i in nb:
+			var nm := m.skin.get_bind_name(i)
+			if nm == "" and skel: nm = skel.get_bone_name(m.skin.get_bind_bone(i))
+			for p in ARM_BONES:
+				if nm.begins_with(p): arm_b[i] = 1
+			if nm.begins_with("UpperArm") or nm.begins_with("LowerArm") or nm.begins_with("Hand."): org[nm] = [i, m.skin.get_bind_pose(i).affine_inverse().origin]
+		var cuts: Array = []
+		for sd in ["L", "R"]:
+			if not (org.has("UpperArm." + sd) and org.has("LowerArm." + sd)): continue
+			var p0: Vector3 = org["UpperArm." + sd][1]; var p1: Vector3 = org["LowerArm." + sd][1]
+			var dir := (p1 - p0).normalized()
+			var cp := p0 + (p1 - p0) * ARM_CUT
+			var wrist := -1.0; var hb := -1
+			if org.has("Hand." + sd): wrist = (org["Hand." + sd][1] - cp).dot(dir); hb = int(org["Hand." + sd][0])
+			# [cut point, direction along the arm, upper-arm slot, lower-arm slot, hand slot, elbow, wrist (along, from the cut)]
+			cuts.append([cp, dir, int(org["UpperArm." + sd][0]), int(org["LowerArm." + sd][0]), hb, (p1 - cp).dot(dir), wrist])
+		if cuts.is_empty():
+			m.visible = false; continue
 		var am := ArrayMesh.new()
 		for si in m.mesh.get_surface_count():
 			var arr: Array = m.mesh.surface_get_arrays(si)
-			var bones = arr[Mesh.ARRAY_BONES]; var wts = arr[Mesh.ARRAY_WEIGHTS]; var idx = arr[Mesh.ARRAY_INDEX]
-			if bones == null or idx == null: continue
-			var nv: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-			var per := int((bones as PackedInt32Array).size() / max(nv, 1))
-			var is_arm := PackedByteArray(); is_arm.resize(nv)
-			var name_ok := {}
+			if arr[Mesh.ARRAY_BONES] == null or arr[Mesh.ARRAY_INDEX] == null: continue
+			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+			var wts: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			var nv := verts.size()
+			var per := int(bones.size() / max(nv, 1))
+			# side[v]: 1 / 2 = past the cut of arm 0 / 1, 0 = body side
+			var side := PackedByteArray(); side.resize(nv)
 			for v in nv:
-				var bi := 0; var bw := -1.0
+				var aw := 0.0
 				for j in per:
-					var w: float = wts[v * per + j]
-					if w > bw: bw = w; bi = bones[v * per + j]
-				if not name_ok.has(bi):
-					var nm := m.skin.get_bind_name(bi)
-					if nm == "" and skel: nm = skel.get_bone_name(m.skin.get_bind_bone(bi))
-					var ok := false
-					for p in ARM_BONES:
-						if nm.begins_with(p): ok = true
-					name_ok[bi] = ok
-				is_arm[v] = 1 if name_ok[bi] else 0
+					if arm_b[bones[v * per + j]] == 1: aw += wts[v * per + j]
+				for c in cuts.size():
+					var rel: Vector3 = verts[v] - cuts[c][0]
+					var along: float = rel.dot(cuts[c][1])
+					if along <= 0.0: continue
+					# (a big head, hip gear and boots are also "out there" past the plane: only what moves with the arm
+					#  or lies right on its axis counts)
+					var rad: float = (rel - cuts[c][1] * along).length()
+					if aw > 0.5 or rad < ARM_NEAR or (aw > 0.1 and rad < ARM_NEAR * 2.0): side[v] = c + 1
 			var keep := PackedInt32Array()
-			for t in range(0, (idx as PackedInt32Array).size(), 3):
-				if is_arm[idx[t]] and is_arm[idx[t + 1]] and is_arm[idx[t + 2]]:
-					keep.append(idx[t]); keep.append(idx[t + 1]); keep.append(idx[t + 2])
+			var used := PackedByteArray(); used.resize(nv)
+			for t in range(0, idx.size(), 3):
+				var c: int = max(side[idx[t]], max(side[idx[t + 1]], side[idx[t + 2]]))
+				if c == 0: continue
+				for k in 3:
+					keep.append(idx[t + k])
+					if used[idx[t + k]] == 0: used[idx[t + k]] = c
 			if keep.is_empty(): continue
+			for v in nv:
+				if used[v] == 0: continue
+				var cut: Array = cuts[used[v] - 1]
+				if side[v] == 0:                                   # a corner on the body side: onto the plane
+					verts[v] -= cut[1] * (verts[v] - cut[0]).dot(cut[1])
+				var sum := 0.0
+				for j in per:
+					if arm_b[bones[v * per + j]] == 0: wts[v * per + j] = 0.0
+					sum += wts[v * per + j]
+				if sum < 0.001:
+					bones[v * per] = cut[2]; wts[v * per] = 1.0
+				else:
+					for j in per: wts[v * per + j] /= sum
+				# From the elbow to the wrist every layer (skin, sleeve cuff, glove cuff) follows the same bones by where
+				# it sits ALONG the arm. With the model's own weights the glove cuff turns with the hand and the sleeve
+				# cuff with the upper arm while the forearm inside does not: bent, they slice through each other and the
+				# seam looks torn (owner 2026-12). The hand from the wrist on keeps its weights.
+				var al: float = (verts[v] - cut[0]).dot(cut[1])
+				var e: float = cut[5]; var wr: float = cut[6]
+				if per >= 2 and wr > e and al > e - ARM_BLEND and al < wr - ARM_WRIST * 0.1:
+					# keep: how much of the model's own weights stays (0 on the forearm, rising to 1 just before the wrist,
+					# so the glove runs on smoothly into the hand that keeps its own weights)
+					var keepw := smoothstep(wr - ARM_WRIST, wr - ARM_WRIST * 0.1, al)
+					var k := smoothstep(e - ARM_BLEND, e + ARM_BLEND, al)
+					var add := [[cut[2], (1.0 - k) * (1.0 - keepw)], [cut[3], k * (1.0 - keepw)]]
+					for j in per: wts[v * per + j] *= keepw
+					for ad in add:
+						if ad[1] < 0.0005: continue
+						var slot := -1; var low := 0
+						for j in per:
+							if bones[v * per + j] == ad[0] and wts[v * per + j] > 0.0: slot = j
+							if wts[v * per + j] < wts[v * per + low]: low = j
+						if slot < 0:
+							slot = low; wts[v * per + slot] = 0.0; bones[v * per + slot] = ad[0]
+						wts[v * per + slot] += ad[1]
+					var s2 := 0.0
+					for j in per: s2 += wts[v * per + j]
+					if s2 > 0.0:
+						for j in per: wts[v * per + j] /= s2
+			arr[Mesh.ARRAY_VERTEX] = verts; arr[Mesh.ARRAY_BONES] = bones; arr[Mesh.ARRAY_WEIGHTS] = wts
 			arr[Mesh.ARRAY_INDEX] = keep
 			var fl: int = int(m.mesh.surface_get_format(si)) & (Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS | (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT))
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fl)
