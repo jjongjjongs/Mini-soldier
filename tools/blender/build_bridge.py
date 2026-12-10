@@ -77,6 +77,16 @@ for (a, b) in ((6.2, 16.8), (20.0, Y1 - 0.2)):
 place(BP.heli_pad, (-12.5, 0, BANK), 0)
 box((X0 + 0.2, 0, BANK + 1.5), (0.4, 12, 3.0), CONC2)
 vis(box((X0 + 0.5, 0, BANK + 1.2), (0.1, 10, 0.4), M["liney"]))
+# ---------------------------------------------------------------- rooms: a guard house on the bank, a maintenance room by the pier, an open container
+GH = (-31.0, 30.6); SR = (-9.4, -7.35); OC = (-4.5, -20.5)
+place(BP.guard_house, (GH[0], GH[1], BANK), 0)
+place(BP.service_room, (SR[0], SR[1], 0), 0)
+place(BP.open_container, (OC[0], OC[1], 0), 90)
+# low windows (east faces): [inside, outside, sill] and the room lights (Blender coords)
+VAULTS = [[(GH[0] + 2.0, GH[1], BANK + 0.12), (GH[0] + 4.0, GH[1], BANK), (GH[0] + 2.9, GH[1], BANK + 0.9)],
+          [(SR[0] + 1.8, SR[1], 0.12), (SR[0] + 3.8, SR[1], 0.0), (SR[0] + 2.7, SR[1], 0.9)]]
+LIGHTS = [(GH[0], GH[1], BANK + 2.5), (SR[0], SR[1], 2.3), (OC[0], OC[1], 2.2)]
+if os.environ.get("BRIDGE_VIEW"): raise RuntimeError("BRIDGE_VIEW: scene built, not exported")       # opened Blender: look first
 # ---------------------------------------------------------------- props: catalogue pieces the game places (Blender coords here)
 # (id, x, y, z, rz, scale, colour, mode, tilt x, tilt z)   mode 0 looks only, 1 solid, 2 chain-link
 F, B = 0.0, BANK
@@ -90,7 +100,7 @@ PROPS = [
     ("car", -3.6, 23.2, F, 92, 1, "#55603a", 1), ("boat", 3.6, 18.4, F, 14, 1, "", 1), ("drums", -11.6, 17.6, F, 90, 1, "", 1),
     ("floodlight", -12.2, 25.4, F, 30, 1, "", 1), ("floodlight", -1.6, 25.0, F, -150, 1, "", 1), ("barrel_fire", 0.4, 21.6, F, 0, 1, "", 1),
     # under the bridge, the south side of the floor
-    ("rubble", -9.0, -10.0, F, 20, 1, "", 1), ("rubble", -2.6, -16.5, F, 140, 1.2, "", 1), ("rubble", -10.0, -22.0, F, 70, 1, "", 1),
+    ("rubble", -11.2, -15.5, F, 20, 1, "", 1), ("rubble", 1.5, -19.0, F, 140, 1.2, "", 1), ("rubble", -10.0, -22.0, F, 70, 1, "", 1),
     ("car_burnt", -6.8, -14.2, F, 40, 1, "", 1), ("car_flip", -0.6, -24.6, F, 110, 1, "", 1), ("boulders", -11.0, -26.6, F, 0, 0.8, "", 1),
     ("boulders", 9.6, -24.0, F, 60, 0.8, "", 1), ("boulders", 10.0, 27.0, F, 200, 0.7, "", 1), ("drums", 1.0, -12.4, F, 30, 1, "", 1),
     ("car", 1.8, -2.6, 0.6, 9, 1, "#2a4a72", 1, 0, -12),                 # slid down the fallen span
@@ -102,7 +112,7 @@ PROPS = [
     ("container", -22.0, 26.2, B, 0, 1, "", 1), ("container", -22.0, 29.0, B, 3, 1, "#8c3a26", 1),
     ("truck", -31.0, 14.8, B, 0, 1, "", 1), ("crate", -27.6, 18.2, B, 12, 1, "", 1), ("ammo_crates", -26.4, 18.6, B, 0, 1, "", 1),
     ("watchtower", -42.0, 10.0, B, 180, 1, "", 1),
-    ("lamp_lit", -19.2, 10.6, B, 90, 1, "", 1), ("lamp_lit", -34.0, 28.0, B, -90, 1, "", 1),
+    ("lamp_lit", -19.2, 10.6, B, 90, 1, "", 1), ("lamp_lit", -35.8, 27.2, B, -90, 1, "", 1),
 ] + [("chain_fence", X0 + 2.3 + k * 4.06, Y1 - 0.4, B, 0, 1, "", 2) for k in range(8)] \
   + [("chain_fence", X0 + 0.4, 8.3 + k * 4.06, B, 90, 1, "", 2) for k in range(7)] + [
     # the south-west bank (out of reach) and the east bank: trees
@@ -137,7 +147,8 @@ zones = [
     {"name": "다리 위 헬기장", "spawns": [G(-46.5, -3, B + 1), G(-46.5, 3, B + 1), G(-34, 0, B + 1)],
      "gates": [[-32.0, -5.8, -28.0, -5.8, B]]},
 ]
-data = {"player": G(0.5, 8.0, 0.6), "bounds": [X0, -Y1, X1 - X0, Y1 - Y0], "zones": zones, "props": props}
+data = {"player": G(0.5, 8.0, 0.6), "bounds": [X0, -Y1, X1 - X0, Y1 - Y0], "zones": zones, "props": props,
+        "vaults": [[gp(*q) for q in v] for v in VAULTS], "lights": [gp(*q) for q in LIGHTS]}
 # ---------------------------------------------------------------- export
 for o in list(bpy.data.objects):
     if o.type != "MESH": bpy.data.objects.remove(o)

@@ -3,7 +3,7 @@
 #   폐교 (school): blackboard, school bus, basketball hoop, pull-up bars, assembly stand, lab table, staff desk, canteen table, shoe rack
 #   훈련장 (range): paper target, steel plate, weapon rack
 #   다리 (무너진 다리): deck, broken deck end, pier cap, fallen span, steel stair, flood barrier, campfire, string lights,
-#                     rock wall, trailer, heli pad (bridge_parts.py - the same pieces build_bridge.py makes the map of)
+#                     rock wall, trailer, heli pad, guard house, maintenance room, open container (bridge_parts.py - the same pieces build_bridge.py makes the map of)
 # Same export() as build_mapkit.py, merged into mapkit.json (the rest untouched).
 #   blender -b --python tools/blender/build_mapkit_extra.py [-- ids...]
 import bpy, json, math, os, random, sys
@@ -149,7 +149,11 @@ P["bridge_lights"] = ("줄 전구", "다리", "b_wood", lambda: BP.string_lights
 P["bridge_rock"] = ("암벽", "다리", "b_rock", lambda: BP.rock_face(HB))
 P["bridge_trailer"] = ("트레일러", "다리", "b_trailer", lambda: BP.trailer(HB))
 P["bridge_helipad"] = ("헬기장 표시", "다리", "b_padbase", lambda: BP.heli_pad(HB))
-FXX = {"bridge_campfire": {"fx": [["fire", 0, 0.3, 0, 0.35]], "lights": [{"k": "omni", "c": [1, 0.5, 0.2], "e": 700, "a": 60, "d": [0, -1, 0], "p": [0, 1.2, 0]}]},
+P["bridge_guard"] = ("경비 초소 (들어감)", "다리", "b_guardwall", lambda: BP.guard_house(HB))
+P["bridge_service"] = ("정비실 (들어감)", "다리", "b_conc", lambda: BP.service_room(HB))
+P["bridge_container"] = ("열린 컨테이너 (통과)", "다리", "b_contopen", lambda: BP.open_container(HB))
+ROOML = lambda h: {"lights": [{"k": "omni", "c": [0.92, 0.94, 1.0], "e": 500, "a": 60, "d": [0, -1, 0], "p": [0, h, 0]}]}
+FXX = {"bridge_guard": ROOML(2.4), "bridge_service": ROOML(2.2), "bridge_campfire": {"fx": [["fire", 0, 0.3, 0, 0.35]], "lights": [{"k": "omni", "c": [1, 0.5, 0.2], "e": 700, "a": 60, "d": [0, -1, 0], "p": [0, 1.2, 0]}]},
        "bridge_lights": {"lights": [{"k": "omni", "c": [1, 0.85, 0.6], "e": 400, "a": 60, "d": [0, -1, 0], "p": [0, 2.0, 0]}]}}
 for oid, (name, cat, main, fn) in P.items():
     if ONLY and oid not in ONLY: continue

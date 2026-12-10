@@ -135,6 +135,61 @@ def heli_pad(H, r=3.2):
     for sx in (-1, 1):
         for sy in (-1, 1): _v(H, _c(H, (sx * (a - 0.35), sy * (a - 0.35), 0.3), 0.12, 0.3, "flare", (0, 0, 0), 8))
 
+def _wall(H, axis, at, a0, a1, z0, z1, m, gaps=(), t=0.25):
+    """a wall on the line `axis` = at (x: runs along y, y: runs along x) from a0 to a1 with openings [(g0, g1, sill, top)]"""
+    cuts = sorted(gaps); pos = a0
+    def seg(b0, b1, c0, c1):
+        if b1 - b0 < 0.01 or c1 - c0 < 0.01: return
+        if axis == "x": _b(H, (at, (b0 + b1) / 2, (c0 + c1) / 2), (t, b1 - b0, c1 - c0), m)
+        else: _b(H, ((b0 + b1) / 2, at, (c0 + c1) / 2), (b1 - b0, t, c1 - c0), m)
+    for (g0, g1, sill, top) in cuts:
+        seg(pos, g0, z0, z1); seg(g0, g1, z0, sill); seg(g0, g1, top, z1); pos = g1
+    seg(pos, a1, z0, z1)
+
+def guard_house(H, w=6.0, d=5.0, h=2.8):
+    """a checkpoint guard house you can go into: door on -Y, a low window to climb through on +X, a look-out window on -X"""
+    t = 0.25; x0, x1, y0, y1 = -w / 2, w / 2, -d / 2, d / 2
+    _b(H, (0, 0, 0.06), (w - 0.1, d - 0.1, 0.12), "conc2")                                  # floor
+    _wall(H, "y", y0 + t / 2, x0, x1, 0, h, "guard", [(-0.8, 0.8, 0.0, 2.2)])               # front: door 1.6 m
+    _wall(H, "y", y1 - t / 2, x0, x1, 0, h, "guard")
+    _wall(H, "x", x1 - t / 2, y0 + t, y1 - t, 0, h, "guard", [(-1.0, 1.0, 0.9, 2.2)])       # low window (zombies climb in)
+    _wall(H, "x", x0 + t / 2, y0 + t, y1 - t, 0, h, "guard", [(-0.7, 0.7, 1.0, 2.1)])       # look-out window
+    _b(H, (0, 0, h + 0.09), (w + 0.5, d + 0.5, 0.18), "conc2")                              # roof
+    _v(H, _b(H, (0, y0 - 0.02, 2.45), (1.8, 0.04, 0.3), "liney"))                           # sign board over the door
+    _b(H, (x0 + 1.1, y1 - 0.75, 0.5), (1.5, 0.7, 0.76), "wood"); _v(H, _b(H, (x0 + 1.1, y1 - 0.75, 0.9), (0.5, 0.35, 0.04), "dark"))   # desk + radio
+    _b(H, (x1 - 0.8, y1 - 0.6, 0.95), (0.9, 0.45, 1.7), "steel")                            # locker
+    _b(H, (x0 + 0.75, y0 + 1.5, 0.32), (0.8, 1.9, 0.4), "tarp")                             # cot
+    _v(H, _b(H, (0, 0, h - 0.03), (1.0, 0.16, 0.05), "lamp"))
+
+def service_room(H, w=5.6, d=4.7, h=2.6):
+    """a pier maintenance room at ground level: door on -Y, a low window on +X; pipes, a valve cabinet, a work bench"""
+    t = 0.25; x0, x1, y0, y1 = -w / 2, w / 2, -d / 2, d / 2
+    _b(H, (0, 0, 0.06), (w - 0.1, d - 0.1, 0.12), "conc2")
+    _wall(H, "y", y0 + t / 2, x0, x1, 0, h, "conc", [(-0.8, 0.8, 0.0, 2.2)])
+    _wall(H, "y", y1 - t / 2, x0, x1, 0, h, "conc")
+    _wall(H, "x", x1 - t / 2, y0 + t, y1 - t, 0, h, "conc", [(-1.0, 1.0, 0.9, 2.1)])
+    _wall(H, "x", x0 + t / 2, y0 + t, y1 - t, 0, h, "conc")
+    _b(H, (0, 0, h + 0.1), (w, d, 0.2), "conc2")
+    _v(H, _b(H, (0, y0 - 0.02, 2.4), (1.6, 0.04, 0.25), "liney"))
+    for k in range(3): _v(H, _c(H, (0, y1 - 0.42 - k * 0.02, 1.5 + k * 0.32), 0.09, w - 0.6, "rust", (0, math.pi / 2, 0), 8))      # pipes along the back wall
+    _v(H, _c(H, (x0 + 1.2, y1 - 0.42, 1.0), 0.09, 1.8, "rust", (0, 0, 0), 8)); _v(H, _c(H, (x0 + 1.2, y1 - 0.55, 1.5), 0.2, 0.05, "flare", (math.pi / 2, 0, 0), 10))
+    _b(H, (x0 + 0.6, y0 + 1.3, 0.95), (0.6, 1.3, 1.7), "steel")                             # valve / fuse cabinet
+    _b(H, (x1 - 1.6, y1 - 0.85, 0.5), (1.8, 0.7, 0.78), "wood")                             # work bench (under the pipes)
+    _v(H, _b(H, (0, 0, h - 0.03), (1.0, 0.16, 0.05), "lamp"))
+
+def open_container(H, L=6.0, w=2.5, h=2.6):
+    """a shipping container with both ends open: walk (or run) through it; the door leaves stand open at each end"""
+    t = 0.1
+    _b(H, (0, 0, 0.07), (L, w, 0.14), "wood")                                               # plank floor
+    for sy in (-1, 1):
+        _b(H, (0, sy * (w / 2 - t / 2), h / 2), (L, t, h), "cont")
+        for k in range(int(L / 0.5)): _v(H, _b(H, (-L / 2 + 0.25 + k * 0.5, sy * (w / 2 + 0.02), h / 2), (0.12, 0.04, h - 0.3), "cont"))     # corrugation
+    _b(H, (0, 0, h - t / 2), (L, w, t), "cont")
+    for sx in (-1, 1):
+        for sy in (-1, 1):                                                                  # door leaves swung right back along the sides
+            _b(H, (sx * (L / 2 - 0.62), sy * (w / 2 + 0.1), h / 2), (1.2, 0.06, h - 0.2), "cont")
+            _v(H, _c(H, (sx * (L / 2 - 0.62), sy * (w / 2 + 0.15), h / 2), 0.025, h - 0.4, "rail", (0, 0, 0), 6))
+
 def palette(mat):
     """the colours of the pieces; `mat(name, rgb, rough, metal, emit)` from the host"""
     return {"conc": mat("conc", (0.6, 0.59, 0.56), 0.85), "conc2": mat("conc2", (0.48, 0.47, 0.45), 0.85),
@@ -146,4 +201,6 @@ def palette(mat):
             "fire": mat("fire", (1.0, 0.55, 0.15), 0.5, 0.0, 6.0), "lamp": mat("lamp", (1.0, 0.92, 0.75), 0.5, 0.0, 5.0),
             "dark": mat("darkwire", (0.1, 0.1, 0.1), 0.8), "police": mat("trailer", (0.9, 0.9, 0.92), 0.4, 0.2),
             "tire": mat("tire", (0.07, 0.07, 0.07), 0.9), "padbase": mat("padbase", (0.2, 0.21, 0.22), 0.8),
+            "guard": mat("guardwall", (0.62, 0.6, 0.5), 0.85), "tarp": mat("tarp", (0.34, 0.4, 0.3), 0.9),
+            "cont": mat("contopen", (0.2, 0.36, 0.42), 0.6, 0.4),
             "hpad": mat("hpad", (0.95, 0.95, 0.9), 0.6), "flare": mat("flare", (1.0, 0.15, 0.1), 0.5, 0.0, 8.0)}
