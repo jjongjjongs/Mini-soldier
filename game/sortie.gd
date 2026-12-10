@@ -30,7 +30,7 @@ const MAPS := [
 	{"id": "harbor", "plan": "harbor4", "name": "컨테이너 항구", "en": "HARBOR", "size": "84×68m · 6–12명", "tag": "창고 중2층 · 사무동 2층 · 야적장 · 부두", "ready": true, "ground": Color("263038")},
 ]
 const ZOMBIE_MAPS := [
-	{"id": "ruins", "name": "폐허 도심", "en": "RUINED DOWNTOWN", "size": "76×60m · 좀비 전용", "tag": "지하철 광장 · 교차로 · 쇼핑몰 · 군 검문소",
+	{"id": "ruins", "name": "폐허 도심", "en": "RUINED DOWNTOWN", "size": "76×60m · 좀비 전용", "tag": "지하철 광장 · 약국 2층 · 쇼핑몰 · 군 검문소 · 병원 응급실",
 		"rects": [[3, 63, 42, 33, "4a4540"], [47, 50, 50, 46, "2c2d30"], [3, 3, 42, 58, "5b6068"], [47, 3, 50, 45, "4a5a4a"], [60, 85, 12, 8, "ff7a1a"], [9, 6, 38, 40, "6b7280"]],
 		"ready": true, "ground": Color("2b2a2e")},
 	{"id": "bridge", "name": "무너진 다리", "en": "COLLAPSED BRIDGE", "size": "78×68m · 좀비 전용", "tag": "강바닥 캠프 · 무너진 경사판 · 강둑 검문소 · 다리 위 헬기장",

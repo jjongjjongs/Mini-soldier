@@ -451,6 +451,7 @@ if "--build" in sys.argv:
     import json, os
     os.makedirs("/tmp/zcity", exist_ok=True)
     json.dump({"gates": GATES}, open("/tmp/zcity/gates.json", "w"))
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import zcity_rooms; zcity_rooms.build_all()   # pharmacy + hospital ER interiors
     bpy.ops.wm.save_as_mainfile(filepath="/tmp/zcity/zcity.blend"); print("BUILT"); raise SystemExit
 # ---------------------------------------------------------------- smoke columns (volumes) + haze
 for (x, y, h, r) in [(674, 528, 26, 3.0), (170, 70, 20, 2.5), (-90, 440, 34, 3.0), (650, -90, 30, 3.0), (470, -90, 40, 3.0)]:

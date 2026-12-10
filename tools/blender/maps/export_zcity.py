@@ -84,6 +84,10 @@ for zi, (nm, segs) in enumerate(gates):
         zones[zi + 1]["gates"].append([a[0], a[2], b[0], b[2]])
 data = {"player": G(270, 525, 0.6), "bounds": [-38.0, -30.0, 76.0, 60.0], "zones": zones, "fire": [G(674, 528, 1.4)],
         "smoke": [G(674, 528, 3.0), G(170, 70, 9.5)]}
+rooms = json.load(open("/tmp/zcity/rooms.json")) if os.path.exists("/tmp/zcity/rooms.json") else {}
+B = lambda p: [round(p[0], 2), round(p[2], 2), round(-p[1], 2)]                                   # Blender -> Godot
+data["vaults"] = [[B(q) for q in v] for v in rooms.get("vaults", [])]                             # low windows: [inside, outside, sill]
+data["lights"] = [B(q) for q in rooms.get("lights", [])]
 json.dump(data, open(OUT + "/zcity.json", "w"), ensure_ascii=False, indent=1)
 
 # radar overview: orthographic top-down of the play area
@@ -95,5 +99,7 @@ cam.data.type = "ORTHO"; cam.data.ortho_scale = 76.0; cam.location = (0, 0, 80);
 sc.render.resolution_x = 760; sc.render.resolution_y = 600; sc.render.engine = "BLENDER_EEVEE"
 w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[1].default_value = 1.0
 sun = bpy.data.objects.new("s", bpy.data.lights.new("s", "SUN")); sc.collection.objects.link(sun); sun.data.energy = 3.0; sun.rotation_euler = (0.3, 0.2, 0)
-sc.render.filepath = OUT + "/zcity_overview.png"; bpy.ops.render.render(write_still=True)
+sc.render.filepath = OUT + "/zcity_overview.png"
+try: bpy.ops.render.render(write_still=True)
+except Exception as e: print("NO RENDER (keeps the old overview):", e)
 print("EXPORTED")

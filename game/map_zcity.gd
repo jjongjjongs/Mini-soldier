@@ -37,6 +37,14 @@ func build_zcity() -> Dictionary:
 	for f in d.get("fire", []): _fire(Vector3(f[0], f[1] + 1.3, f[2]))   # on top of the tank, not inside it
 	for s in d.get("smoke", []): _smoke(Vector3(s[0], s[1], s[2]))
 	Radar.overview = load("res://assets/maps/zcity_overview.png")
+	for v in d.get("vaults", []):       # low windows of the rooms: zombies climb in over the sill
+		_link(Vector3(v[0][0], v[0][1], v[0][2]), Vector3(v[1][0], v[1][1], v[1][2]), [Vector3(v[2][0], v[2][1], v[2][2])])
+	var k := 0
+	for q in d.get("lights", []):
+		var l := OmniLight3D.new(); l.light_color = Color(0.92, 0.94, 1.0); l.light_energy = 1.3; l.omni_range = 7.0
+		l.position = Vector3(q[0], q[1], q[2]); nav.add_child(l)
+		if k % 3 == 1: l.set_script(preload("res://flicker_light.gd"))
+		k += 1
 	_bake_colliders()
 	var b: Array = d["bounds"]
 	var p: Array = d["player"]
