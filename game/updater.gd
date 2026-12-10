@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## In-app updater (tier 2). Reads the public GitHub release, compares the latest
-## reborn-vN.apk with this build's code, downloads it INSIDE the app (progress
+## minisoldier-vN.apk (older builds: reborn-vN.apk) with this build's code, downloads it INSIDE the app (progress
 ## bar) to user://update.apk, then hands it to the system installer through the
 ## native RebornUpdater plugin (FileProvider + ACTION_VIEW). The leftover APK is
 ## deleted on the next launch. Falls back to the browser link if the plugin is
@@ -92,7 +92,7 @@ func _on_done(result: int, code: int, _headers: PackedStringArray, body: PackedB
 	var best := 0
 	var besturl := ""
 	if typeof(data) == TYPE_DICTIONARY and data.has("assets"):
-		var re := RegEx.create_from_string("reborn-v(\\d+)\\.apk")
+		var re := RegEx.create_from_string("(?:minisoldier|reborn)-v(\\d+)\\.apk")
 		for a in data["assets"]:
 			var m := re.search(str(a.get("name", "")))
 			if m:

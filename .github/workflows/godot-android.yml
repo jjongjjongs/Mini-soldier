@@ -67,7 +67,9 @@ jobs:
           mkdir -p build
           CODE=$(grep 'version/code' export_presets.cfg | grep -o '[0-9]\+' | head -1)
           VER=$(grep 'version/name' export_presets.cfg | cut -d'"' -f2)
-          APK="reborn-v${CODE}.apk"
+          APK="minisoldier-v${CODE}.apk"
+          OLD_APK="reborn-v${CODE}.apk"     # same file under the old name: installs made before the rename look for it when updating
+          echo "OLD_APK=$OLD_APK" >> "$GITHUB_ENV"
           echo "APK=$APK" >> "$GITHUB_ENV"
           echo "VER=$VER" >> "$GITHUB_ENV"
           echo "CODE=$CODE" >> "$GITHUB_ENV"
@@ -96,6 +98,9 @@ jobs:
           echo "--- merged manifest has updater? ---"
           M=$(find android/build/build -name AndroidManifest.xml -path "*merged_manifest*" 2>/dev/null | head -1)
           [ -n "$M" ] && grep -E "fileprovider|RebornUpdater|REQUEST_INSTALL_PACKAGES" "$M" || echo "(merged manifest not found)"
+
+      - name: Copy under the old file name (in-app updater of older installs)
+        run: cp "game/build/${{ env.APK }}" "game/build/${{ env.OLD_APK }}"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -127,5 +132,7 @@ jobs:
           tag_name: game-latest
           name: "Mini Soldier · v${{ env.CODE }} (${{ env.VER }})"
           body: "Godot 4.3 · 오프라인. 최신: ${{ env.APK }} 설치. 메뉴에서 PvE 서바이벌 / 데스매치 선택. (파일명 버전 숫자가 클수록 최신)"
-          files: game/build/${{ env.APK }}
+          files: |
+            game/build/${{ env.APK }}
+            game/build/${{ env.OLD_APK }}
           fail_on_unmatched_files: true
