@@ -122,7 +122,7 @@ static func stats(id: String) -> Dictionary:
 	if not Weapons.W.has(base) or int(Weapons.W[base]["slot"]) != 0 or Weapons.W[base].get("zombie", false): base = "m4"
 	var w: Dictionary = Weapons.W[base].duplicate()
 	w["name"] = String(d.get("name", "내 총")); w["base"] = base; w["custom"] = true
-	w["desc"] = "제작 총 · 성능은 %s 기준. %s" % [Weapons.W[base]["name"], Weapons.W[base]["desc"]]
+	w["desc"] = Lang.t("제작 총 · 성능은 %s 기준. %s") % [Lang.t(String(Weapons.W[base]["name"])), Lang.t(String(Weapons.W[base]["desc"]))]
 	return w
 
 ## my custom guns that are in a loadout (id -> data with name), for the room entry

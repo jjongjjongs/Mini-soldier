@@ -51,7 +51,7 @@ static func save_item(kind: String, name: String, data: Dictionary, id := "") ->
 		id = "ws_%d_%d" % [int(Time.get_unix_time_from_system()), randi() % 100000]
 		it = {"id": id, "kind": kind}
 		_items.append(it)
-	it["name"] = name.strip_edges().left(24) if name.strip_edges() != "" else KINDS.get(kind, "작품")
+	it["name"] = name.strip_edges().left(24) if name.strip_edges() != "" else Lang.t(KINDS.get(kind, "작품"))
 	it["data"] = data
 	it["t"] = Time.get_unix_time_from_system()
 	_save()
@@ -63,7 +63,7 @@ static func remove(id: String) -> void:
 	_save()
 
 static func next_name(kind: String) -> String:
-	return "내 %s %d" % [KINDS.get(kind, "작품"), items(kind).size() + 1]
+	return Lang.t("내 %s %d") % [Lang.t(KINDS.get(kind, "작품")), items(kind).size() + 1]
 
 # ---------------------------------------------------------------- share codes
 static func share_code(id: String) -> String:

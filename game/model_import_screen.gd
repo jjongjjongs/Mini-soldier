@@ -67,12 +67,12 @@ func _list() -> void:
 	hw.pressed.connect(func() -> void: Sfx.play("ui"); _how())
 	var perm := "파일 접근 허용됨" if ModelLib.can_read() else "처음 한 번: 파일 접근 권한을 허용해 주세요"
 	var pm := WorkshopScreen.label(perm, 14, OK if ModelLib.can_read() else WARN); pm.position = Vector2(18, 534); left.add_child(pm)
-	var nmod := WorkshopScreen.label("내 모델 %d개 · 제작 › 모델 / 맵 만들기 › 내 모델" % Workshop.items("model").size(), 13, MUTED); nmod.position = Vector2(18, 566); left.add_child(nmod)
+	var nmod := WorkshopScreen.label(Lang.t("내 모델 %d개 · 제작 › 모델 / 맵 만들기 › 내 모델") % Workshop.items("model").size(), 13, MUTED); nmod.position = Vector2(18, 566); left.add_child(nmod)
 
 	var mid := WorkshopScreen.panel(Vector2(418, 78), Vector2(846, 626)); _body.add_child(mid)
 	WorkshopScreen.fit(mid, Vector2(418, 78), Vector2(846, 626), "stretch")
 	var files := ModelLib.scan()
-	var hd := WorkshopScreen.label("찾은 파일 %d개" % files.size(), 20, FG); hd.position = Vector2(18, 12); mid.add_child(hd)
+	var hd := WorkshopScreen.label(Lang.t("찾은 파일 %d개") % files.size(), 20, FG); hd.position = Vector2(18, 12); mid.add_child(hd)
 	var sc := ScrollContainer.new(); WorkshopScreen.fill(sc, 14, 46, 14, 14); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; mid.add_child(sc)
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 10); vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(vb)
 	if files.is_empty():
@@ -87,8 +87,8 @@ func _list() -> void:
 		var mk := WorkshopScreen.label(("▣" if st == "pkg" else "✕") if st != "ok" else ("!" if heavy else "✓"), 24, col); mk.position = Vector2(20, 24); row.add_child(mk)
 		var nm := WorkshopScreen.label(String(f["name"]), 21, FG); nm.position = Vector2(58, 12); nm.size = Vector2(560, 28); nm.clip_text = true; row.add_child(nm)
 		var note := "%s · %s" % [String(f["ext"]).to_upper(), _mb(int(f["bytes"]))]
-		if String(f["note"]) != "": note += " · " + String(f["note"])
-		if heavy: note += " · 무거움 (폰이 느려질 수 있어요)"
+		if String(f["note"]) != "": note += " · " + Lang.t(String(f["note"]))
+		if heavy: note += Lang.t(" · 무거움 (폰이 느려질 수 있어요)")
 		var nt := WorkshopScreen.label(note, 15, col if st != "ok" or heavy else MUTED); nt.position = Vector2(58, 46); nt.size = Vector2(600, 24); nt.clip_text = true; row.add_child(nt)
 		if st == "pkg":
 			var b := WorkshopScreen.button("패키지 열기", true, 18); b.size = Vector2(150, 50); row.add_child(b)
@@ -109,7 +109,7 @@ func _unpack(path: String) -> void:
 	var r := UnityPkg.unpack(path)
 	_list()
 	if r.has("err"): WorkshopScreen.toast(self, String(r["err"]))
-	else: WorkshopScreen.toast(self, "모델 %d개를 찾았어요 · 목록에서 골라 불러오기" % (r.get("models", []) as Array).size())
+	else: WorkshopScreen.toast(self, Lang.t("모델 %d개를 찾았어요 · 목록에서 골라 불러오기") % (r.get("models", []) as Array).size())
 
 func _how() -> void:
 	var t := "1) PC에서: 폰을 USB로 연결 › 내 PC › 폰 › Download › MiniSoldier 에 파일 복사\n2) 폰에서: 메신저·메일로 받은 파일을 '내 파일' 앱에서\n    Download › MiniSoldier 폴더로 이동\n3) 이 화면에서 ↻ 새로 고침"
@@ -131,7 +131,7 @@ func _open(f: Dictionary) -> void:
 	_setup()
 
 func _setup() -> void:
-	(get_node("Title") as Label).text = "모델 불러오기 · " + String(_src.get("name", ""))
+	(get_node("Title") as Label).text = Lang.t("모델 불러오기 · ") + String(_src.get("name", ""))
 	_clear()
 	var svc := SubViewportContainer.new(); svc.stretch = true; svc.position = Vector2(16, 76); svc.size = Vector2(840, 628)
 	WorkshopScreen.fit(svc, Vector2(16, 76), Vector2(840, 628), "stretch")
@@ -224,11 +224,11 @@ func _panel() -> void:
 	_name = LineEdit.new(); _name.text = keep; _name.max_length = 24; _name.custom_minimum_size = Vector2(368, 44)
 	_name.add_theme_font_size_override("font_size", 19); _name.add_theme_stylebox_override("normal", WorkshopScreen.sb(Color(0.11, 0.13, 0.16), LINE, 1, 8)); _right.add_child(_name)
 	var b: AABB = _pivot.transform * ModelLib.aabb(_res["node"])
-	_right.add_child(WorkshopScreen.label("크기 (높이를 맞춤) · 지금 %.1f × %.1f × %.1f m" % [b.size.x, b.size.y, b.size.z], 15, MUTED))
+	_right.add_child(WorkshopScreen.label(Lang.t("크기 (높이를 맞춤) · 지금 %.1f × %.1f × %.1f m") % [b.size.x, b.size.y, b.size.z], 15, MUTED))
 	var h1 := _row()
 	var cur := b.size.y
 	_btn(h1, "-", false, 48, func() -> void: _set["height"] = maxf(0.1, snappedf(cur - (maxf(0.5, snappedf(cur * 0.05, 0.5)) if cur > 2.0 else 0.1), 0.1)); _apply(); _panel(); _place_cam(), 20)
-	var hv := WorkshopScreen.label("높이 %.1f m" % cur, 19, FG); hv.custom_minimum_size = Vector2(120, 0); hv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h1.add_child(hv)
+	var hv := WorkshopScreen.label(Lang.t("높이 %.1f m") % cur, 19, FG); hv.custom_minimum_size = Vector2(120, 0); hv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h1.add_child(hv)
 	_btn(h1, "+", false, 48, func() -> void: _set["height"] = snappedf(cur + (maxf(0.5, snappedf(cur * 0.05, 0.5)) if cur >= 2.0 else 0.1), 0.1); _apply(); _panel(); _place_cam(), 20)
 	_btn(h1, "원본 크기", float(_set["height"]) == 0.0, 124, func() -> void: _set["height"] = 0.0; _apply(); _panel(); _place_cam())
 	# 단위: glTF is metres, but files made in centimetres / millimetres / inches come in 100x too big or too small
@@ -254,23 +254,23 @@ func _panel() -> void:
 	_right.add_child(WorkshopScreen.label(cn[String(_set["col"])], 14, MUTED))
 	if int(_res.get("clips", 0)) > 0:             # a game map's collision-only boxes
 		var hc := _row()
-		var cl := WorkshopScreen.label("투명 벽 %d개" % int(_res["clips"]), 15, MUTED); cl.custom_minimum_size = Vector2(86, 0); hc.add_child(cl)
+		var cl := WorkshopScreen.label(Lang.t("투명 벽 %d개") % int(_res["clips"]), 15, MUTED); cl.custom_minimum_size = Vector2(86, 0); hc.add_child(cl)
 		for c in [["wall", "안 보이게 막기"], ["off", "없애기"], ["show", "보이게"]]:
 			var cv: String = c[0]
 			_btn(hc, c[1], String(_set["clip"]) == cv, 92 if cv == "wall" else 80, func() -> void: _set["clip"] = cv; _clip_preview(); _panel(), 14)
 	var nd := ModelLib.doors(_res["node"]) if _res.has("node") else 0
 	if nd > 0:                                       # doors of a building / map (모양대로 · 맵으로 쓰기): walk through them or not
 		var hd := _row()
-		var dl := WorkshopScreen.label("문 %d개" % nd, 15, MUTED); dl.custom_minimum_size = Vector2(86, 0); hd.add_child(dl)
+		var dl := WorkshopScreen.label(Lang.t("문 %d개") % nd, 15, MUTED); dl.custom_minimum_size = Vector2(86, 0); hd.add_child(dl)
 		for c in [["pass", "통과 (열린 문)"], ["block", "막기"]]:
 			var cv: String = c[0]
 			_btn(hd, c[1], String(_set.get("door", "pass")) == cv, 130 if cv == "pass" else 80, func() -> void: _set["door"] = cv; _panel(), 14)
 	var t := int(_res.get("tris", 0))
 	var heavy := t > ModelLib.HEAVY_TRIS
 	var h4 := _row()
-	_btn(h4, "가볍게 줄이기 " + ("켬" if bool(_set["light"]) else "끔"), bool(_set["light"]), 180, _toggle_light, 15)
+	_btn(h4, Lang.t("가볍게 줄이기 ") + Lang.t("켬" if bool(_set["light"]) else "끔"), bool(_set["light"]), 180, _toggle_light, 15)
 	var ln := WorkshopScreen.label("무거운 모델만 권장" if not heavy else "권장: 무거워요", 14, WARN if heavy else MUTED); h4.add_child(ln)
-	var inf := WorkshopScreen.label("삼각형 %s · 텍스처 %d장 · %s" % [WorkshopScreen._num(t), int(_res.get("tex", 0)), _mb(int(_src.get("bytes", 0)))], 15, WARN if heavy else OK)
+	var inf := WorkshopScreen.label(Lang.t("삼각형 %s · 텍스처 %d장 · %s") % [WorkshopScreen._num(t), int(_res.get("tex", 0)), _mb(int(_src.get("bytes", 0)))], 15, WARN if heavy else OK)
 	_right.add_child(inf)
 	if heavy: _right.add_child(WorkshopScreen.label("폰이 느려질 수 있어요 (여러 개 놓으면 더)", 14, WARN))
 	var sp := Control.new(); sp.size_flags_vertical = Control.SIZE_EXPAND_FILL; _right.add_child(sp)
@@ -330,8 +330,8 @@ func _as_map() -> void:
 	var id := Workshop.save_item("map", nm, d)
 	var me := MapEditor.new(); me.ws_id = id; me.markers_only = true
 	get_parent().add_child(me)
-	if marks.size() > 0: WorkshopScreen.toast(me, "파일 안의 표시 %d개를 그대로 놓았어요" % marks.size())
-	if float(sz[0]) + 2.0 > MapGround.MAX or float(sz[2]) + 2.0 > MapGround.MAX: WorkshopScreen.toast(me, "맵이 %dm보다 커서 가장자리가 잘려요" % MapGround.MAX)
+	if marks.size() > 0: WorkshopScreen.toast(me, Lang.t("파일 안의 표시 %d개를 그대로 놓았어요") % marks.size())
+	if float(sz[0]) + 2.0 > MapGround.MAX or float(sz[2]) + 2.0 > MapGround.MAX: WorkshopScreen.toast(me, Lang.t("맵이 %dm보다 커서 가장자리가 잘려요") % MapGround.MAX)
 	queue_free()
 
 ## keep the model (card picture from the preview) -> its id

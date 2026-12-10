@@ -40,6 +40,12 @@ func _run() -> void:
 			N.host_room()
 			if a[0].get_slice(":", 1) != "coop": N.set_opt("mode", a[0].get_slice(":", 1))
 		current_scene.add_child(CoopScreen.new())
+	elif a[0].begins_with("ws"):                              # ws (창작 마당) | ws:<model|skin|map|gun|effect> (a new item's editor)
+		change_scene_to_file("res://Menu.tscn")
+		for i in 10: await process_frame
+		var ws := WorkshopScreen.new(); current_scene.add_child(ws)
+		for i in 5: await process_frame
+		if a[0].get_slice_count(":") > 1: ws._open_editor(a[0].get_slice(":", 1), "")
 	else:
 		C.reset(); C.set_zmode(a.size() > 3 and a[3] == "1")
 		change_scene_to_file(a[0])

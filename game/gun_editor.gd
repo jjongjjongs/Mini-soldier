@@ -41,7 +41,7 @@ func _ready() -> void:
 	back.pressed.connect(func() -> void: Sfx.play("ui"); queue_free())
 	add_child(back)
 	var s1 := WorkshopScreen.label("제작 · 조립", 13, DIM); s1.position = Vector2(150, 12); add_child(s1)
-	_name = LineEdit.new(); _name.text = String(it.get("name", Workshop.next_name("gun").replace("내 조립", "나만의 총"))); _name.max_length = 24
+	_name = LineEdit.new(); _name.text = String(it.get("name", Lang.t("나만의 총") + " %d" % (Workshop.items("gun").size() + 1))); _name.max_length = 24
 	_name.position = Vector2(146, 28); _name.size = Vector2(280, 44); _name.add_theme_font_size_override("font_size", 24)
 	_name.add_theme_stylebox_override("normal", WorkshopScreen.sb(Color(0, 0, 0, 0), LINE, 1, 8))
 	add_child(_name)
@@ -122,8 +122,8 @@ func _build() -> void:
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _d["base"] = w; _build())
 		bg.add_child(b)
 	var W: Dictionary = Weapons.W[_d["base"]]
-	var st := "%s (%s) · 피해 %d~%d · 연사 %d · 탄창 %d" % [W["name"], W["cls"], W["dmg"][0], W["dmg"][1], W["rpm"], W["mag"]]
-	if W.has("scope"): st += " · 조준경 %.1f배" % W["scope"]
+	var st := Lang.t("%s (%s) · 피해 %d~%d · 연사 %d · 탄창 %d") % [Lang.t(String(W["name"])), Lang.t(String(W["cls"])), W["dmg"][0], W["dmg"][1], W["rpm"], W["mag"]]
+	if W.has("scope"): st += Lang.t(" · 조준경 %.1f배") % W["scope"]
 	var sl := WorkshopScreen.label(st, 13, MUTED); sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sl.custom_minimum_size = Vector2(330, 0)
 	_right.add_child(sl)
 

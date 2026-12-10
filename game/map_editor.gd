@@ -202,8 +202,8 @@ func _update_sel() -> void:
 		var ob := _obb(_sel)
 		_selbox.global_transform = Transform3D((ob[1] as Basis) * Basis.from_scale(ob[2] * 2.0 + Vector3.ONE * 0.1), ob[0])   # (scaled along the piece's own axes)
 		var o: Array = _d["objs"][_sel]
-		_sel_lbl.text = "%s · %d°%s" % [MapKit.info(String(o[0])).get("name", "?"), int(float(o[4])), "  · 고정됨" if _locked(_sel) else ""]
-		if _group(): _sel_lbl.text = "%d개 선택" % _grp.size()
+		_sel_lbl.text = "%s · %d°%s" % [Lang.t(String(MapKit.info(String(o[0])).get("name", "?"))), int(float(o[4])), Lang.t("  · 고정됨") if _locked(_sel) else ""]
+		if _group(): _sel_lbl.text = Lang.t("%d개 선택") % _grp.size()
 		_sel_lbl.global_position = (ob[0] as Vector3) + Vector3(0, (ob[2] as Vector3).y + 0.8, 0)
 	if is_inside_tree() and _right: _panel_right()
 	if _sel != _st_sel: _st_mode = false; _st_sel = _sel
@@ -316,7 +316,7 @@ func _floor_row() -> void:
 	all.pressed.connect(func() -> void: Sfx.play("ui"); _set_cap(INF))
 	for i in _floors.size():
 		var y := float(_floors[i][0])
-		var nm := ("옥상" if i == _floors.size() - 1 and i >= 2 else "%d층" % (i + 1)) + " %.1fm" % y
+		var nm := (Lang.t("옥상") if i == _floors.size() - 1 and i >= 2 else Lang.t("%d층") % (i + 1)) + " %.1fm" % y
 		var b := WorkshopScreen.button(nm, is_equal_approx(_cap, y + 1.2), 13); b.custom_minimum_size = Vector2(78, 34); g.add_child(b)
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _set_cap(y + 1.2))
 
@@ -351,11 +351,11 @@ func _put_marker_asking(id: String, at: Vector3) -> void:
 	var n := ys.size()
 	var pn := WorkshopScreen.panel(Vector2.ZERO, Vector2(360, 96 + n * 54)); dim.add_child(pn)
 	pn.set_anchors_and_offsets_preset(Control.PRESET_CENTER); pn.position = (size - pn.size) * 0.5
-	var t := WorkshopScreen.label("'%s' 어느 높이에 놓을까요?" % MapKit.info(id).get("name", ""), 19, FG); t.position = Vector2(18, 14); pn.add_child(t)
+	var t := WorkshopScreen.label(Lang.t("'%s' 어느 높이에 놓을까요?") % Lang.t(String(MapKit.info(id).get("name", ""))), 19, FG); t.position = Vector2(18, 14); pn.add_child(t)
 	for i in n:
 		var k := n - 1 - i                                  # highest first, as seen from above
 		var y := float(ys[k])
-		var nm: String = ("위" if k == 1 else "아래") if n == 2 else ("옥상" if k == n - 1 else "%d층" % (k + 1))
+		var nm: String = (Lang.t("위") if k == 1 else Lang.t("아래")) if n == 2 else (Lang.t("옥상") if k == n - 1 else Lang.t("%d층") % (k + 1))
 		var b := WorkshopScreen.button("%s   %.1f m" % [nm, y], false, 18); b.position = Vector2(18, 52 + i * 54); b.size = Vector2(324, 46); pn.add_child(b)
 		b.pressed.connect(func() -> void: Sfx.play("ui"); dim.queue_free(); _put_marker(id, Vector3(at.x, y, at.z)))
 	var c := WorkshopScreen.button("취소", false, 15); c.position = Vector2(18, 52 + n * 54); c.size = Vector2(324, 34); pn.add_child(c)
@@ -554,7 +554,7 @@ func _drag(p: Vector2, rel: Vector2) -> void:
 func _xstep() -> float: return _step if _step > 0.0 else 0.01
 func _hstep() -> float: return maxf(_step * 0.5, 0.01) if _step > 0.0 else 0.01
 func _step_name(x: float) -> String:
-	if x <= 0.0: return "끔"
+	if x <= 0.0: return Lang.t("끔")
 	return ("%dm" % int(x)) if x >= 1.0 else ("%dcm" % roundi(x * 100.0))
 
 ## the 격자 button opens a row of steps under it; picking one closes it
@@ -577,7 +577,7 @@ func _grid_pick() -> void:
 
 func _set_step(x: float) -> void:
 	_step = x; _grid = x > 0.0
-	(_tool_btns["grid"] as Button).text = "격자 " + _step_name(x)
+	(_tool_btns["grid"] as Button).text = Lang.t("격자 ") + _step_name(x)
 	if is_instance_valid(_grid_pop): _grid_pop.queue_free(); _grid_pop = null
 	_make_ground(); _tools()
 	if _sel >= 0: _panel_right()
@@ -686,7 +686,7 @@ func _gz_drag(p: Vector2) -> void:
 				var D := MapGround.dims(_d); var lim: float = (D.x if _gz_mode == "x" else D.y) * 0.5
 				v = clampf(v, -lim, lim)
 			o[k] = snappedf(v, 0.01)
-			_gz_tip = ("높이 %.2fm" if _gz_mode == "y" else ("X %+.2fm" if _gz_mode == "x" else "Z %+.2fm")) % (v if _gz_mode == "y" else d)
+			_gz_tip = (Lang.t("높이 %.2fm") if _gz_mode == "y" else ("X %+.2fm" if _gz_mode == "x" else "Z %+.2fm")) % (v if _gz_mode == "y" else d)
 			if _group():
 				var dv := Vector3.ZERO; dv[k - 1] = float(o[k]) - float(_gz_o0[k])
 				_grp_shift(dv, _sel); _gz.queue_redraw(); return
@@ -697,16 +697,16 @@ func _gz_drag(p: Vector2) -> void:
 			if _group():
 				var dd := -rad_to_deg(wrapf(a1 - _gz_a0, -PI, PI))
 				dd = round(dd / 15.0) * 15.0 if _snap else round(dd)
-				_grp_turn(dd); _gz_tip = "회전 %+d°" % int(dd); _gz.queue_redraw(); return
+				_grp_turn(dd); _gz_tip = Lang.t("회전 %+d°") % int(dd); _gz.queue_redraw(); return
 			var deg := float(_gz_o0[4]) - rad_to_deg(wrapf(a1 - _gz_a0, -PI, PI))
 			deg = round(deg / 15.0) * 15.0 if _snap else round(deg)
 			o[4] = fposmod(deg, 360.0)
-			_gz_tip = "회전 %d°" % int(o[4])
+			_gz_tip = Lang.t("회전 %d°") % int(o[4])
 		"s":
 			var r0 := maxf(_gz_p0.distance_to(c2), 10.0)
 			var k := clampf(float(_gz_o0[5]) * p.distance_to(c2) / r0, 0.5, 2.0)
 			o[5] = snappedf(k, 0.05 if _step >= 0.5 else 0.01)
-			_gz_tip = "크기 %d%%" % roundi(float(o[5]) * 100.0)
+			_gz_tip = Lang.t("크기 %d%%") % roundi(float(o[5]) * 100.0)
 	_refresh_obj(_sel)
 	_gz.queue_redraw()
 
@@ -733,7 +733,7 @@ func _st_drag(p: Vector2) -> void:
 	var st: Node3D = (_nodes[_sel] as Node3D).get_node_or_null("Stretch")
 	if st: st.scale = MapKit.stretch_of(o)
 	_update_sel()
-	_gz_tip = "%s %.2fm → %.2fm" % [["가로", "높이", "두께"][ax], L0, L1]
+	_gz_tip = "%s %.2fm → %.2fm" % [Lang.t(["가로", "높이", "두께"][ax]), L0, L1]
 	_gz.queue_redraw()
 
 func _gz_draw() -> void:
@@ -757,7 +757,7 @@ func _gz_draw() -> void:
 			var r := 22.0 if _gz_mode == kf else 18.0
 			_gz.draw_rect(Rect2(sp - Vector2(r, r), Vector2(r, r) * 2.0), col); _gz.draw_rect(Rect2(sp - Vector2(r, r), Vector2(r, r) * 2.0), Color(1, 1, 1, col.a), false, 3.0)
 			if _gz_mode == "" and kf in ["+x", "+y", "+z"]:
-				var t: String = {"+x": "가로", "+y": "높이", "+z": "두께"}[kf]
+				var t: String = Lang.t({"+x": "가로", "+y": "높이", "+z": "두께"}[kf])
 				var tw := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 				_gz.draw_rect(Rect2(sp + Vector2(-tw * 0.5 - 6, -56), Vector2(tw + 12, 28)), Color(0, 0, 0, 0.65))
 				_gz.draw_string(f, sp + Vector2(-tw * 0.5, -36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, col.lightened(0.4))
@@ -849,7 +849,7 @@ func _menu_place() -> void:
 	for b in (_menu.get_child(0).get_child(0) as HBoxContainer).get_children():
 		var k: String = b.get_meta("k")
 		b.visible = (k in ["lock", "more"]) if lock else not (marker and k in ["r90", "sm", "bg", "floor", "col", "lock", "tpl"])
-		if k == "cnt": b.visible = grp; (b as Button).text = "%d개 · 해제" % _grp.size()
+		if k == "cnt": b.visible = grp; (b as Button).text = Lang.t("%d개 · 해제") % _grp.size()
 		if grp and k in ["sm", "bg", "st", "col", "lock", "more"]: b.visible = false
 		if k == "st" and not grp:
 			b.visible = b.visible and MapKit.can_stretch(String(o[0]))
@@ -890,7 +890,7 @@ func _undo_do(redo: bool) -> void:
 
 func add_obj(id: String) -> void:
 	if _d["objs"].size() >= MapKit.MAX_OBJS:
-		WorkshopScreen.toast(self, "오브젝트는 %d개까지예요 (폰 성능)" % MapKit.MAX_OBJS); return
+		WorkshopScreen.toast(self, Lang.t("오브젝트는 %d개까지예요 (폰 성능)") % MapKit.MAX_OBJS); return
 	_push_undo()
 	var p := _target
 	if _grid: p.x = round(p.x); p.z = round(p.z)
@@ -912,7 +912,7 @@ func _taps(id: String) -> bool:
 ## a piece where the finger tapped: on the floor / the top of what is there (a platform on a pillar...)
 func _put_obj(id: String, at: Vector3) -> void:
 	if _d["objs"].size() >= MapKit.MAX_OBJS:
-		WorkshopScreen.toast(self, "오브젝트는 %d개까지예요 (폰 성능)" % MapKit.MAX_OBJS); return
+		WorkshopScreen.toast(self, Lang.t("오브젝트는 %d개까지예요 (폰 성능)") % MapKit.MAX_OBJS); return
 	_push_undo()
 	var x := snappedf(at.x, 0.5); var z := snappedf(at.z, 0.5)
 	if _grid: x = round(at.x); z = round(at.z)
@@ -961,7 +961,7 @@ func _build_ui(nm: String) -> void:
 	_name.add_theme_font_size_override("font_size", 20); _name.add_theme_stylebox_override("normal", WorkshopScreen.sb(Color(0, 0, 0, 0.3), LINE, 1, 8))
 	add_child(_name)
 	var x := 356.0
-	for t in [["undo", "되돌리기"], ["redo", "다시"], ["grid", "격자 " + _step_name(_step)]]:      # (옮기기 · 돌리기 · 크기: the handles on the object)
+	for t in [["undo", "되돌리기"], ["redo", "다시"], ["grid", Lang.t("격자 ") + _step_name(_step)]]:      # (옮기기 · 돌리기 · 크기: the handles on the object)
 		var b := WorkshopScreen.button(t[1], false, 16); b.position = Vector2(x, 10); b.size = Vector2({"grid": 92, "undo": 92}.get(t[0], 70), 44)
 		x += b.size.x + 6
 		add_child(b); _tool_btns[t[0]] = b
@@ -1103,7 +1103,7 @@ func _catalog() -> void:
 	if _cat == "템플릿" and q == "" and not markers_only:
 		_tpl_cards(); return
 	var ids: Array
-	if q != "": ids = MapKit.ids("전체").filter(func(i): return String(MapKit.info(i).get("name", "")).to_lower().contains(q.to_lower()))
+	if q != "": ids = MapKit.ids("전체").filter(func(i): return String(MapKit.info(i).get("name", "")).to_lower().contains(q.to_lower()) or Lang.t(String(MapKit.info(i).get("name", ""))).to_lower().contains(q.to_lower()))
 	elif _cat == "최근": ids = recent()
 	else: ids = MapKit.ids(_cat)
 	if _cat == "내 모델" and q == "":
@@ -1145,7 +1145,7 @@ func _panel_right() -> void:
 	if _sel >= 0:
 		var o: Array = _d["objs"][_sel]
 		var inf := MapKit.info(String(o[0]))
-		_right.add_child(WorkshopScreen.label("선택: " + String(inf.get("name", "?")), 18, FG))
+		_right.add_child(WorkshopScreen.label(Lang.t("선택: ") + Lang.t(String(inf.get("name", "?"))), 18, FG))
 		for a in [["X", 1], ["높이", 2], ["Z", 3]]:
 			var h := _row(String(a[0]))
 			var k: int = a[1]
@@ -1169,7 +1169,7 @@ func _panel_right() -> void:
 			var rv := WorkshopScreen.label("%d°" % int(round(cur)), 15, FG); rv.custom_minimum_size = Vector2(38, 0); rv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hr.add_child(rv)
 			_small(hr, "+1", func() -> void: setr.call(cur + 1.0), 30); _small(hr, "+15", func() -> void: setr.call(cur + 15.0), 36)
 		var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 6); _right.add_child(hb)
-		var sn := WorkshopScreen.button("끌 때 15° 맞춤 " + ("켬" if _snap else "끔"), _snap, 13); sn.custom_minimum_size = Vector2(130, 34); hb.add_child(sn)
+		var sn := WorkshopScreen.button(Lang.t("끌 때 15° 맞춤 ") + Lang.t("켬" if _snap else "끔"), _snap, 13); sn.custom_minimum_size = Vector2(130, 34); hb.add_child(sn)
 		sn.pressed.connect(func() -> void: Sfx.play("ui"); _snap = not _snap; _panel_right())
 		if MapKit.can_tilt(String(o[0])):
 			var gb := WorkshopScreen.button("바닥에 붙이기", false, 13); gb.custom_minimum_size = Vector2(106, 34); hb.add_child(gb)
@@ -1195,7 +1195,7 @@ func _panel_right() -> void:
 				var hr := _row(String(rw[0]))
 				var k: int = rw[1]; var cur: float = rw[2]; var lo: float = rw[3]; var hi: float = rw[4]; var stp: float = rw[5]
 				_small(hr, "-", func() -> void: _setv(k, clampf(cur - stp, lo, hi), true), 36)
-				var lv := WorkshopScreen.label(String(rw[6]) % cur, 15, FG); lv.custom_minimum_size = Vector2(70, 0); lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hr.add_child(lv)
+				var lv := WorkshopScreen.label(Lang.t(String(rw[6])) % cur, 15, FG); lv.custom_minimum_size = Vector2(70, 0); lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hr.add_child(lv)
 				_small(hr, "+", func() -> void: _setv(k, clampf(cur + stp, lo, hi), true), 36)
 			_right.add_child(WorkshopScreen.label("빨간 선과 흐린 발판 = 가는 곳", 13, MUTED))
 		var jpp: Dictionary = JumpPiece.PARAMS.get(String(o[0]), {})
@@ -1211,7 +1211,7 @@ func _panel_right() -> void:
 			var cur := JumpPiece.pv(o, k, JumpPiece._dflt(String(o[0]), k)); var lo: float = rw[1]; var hi: float = rw[2]; var stp: float = rw[3]
 			var hr := _row(String(rw[0]).split(" ")[0])
 			_small(hr, "-", func() -> void: _setv(k, clampf(snappedf(cur - stp, 0.01), lo, hi), true), 36)
-			var lv := WorkshopScreen.label((String(rw[4]) % cur) if not String(rw[4]).contains("%d") else (String(rw[4]) % int(cur)), 15, FG); lv.custom_minimum_size = Vector2(76, 0); lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hr.add_child(lv)
+			var lv := WorkshopScreen.label((Lang.t(String(rw[4])) % cur) if not String(rw[4]).contains("%d") else (Lang.t(String(rw[4])) % int(cur)), 15, FG); lv.custom_minimum_size = Vector2(76, 0); lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hr.add_child(lv)
 			_small(hr, "+", func() -> void: _setv(k, clampf(snappedf(cur + stp, 0.01), lo, hi), true), 36)
 		if String(o[0]) == "sp_zombie":                # 좀비 출현: what comes out, how wide, from which wave
 			for rw in [["나오는 것", 8, [[0, "일반"], [1, "보스도"], [2, "보스만"]], int(JumpPiece.pv(o, 8, 0))],
@@ -1248,13 +1248,13 @@ func _panel_right() -> void:
 			var hg := HBoxContainer.new(); hg.add_theme_constant_override("separation", 4); _right.add_child(hg)
 			for t in JumpPiece.TIERS.size():
 				var tt: Array = JumpPiece.TIERS[t]
-				var b := WorkshopScreen.button("%s\n×%s" % [tt[0], str(tt[1])], want == t, 12); b.custom_minimum_size = Vector2(58, 44)
+				var b := WorkshopScreen.button("%s\n×%s" % [Lang.t(String(tt[0])), str(tt[1])], want == t, 12); b.custom_minimum_size = Vector2(58, 44)
 				b.disabled = t > int(dif["max"])
 				var v: int = t
 				b.pressed.connect(func() -> void: Sfx.play("ui"); _setv(8, v, true)); hg.add_child(b)
 			var need := ""
-			if int(dif["max"]) < JumpPiece.TIERS.size() - 1: need = " · 다음 등급까지 %d점" % ceili(float(JumpPiece.TIERS[int(dif["max"]) + 1][2]) - float(dif["score"]))
-			var dl := WorkshopScreen.label("코스 난이도 %d점%s\n(장애물 %d · 길이 %dm · 높이 %dm)\n장애물이 많고 길고 높을수록 높은 등급을 고를 수 있어요" % [int(dif["score"]), need, int(dif["hazard"]), int(dif["len"]), int(dif["climb"])], 12, MUTED)
+			if int(dif["max"]) < JumpPiece.TIERS.size() - 1: need = Lang.t(" · 다음 등급까지 %d점") % ceili(float(JumpPiece.TIERS[int(dif["max"]) + 1][2]) - float(dif["score"]))
+			var dl := WorkshopScreen.label(Lang.t("코스 난이도 %d점%s\n(장애물 %d · 길이 %dm · 높이 %dm)\n장애물이 많고 길고 높을수록 높은 등급을 고를 수 있어요") % [int(dif["score"]), need, int(dif["hazard"]), int(dif["len"]), int(dif["climb"])], 12, MUTED)
 			dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; dl.custom_minimum_size = Vector2(240, 0); _right.add_child(dl)
 		var hs := _row("설치 구역" if is_site else "크기")
 		if String(o[0]) == "ladder" or String(o[0]).begins_with("sp_"): hs.visible = false     # (a spawn has no size)
@@ -1265,7 +1265,7 @@ func _panel_right() -> void:
 		if MapKit.can_stretch(String(o[0])) and MapKit.stretch_of(o) != Vector3.ONE:      # 늘리기: how much, and back to 1:1
 			var S := MapKit.stretch_of(o)
 			var hst := _row("늘림")
-			var sl := WorkshopScreen.label("가로 %d%%\n높이 %d%% · 두께 %d%%" % [roundi(S.x * 100), roundi(S.y * 100), roundi(S.z * 100)], 12, FG)
+			var sl := WorkshopScreen.label(Lang.t("가로 %d%%\n높이 %d%% · 두께 %d%%") % [roundi(S.x * 100), roundi(S.y * 100), roundi(S.z * 100)], 12, FG)
 			sl.custom_minimum_size = Vector2(128, 0); hst.add_child(sl)
 			_small(hst, "1:1로", func() -> void: _push_undo(); o[14] = 1.0; o[15] = 1.0; o[16] = 1.0; _refresh_obj(_sel, true), 56)
 		var dspec: Dictionary = MapKit.info(String(o[0])).get("door", {})
@@ -1383,18 +1383,18 @@ func _panel_right() -> void:
 	_right.add_child(WorkshopScreen.label("시간  (밤: 가로등·불·간판이 켜져요)", 14, MUTED))
 	var ht := HBoxContainer.new(); ht.add_theme_constant_override("separation", 4); _right.add_child(ht)
 	for t in MapCustom.THEMES:
-		var b := WorkshopScreen.button(t[1], String(_d["theme"]) == t[0], 13); b.custom_minimum_size = Vector2(46, 34)
+		var b := WorkshopScreen.button(t[1], String(_d["theme"]) == t[0], 13 if Lang.code != "en" else 11); b.custom_minimum_size = Vector2(46, 34)
 		var tv: String = t[0]
 		b.pressed.connect(func() -> void:
 			Sfx.play("ui"); var was_night := String(_d["theme"]) == "night"; _d["theme"] = tv
 			if was_night != (tv == "night"): _rebuild()                 # lights on / off
 			_panel_right())
 		ht.add_child(b)
-	_right.add_child(WorkshopScreen.label("오브젝트 %d / %d" % [_d["objs"].size(), MapKit.MAX_OBJS], 14, MUTED))
+	_right.add_child(WorkshopScreen.label(Lang.t("오브젝트 %d / %d") % [_d["objs"].size(), MapKit.MAX_OBJS], 14, MUTED))
 	var off := 0
 	for o in _d["objs"]: if not MapGround.inside(_d, float(o[1]), float(o[3])): off += 1
 	if off > 0:                                      # left on the part of the ground a new shape cut away
-		var wl := WorkshopScreen.label("! 땅 밖에 있는 오브젝트 %d개 · 안으로 옮겨 주세요" % off, 13, BAD)
+		var wl := WorkshopScreen.label(Lang.t("! 땅 밖에 있는 오브젝트 %d개 · 안으로 옮겨 주세요") % off, 13, BAD)
 		wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; wl.custom_minimum_size = Vector2(240, 0); _right.add_child(wl)
 	_modes_block()
 	var ck := WorkshopScreen.button("점검 · 봇 길찾기", false, 15); ck.custom_minimum_size = Vector2(244, 40); _right.add_child(ck)
@@ -1408,14 +1408,14 @@ func _marker_list() -> void:
 	for i in _d["objs"].size():
 		if MapKit.is_marker(String(_d["objs"][i][0])): rows.append(i)
 	if rows.is_empty(): return
-	_right.add_child(WorkshopScreen.label("놓은 표시 %d개 (높이)" % rows.size(), 15, FG))
+	_right.add_child(WorkshopScreen.label(Lang.t("놓은 표시 %d개 (높이)") % rows.size(), 15, FG))
 	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(244, mini(rows.size(), 5) * 34); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; _right.add_child(sc)
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 2); sc.add_child(vb)
 	for i in rows:
 		var o: Array = _d["objs"][i]
 		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 4); vb.add_child(h)
 		var col: Color = MapKit.MARKERS[String(o[0])]["col"]
-		var b := WorkshopScreen.button("%s · %.1fm" % [MapKit.info(String(o[0]))["name"], float(o[2])], false, 13); b.custom_minimum_size = Vector2(196, 30)
+		var b := WorkshopScreen.button("%s · %.1fm" % [Lang.t(String(MapKit.info(String(o[0]))["name"])), float(o[2])], false, 13); b.custom_minimum_size = Vector2(196, 30)
 		b.add_theme_color_override("font_color", col); h.add_child(b)
 		var idx: int = i
 		b.pressed.connect(func() -> void:
@@ -1426,7 +1426,7 @@ func _marker_list() -> void:
 func _modes_block() -> void:
 	_right.add_child(WorkshopScreen.label("쓸 수 있는 모드", 16, FG))
 	for m in _mode_lines():
-		_right.add_child(WorkshopScreen.label(("✓ " if m[1] else "✕ ") + String(m[0]), 15, OK if m[1] else BAD))
+		_right.add_child(WorkshopScreen.label(("✓ " if m[1] else "✕ ") + Lang.t(String(m[0])), 15, OK if m[1] else BAD))
 		var sub := WorkshopScreen.label("   " + String(m[2]), 13, MUTED); _right.add_child(sub)
 	# weapon rule: what everyone may carry in 데스매치 / 팀전 / 폭파 on this map (saved in the map and its share code)
 	_right.add_child(WorkshopScreen.label("무기 규칙  (데스매치·팀전·폭파)", 16, FG))
@@ -1442,19 +1442,19 @@ func _modes_block() -> void:
 			_panel_right())
 		hr.add_child(b)
 	var rt := {"": "모든 무기 · 수류탄 사용", "sniper": "저격총 + 근접무기(대검·마체테)만 · 수류탄 없음", "melee": "근접무기(대검·마체테)만 · 수류탄 없음"}
-	var rl := WorkshopScreen.label("   " + String(rt.get(cur, "")), 13, ACCENT if cur != "" else MUTED)
+	var rl := WorkshopScreen.label("   " + Lang.t(String(rt.get(cur, ""))), 13, ACCENT if cur != "" else MUTED)
 	rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; rl.custom_minimum_size = Vector2(240, 0); _right.add_child(rl)
 
 func _hint_text() -> void:
 	if not is_instance_valid(_hint): return
 	if _arm.begins_with("@"):
-		_hint.text = "%s 놓을 곳을 맵에서 탭하세요 · 가운데가 그 자리에 와요\n같은 버튼·카드를 한 번 더 누르면 취소" % ("붙여넣기 %d개" % clip.size() if _arm == "@paste" else "템플릿 '%s'" % String(tpls()[int(_arm.substr(5))]["n"]) if int(_arm.substr(5)) < tpls().size() else "템플릿")
+		_hint.text = Lang.t("%s 놓을 곳을 맵에서 탭하세요 · 가운데가 그 자리에 와요\n같은 버튼·카드를 한 번 더 누르면 취소") % (Lang.t("붙여넣기 %d개") % clip.size() if _arm == "@paste" else Lang.t("템플릿 '%s'") % String(tpls()[int(_arm.substr(5))]["n"]) if int(_arm.substr(5)) < tpls().size() else Lang.t("템플릿"))
 		_hint.add_theme_color_override("font_color", ACCENT)
 	elif _arm != "":
-		_hint.text = ("'%s' 놓을 곳을 맵에서 탭하세요 · 탭할 때마다 하나씩 (다른 발판 위에도)\n같은 카드를 한 번 더 누르면 그만 놓기 · 높이는 선택해서 올리기" if _taps(_arm) else "'%s' 놓을 곳을 맵에서 탭하세요 (지붕·2층·언덕 위도 돼요)\n같은 카드를 한 번 더 누르면 그만 놓기 · 놓은 것은 끌어서 옮기기") % MapKit.info(_arm).get("name", "")
+		_hint.text = Lang.t("'%s' 놓을 곳을 맵에서 탭하세요 · 탭할 때마다 하나씩 (다른 발판 위에도)\n같은 카드를 한 번 더 누르면 그만 놓기 · 높이는 선택해서 올리기" if _taps(_arm) else "'%s' 놓을 곳을 맵에서 탭하세요 (지붕·2층·언덕 위도 돼요)\n같은 카드를 한 번 더 누르면 그만 놓기 · 놓은 것은 끌어서 옮기기") % Lang.t(String(MapKit.info(_arm).get("name", "")))
 		_hint.add_theme_color_override("font_color", ACCENT)
 	else:
-		_hint.text = ("왼쪽에서 스폰·폭탄 구역을 고르고 맵을 탭해서 놓아요\n" if markers_only else "") + "한 손가락: 화면 회전 · 두 손가락: 이동 / 확대·축소\n탭 = 선택 · 화살표·고리·흰 사각을 끌어 옮기기·돌리기·크기"
+		_hint.text = (Lang.t("왼쪽에서 스폰·폭탄 구역을 고르고 맵을 탭해서 놓아요\n") if markers_only else "") + Lang.t("한 손가락: 화면 회전 · 두 손가락: 이동 / 확대·축소\n탭 = 선택 · 화살표·고리·흰 사각을 끌어 옮기기·돌리기·크기")
 		_hint.add_theme_color_override("font_color", FG)
 
 ## each mode: ok, or what is missing
@@ -1462,35 +1462,35 @@ func _mode_lines() -> Array:
 	var c := MapCustom.counts(_d)
 	var sp: int = c["sp_red"] + c["sp_blue"] + c["sp_ffa"]
 	var team := []
-	if c["sp_red"] == 0: team.append("레드 스폰 없음")
-	if c["sp_blue"] == 0: team.append("블루 스폰 없음")
+	if c["sp_red"] == 0: team.append(Lang.t("레드 스폰 없음"))
+	if c["sp_blue"] == 0: team.append(Lang.t("블루 스폰 없음"))
 	var bomb := team.duplicate()
-	if c["site_a"] == 0: bomb.append("A 사이트 없음")
-	if c["site_b"] == 0: bomb.append("B 사이트 없음")
+	if c["site_a"] == 0: bomb.append(Lang.t("A 사이트 없음"))
+	if c["site_b"] == 0: bomb.append(Lang.t("B 사이트 없음"))
 	var jump := []
-	if c["jp_start"] == 0: jump.append("시작 없음")
-	if c["jp_goal"] == 0: jump.append("골 없음")
+	if c["jp_start"] == 0: jump.append(Lang.t("시작 없음"))
+	if c["jp_goal"] == 0: jump.append(Lang.t("골 없음"))
 	var zom := []
-	if c["sp_zombie"] == 0: zom.append("좀비 출현 없음")
-	if c["sp_survivor"] == 0: zom.append("생존자 시작 없음")
+	if c["sp_zombie"] == 0: zom.append(Lang.t("좀비 출현 없음"))
+	if c["sp_survivor"] == 0: zom.append(Lang.t("생존자 시작 없음"))
 	var boss := 0
 	for o in _d["objs"]: if String(o[0]) == "sp_zombie" and int(JumpPiece.pv(o, 8, 0)) >= 1: boss += 1
-	return [["데스매치", sp >= 2, "스폰 %d곳" % sp if sp >= 2 else "스폰 2곳 이상 필요 (지금 %d)" % sp],
-		["좀비 서바이벌", zom.is_empty(), ("좀비 출현 %d곳%s · 생존자 시작 %d곳" % [c["sp_zombie"], (" (보스 %d)" % boss) if boss > 0 else "", c["sp_survivor"]]) if zom.is_empty() else " · ".join(zom)],
-		["점프맵", jump.is_empty(), ("체크포인트 %d개" % c["jp_check"]) if jump.is_empty() else " · ".join(jump)],
-		["팀 데스매치", team.is_empty(), "레드 %d · 블루 %d" % [c["sp_red"], c["sp_blue"]] if team.is_empty() else " · ".join(team)],
-		["폭파미션", bomb.is_empty(), "A·B 사이트 있음" if bomb.is_empty() else " · ".join(bomb)]]
+	return [["데스매치", sp >= 2, Lang.t("스폰 %d곳") % sp if sp >= 2 else Lang.t("스폰 2곳 이상 필요 (지금 %d)") % sp],
+		["좀비 서바이벌", zom.is_empty(), (Lang.t("좀비 출현 %d곳%s · 생존자 시작 %d곳") % [c["sp_zombie"], (Lang.t(" (보스 %d)") % boss) if boss > 0 else "", c["sp_survivor"]]) if zom.is_empty() else " · ".join(zom)],
+		["점프맵", jump.is_empty(), (Lang.t("체크포인트 %d개") % c["jp_check"]) if jump.is_empty() else " · ".join(jump)],
+		["팀 데스매치", team.is_empty(), Lang.t("레드 %d · 블루 %d") % [c["sp_red"], c["sp_blue"]] if team.is_empty() else " · ".join(team)],
+		["폭파미션", bomb.is_empty(), Lang.t("A·B 사이트 있음") if bomb.is_empty() else " · ".join(bomb)]]
 
 func _full_check() -> void:
 	check()
-	if is_instance_valid(_check_lbl): _check_lbl.text += "\n● 스폰 세워보기 중…"
+	if is_instance_valid(_check_lbl): _check_lbl.text += Lang.t("\n● 스폰 세워보기 중…")
 	var bad := await stand_check()
 	if not is_instance_valid(_check_lbl): return
-	_check_lbl.text = _check_lbl.text.replace("\n● 스폰 세워보기 중…", "")
+	_check_lbl.text = _check_lbl.text.replace(Lang.t("\n● 스폰 세워보기 중…"), "")
 	if bad.is_empty():
-		_check_lbl.text += "\n● 모든 스폰에 캐릭터가 제대로 서요"
+		_check_lbl.text += Lang.t("\n● 모든 스폰에 캐릭터가 제대로 서요")
 	else:
-		_check_lbl.text += "\n● 스폰 문제 %d곳:\n  " % bad.size() + "\n  ".join(bad.map(func(x): return x[1]).slice(0, 5))
+		_check_lbl.text += Lang.t("\n● 스폰 문제 %d곳:\n  ") % bad.size() + "\n  ".join(bad.map(func(x): return x[1]).slice(0, 5))
 		_check_lbl.add_theme_color_override("font_color", BAD)
 
 ## 스폰 세워보기: a soldier-sized body is dropped at every spawn exactly as a match does (1 m above the marker) and
@@ -1518,8 +1518,8 @@ func stand_check() -> Array:
 		var b: CharacterBody3D = e[0]; var o: Array = _d["objs"][e[1]]
 		var y := b.global_position.y; var want := float(o[2])
 		if absf(y - want) > 0.6 or not b.is_on_floor():
-			var why := "위로 밀려남 (벽·바닥 안에 놓였어요)" if y > want + 0.6 else ("아래로 떨어짐 (바닥이 없어요)" if y < want - 0.6 else "바닥에 못 섬")
-			bad.append([e[1], "%s %.1fm → %.1fm %s" % [MapKit.info(String(o[0]))["name"], want, y, why]])
+			var why := Lang.t("위로 밀려남 (벽·바닥 안에 놓였어요)" if y > want + 0.6 else ("아래로 떨어짐 (바닥이 없어요)" if y < want - 0.6 else "바닥에 못 섬"))
+			bad.append([e[1], "%s %.1fm → %.1fm %s" % [Lang.t(String(MapKit.info(String(o[0]))["name"])), want, y, why]])
 		b.queue_free()
 	return bad
 
@@ -1527,7 +1527,7 @@ func stand_check() -> Array:
 func check() -> Dictionary:
 	var pts := []
 	for o in _d["objs"]:                             # (좀비 출현 / 생존자 시작: their own check below, wave by wave)
-		if MapKit.is_marker(String(o[0])) and not String(o[0]) in ["sp_zombie", "sp_survivor"]: pts.append([String(MapKit.info(String(o[0]))["name"]), Vector3(float(o[1]), float(o[2]), float(o[3]))])
+		if MapKit.is_marker(String(o[0])) and not String(o[0]) in ["sp_zombie", "sp_survivor"]: pts.append([Lang.t(String(MapKit.info(String(o[0]))["name"])), Vector3(float(o[1]), float(o[2]), float(o[3]))])
 	var zmap: bool = MapCustom.counts(_d)["sp_zombie"] > 0
 	if pts.size() < 2 and not zmap:
 		if is_instance_valid(_check_lbl): _check_lbl.text = "스폰을 2곳 이상 놓으면 점검할 수 있어요"
@@ -1561,18 +1561,18 @@ func check() -> Dictionary:
 	var zbad := zombie_paths(map)
 	if not zbad.is_empty():
 		if is_instance_valid(_check_lbl):
-			_check_lbl.text = "● 좀비가 못 오는 출현 %d곳: %s\n  계단·경사로·사다리로 잇거나, 막은 바리케이드가 더 늦게 열리면 출현의 '시작 웨이브'를 맞춰 주세요" % [zbad.size(), ", ".join(zbad.slice(0, 3))]
+			_check_lbl.text = Lang.t("● 좀비가 못 오는 출현 %d곳: %s\n  계단·경사로·사다리로 잇거나, 막은 바리케이드가 더 늦게 열리면 출현의 '시작 웨이브'를 맞춰 주세요") % [zbad.size(), ", ".join(zbad.slice(0, 3))]
 			_check_lbl.add_theme_color_override("font_color", BAD)
 		return {"ok": false, "bad": bad + zbad}
 	if is_instance_valid(_check_lbl):
 		if bad.is_empty():
-			_check_lbl.text = ("● 모든 스폰·사이트가 서로 이어져요 (봇이 다닐 수 있어요)" if pts.size() >= 2 else "") + ("\n● 좀비 출현 모두 생존자 시작까지 걸어올 수 있어요" if MapCustom.counts(_d)["sp_zombie"] > 0 else "")
+			_check_lbl.text = (Lang.t("● 모든 스폰·사이트가 서로 이어져요 (봇이 다닐 수 있어요)") if pts.size() >= 2 else "") + (Lang.t("\n● 좀비 출현 모두 생존자 시작까지 걸어올 수 있어요") if MapCustom.counts(_d)["sp_zombie"] > 0 else "")
 			_check_lbl.add_theme_color_override("font_color", OK)
 		else:
-			_check_lbl.text = "● 길이 막힘: " + ", ".join(bad.slice(0, 4)) + ("…" if bad.size() > 4 else "") + "\n  벽 사이를 1m 이상 띄우거나 경사로를 놓아 주세요"
+			_check_lbl.text = Lang.t("● 길이 막힘: ") + ", ".join(bad.slice(0, 4)) + ("…" if bad.size() > 4 else "") + Lang.t("\n  벽 사이를 1m 이상 띄우거나 경사로를 놓아 주세요")
 			_check_lbl.add_theme_color_override("font_color", BAD)
 		if nav_area > 0.0:
-			_check_lbl.text += "\n● 맵 위 색 (봇이 보는 길): 초록 = 스폰에서 걸어갈 수 있는 바닥 (%d m²), 주황 = 끊겨서 못 가는 곳 (%d m² · 상자 위, 다른 높이 마당 등), 색 없음 = 못 디디는 곳 (좁은 틈·높은 턱). 층 고르기로 위층도 볼 수 있어요. 맵을 고치면 색이 지워져요" % [roundi(nav_joined), roundi(nav_area - nav_joined)]
+			_check_lbl.text += Lang.t("\n● 맵 위 색 (봇이 보는 길): 초록 = 스폰에서 걸어갈 수 있는 바닥 (%d m²), 주황 = 끊겨서 못 가는 곳 (%d m² · 상자 위, 다른 높이 마당 등), 색 없음 = 못 디디는 곳 (좁은 틈·높은 턱). 층 고르기로 위층도 볼 수 있어요. 맵을 고치면 색이 지워져요") % [roundi(nav_joined), roundi(nav_area - nav_joined)]
 	return {"ok": bad.is_empty(), "bad": bad}
 
 ## 길 보기: the navmesh the bots walk on, laid over the map - green where it joins a spawn, orange where it is
@@ -1666,7 +1666,7 @@ func zombie_paths(map: RID) -> Array:
 			for b in ss:
 				var path := NavigationServer3D.map_get_path(map, a, b, true)
 				if not path.is_empty() and Vector2(path[path.size() - 1].x - b.x, path[path.size() - 1].z - b.z).length() < 1.5 and absf(path[path.size() - 1].y - b.y) < 1.0 and a.distance_to(z[1]) < 1.5: ok = true; break
-			if not ok: out.append("좀비 출현 #%d (%.0f, %.0f · 웨이브 %d부터)" % [zs.find(z) + 1, (z[1] as Vector3).x, (z[1] as Vector3).z, int(w)])
+			if not ok: out.append(Lang.t("좀비 출현 #%d (%.0f, %.0f · 웨이브 %d부터)") % [zs.find(z) + 1, (z[1] as Vector3).x, (z[1] as Vector3).z, int(w)])
 		for n in took: _objs_root.add_child(n)
 	if not gates.is_empty(): _objs_root.bake_navigation_mesh(false); NavigationServer3D.map_force_update(map)
 	return out
@@ -1850,13 +1850,13 @@ func _set_do(key: String) -> void:
 		"cnt": _set_multi(false); _sel = -1; _update_sel()
 		"copy":
 			clip = _rel(ms); _paste_ui()
-			WorkshopScreen.toast(self, "%d개 복사 · 위 '붙여넣기'를 누르고 놓을 곳을 탭하세요" % ms.size())
+			WorkshopScreen.toast(self, Lang.t("%d개 복사 · 위 '붙여넣기'를 누르고 놓을 곳을 탭하세요") % ms.size())
 		"hide":
 			for i in ms: (_nodes[i] as Node3D).visible = false; (_nodes[i] as Node).set_meta("hid", true)
 			_grp = []; _sel = -1; _update_sel(); _hid_ui()
 		"tpl": _tpl_ask(_rel(ms))
 		"dup":
-			if _d["objs"].size() + ms.size() > MapKit.MAX_OBJS: WorkshopScreen.toast(self, "오브젝트는 %d개까지예요 (폰 성능)" % MapKit.MAX_OBJS); return
+			if _d["objs"].size() + ms.size() > MapKit.MAX_OBJS: WorkshopScreen.toast(self, Lang.t("오브젝트는 %d개까지예요 (폰 성능)") % MapKit.MAX_OBJS); return
 			_push_undo(); _grp = []
 			for i in ms:
 				var o: Array = (_d["objs"][i] as Array).duplicate(); o[1] = float(o[1]) + 2.0; o[3] = float(o[3]) + 2.0
@@ -1904,7 +1904,7 @@ func _place_set(at: Vector3) -> void:
 	_arm = ""; _catalog(); _hint_text()
 	if set_.is_empty(): return
 	if _d["objs"].size() + set_.size() > MapKit.MAX_OBJS:
-		WorkshopScreen.toast(self, "오브젝트는 %d개까지예요 (폰 성능)" % MapKit.MAX_OBJS); return
+		WorkshopScreen.toast(self, Lang.t("오브젝트는 %d개까지예요 (폰 성능)") % MapKit.MAX_OBJS); return
 	_push_undo()
 	var px := at.x; var pz := at.z
 	if _grid: px = snappedf(px, _xstep()); pz = snappedf(pz, _xstep())
@@ -1923,7 +1923,7 @@ func _place_set(at: Vector3) -> void:
 func _paste_ui() -> void:
 	if _paste_btn == null: return
 	_paste_btn.visible = not clip.is_empty() and not markers_only
-	_paste_btn.text = "붙여넣기 %d" % clip.size()
+	_paste_btn.text = Lang.t("붙여넣기 %d") % clip.size()
 	_style_on(_paste_btn, _arm == "@paste")
 
 func _hid_ui() -> void:
@@ -1931,7 +1931,7 @@ func _hid_ui() -> void:
 	var n := 0
 	for nd in _nodes: if is_instance_valid(nd) and (nd as Node).has_meta("hid"): n += 1
 	_hid_btn.visible = n > 0
-	_hid_btn.text = "숨김 %d개 · 모두 보이기" % n
+	_hid_btn.text = Lang.t("숨김 %d개 · 모두 보이기") % n
 
 func _show_all() -> void:
 	for nd in _nodes:
@@ -1949,8 +1949,8 @@ func _tpl_ask(set_: Array) -> void:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 12); box.add_child(v)
 	var mg := MarginContainer.new(); for k in ["left", "right", "top", "bottom"]: mg.add_theme_constant_override("margin_" + k, 8)
 	box.remove_child(v); box.add_child(mg); mg.add_child(v)
-	v.add_child(WorkshopScreen.label("템플릿으로 저장 · %d개" % set_.size(), 22, FG))
-	var le := LineEdit.new(); le.text = "템플릿 %d" % (tpls().size() + 1); le.max_length = 20; le.add_theme_font_size_override("font_size", 20)
+	v.add_child(WorkshopScreen.label(Lang.t("템플릿으로 저장 · %d개") % set_.size(), 22, FG))
+	var le := LineEdit.new(); le.text = Lang.t("템플릿 %d") % (tpls().size() + 1); le.max_length = 20; le.add_theme_font_size_override("font_size", 20)
 	le.custom_minimum_size = Vector2(0, 48); le.add_theme_stylebox_override("normal", WorkshopScreen.sb(Color(0, 0, 0, 0.35), LINE, 1, 8)); v.add_child(le)
 	var h := HBoxContainer.new(); h.alignment = BoxContainer.ALIGNMENT_END; h.add_theme_constant_override("separation", 8); v.add_child(h)
 	var no := WorkshopScreen.button("취소", false, 18); no.custom_minimum_size = Vector2(96, 46); h.add_child(no)
@@ -1958,10 +1958,10 @@ func _tpl_ask(set_: Array) -> void:
 	no.pressed.connect(func() -> void: Sfx.play("ui"); dim.queue_free())
 	ok.pressed.connect(func() -> void:
 		Sfx.play("ui")
-		var nm := le.text.strip_edges(); if nm == "": nm = "템플릿 %d" % (tpls().size() + 1)
+		var nm := le.text.strip_edges(); if nm == "": nm = Lang.t("템플릿 %d") % (tpls().size() + 1)
 		var ts: Array = tpls(); ts.append({"n": nm, "o": set_}); Profile._d["mk_tpls"] = ts; Profile.save()
 		dim.queue_free(); _cat = "템플릿"; _search.text = ""; _catalog()
-		WorkshopScreen.toast(self, "'%s' 저장 · 아래 템플릿 칸에서 골라 놓으세요" % nm))
+		WorkshopScreen.toast(self, Lang.t("'%s' 저장 · 아래 템플릿 칸에서 골라 놓으세요") % nm))
 
 func _tpl_thumb(t: Dictionary) -> Texture2D:
 	var key := JSON.stringify(t["o"]).hash()
@@ -1987,7 +1987,7 @@ func _tpl_cards() -> void:
 		b.add_theme_stylebox_override("panel", WorkshopScreen.sb(Color(0.3, 0.17, 0.06) if armed else (Color(0.3, 0.08, 0.06) if _tpl_del else CARD), (BAD if _tpl_del else ACCENT) if armed or _tpl_del else LINE, 3 if armed else 1, 10))
 		var tr := TextureRect.new(); tr.texture = _tpl_thumb(t); tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; tr.position = Vector2(6, 4); tr.size = Vector2(138, 78); b.add_child(tr)
-		var l := WorkshopScreen.label("%s\n%d개" % [t["n"], (t["o"] as Array).size()], 14, FG); l.position = Vector2(4, 84); l.size = Vector2(142, 40)
+		var l := WorkshopScreen.label(Lang.t("%s\n%d개") % [t["n"], (t["o"] as Array).size()], 14, FG); l.position = Vector2(4, 84); l.size = Vector2(142, 40)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.clip_text = true; b.add_child(l)
 		_cards.add_item(b); _card_ids.append("@tpl:%d" % k)
 	if ts.size():
@@ -2006,7 +2006,7 @@ func _tpl_pick(id: String) -> void:
 		var ts: Array = tpls(); var k := int(id.substr(5))
 		if k < ts.size():
 			var nm := String(ts[k]["n"]); ts.remove_at(k); Profile._d["mk_tpls"] = ts; Profile.save()
-			WorkshopScreen.toast(self, "'%s' 지웠어요" % nm)
+			WorkshopScreen.toast(self, Lang.t("'%s' 지웠어요") % nm)
 		if ts.is_empty(): _tpl_del = false
 		_catalog(); return
 	_arm = "" if _arm == id else id
@@ -2036,7 +2036,7 @@ func _ovl_scan() -> void:
 			_ovl_boxes.append(bx)
 	if _ovl_btn:
 		_ovl_btn.visible = _ovl.size() > 0
-		_ovl_btn.text = "⚠ 겹침 %d곳" % _ovl.size()
+		_ovl_btn.text = Lang.t("⚠ 겹침 %d곳") % _ovl.size()
 
 ## pairs of solid pieces that go into each other by more than 0.25 m (a small piece inside a big hollow one - a crate in a
 ## building - is not counted; nor ground / road / terrain pieces, spawns, imported maps)
@@ -2101,8 +2101,8 @@ func _ovl_next() -> void:
 	_target = (a + b) * 0.5; _dist = clampf(a.distance_to(b) * 3.0 + 10.0, 10.0, 40.0); _place_cam()
 	if _multi: _set_multi(false)
 	_sel = int(pr[0]); _update_sel()
-	WorkshopScreen.toast(self, "겹침 %d / %d · %s ↔ %s" % [(_ovl_i - 1) % _ovl.size() + 1, _ovl.size(),
-		MapKit.info(String(_d["objs"][pr[0]][0])).get("name", "?"), MapKit.info(String(_d["objs"][pr[1]][0])).get("name", "?")])
+	WorkshopScreen.toast(self, Lang.t("겹침 %d / %d · %s ↔ %s") % [(_ovl_i - 1) % _ovl.size() + 1, _ovl.size(),
+		Lang.t(String(MapKit.info(String(_d["objs"][pr[0]][0])).get("name", "?"))), Lang.t(String(MapKit.info(String(_d["objs"][pr[1]][0])).get("name", "?")))])
 
 # ---- 보기 방식: 보통 / 투시 (see-through) / 선만 (edges)
 func _set_vmode(m: String) -> void:
@@ -2246,11 +2246,11 @@ func _bk_fill() -> void:
 	var o := _bk_o()
 	var v := VBoxContainer.new(); v.position = Vector2(16, 10); v.add_theme_constant_override("separation", 8); _bk_panel.add_child(v)
 	var sl := Block.slope(o)
-	var warn := ("경사 %d°" % roundi(sl)) + (" · 너무 가팔라서 걸어 오를 수 없어요 (45° 넘음)" if sl > 45.0 else (" · 걸어 오를 수 있어요" if sl > 1.0 else ""))
-	if Block.concave(o): warn += "\n안으로 오목한 모양: 충돌은 바깥쪽을 감싸요 (오목한 곳은 막혀요)"
+	var warn := (Lang.t("경사 %d°") % roundi(sl)) + Lang.t(" · 너무 가팔라서 걸어 오를 수 없어요 (45° 넘음)" if sl > 45.0 else (" · 걸어 오를 수 있어요" if sl > 1.0 else ""))
+	if Block.concave(o): warn += Lang.t("\n안으로 오목한 모양: 충돌은 바깥쪽을 감싸요 (오목한 곳은 막혀요)")
 	match _bk_tab:
 		"edge", "vert":
-			v.add_child(WorkshopScreen.label("빠른 모양 (한 번 누르면 바로 바뀌어요)" + ("  ·  고른 점을 화살표로 끌기 · 겹친 점은 ◀ ▶" if _bk8() and _bk_tab == "vert" else ("  ·  노란 모서리를 위아래로 끌기" if _bk_tab == "edge" else "  ·  노란 점을 위아래로 끌기")), 15, MUTED))
+			v.add_child(WorkshopScreen.label(Lang.t("빠른 모양 (한 번 누르면 바로 바뀌어요)") + Lang.t("  ·  고른 점을 화살표로 끌기 · 겹친 점은 ◀ ▶" if _bk8() and _bk_tab == "vert" else ("  ·  노란 모서리를 위아래로 끌기" if _bk_tab == "edge" else "  ·  노란 점을 위아래로 끌기")), 15, MUTED))
 			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); v.add_child(h)
 			for q in [["ramp", "◺  경사로"], ["rev", "◿  반대 경사"], ["side", "⊿  옆 경사"], ["corner", "◸  모서리 경사"], ["flat", "▭  평평하게"], ["reset", "↺  처음 모양"]]:
 				var b := WorkshopScreen.button(q[1], false, 17); b.custom_minimum_size = Vector2(136, 64); h.add_child(b)
@@ -2273,7 +2273,7 @@ func _bk_fill() -> void:
 				var pp: Vector3 = ps[_bk_pt]
 				for ax in 3:
 					var a: int = ax
-					_bk_num(c3, "점 %d %s" % [_bk_pt + 1, ["좌우", "높이", "앞뒤"][ax]], pp[ax], _hstep() if ax == 1 else _xstep(), func(x: float) -> void: _bk_point_set(_bk_pt, a, x), true)
+					_bk_num(c3, Lang.t("점 %d %s") % [_bk_pt + 1, Lang.t(["좌우", "높이", "앞뒤"][ax])], pp[ax], _hstep() if ax == 1 else _xstep(), func(x: float) -> void: _bk_point_set(_bk_pt, a, x), true)
 			else:
 				var hl := WorkshopScreen.label("꼭짓점 하나씩: 「점 8개」를 켜고\n꼭짓점에서 점을 고르면 여기 나와요", 14, MUTED); h.add_child(hl)
 			var wl := WorkshopScreen.label(warn, 15, BAD if sl > 45.0 else FG); v.add_child(wl)
@@ -2446,9 +2446,9 @@ func _bk_drag(p: Vector2) -> void:
 		q[ai] = clampf(q[ai], -30.0, 30.0)
 		ps[i] = q
 	_bk_commit(ps, false)
-	var nm: String = BK_EDGE_NAMES[int(_gz_mode.substr(3))] if _gz_mode.begins_with("be:") else "점 %d" % (int(ids[0]) + 1)
+	var nm: String = Lang.t(BK_EDGE_NAMES[int(_gz_mode.substr(3))]) if _gz_mode.begins_with("be:") else Lang.t("점 %d") % (int(ids[0]) + 1)
 	var pp: Vector3 = ps[ids[0]]
-	_gz_tip = ("%s 높이 %.2fm" % [nm, pp.y]) if ax == "y" else ("%s %s %+.2fm" % [nm, "좌우" if ax == "x" else "앞뒤", pp[ai]])
+	_gz_tip = (Lang.t("%s 높이 %.2fm") % [nm, pp.y]) if ax == "y" else ("%s %s %+.2fm" % [nm, Lang.t("좌우" if ax == "x" else "앞뒤"), pp[ai]])
 
 func _bk_draw() -> void:
 	if _bk_i < 0 or _bk_i >= _d["objs"].size(): return

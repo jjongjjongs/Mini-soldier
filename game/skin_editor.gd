@@ -102,7 +102,7 @@ func _load_body() -> void:
 	_soldier.drive(0.0, true)
 	_soldier.rotation.y = _yaw
 	_orig = _soldier.part_colors()
-	_sub.text = "· %s 캐릭터%s" % [WorkshopScreen.CLASS_NAMES.get(_body, "?"), "" if Profile.owns("body_" + _body) else " (상점에서 사야 입을 수 있어요)"]
+	_sub.text = Lang.t("· %s 캐릭터%s") % [Lang.t(String(WorkshopScreen.CLASS_NAMES.get(_body, "?"))), "" if Profile.owns("body_" + _body) else Lang.t(" (상점에서 사야 입을 수 있어요)")]
 	var names := []
 	for p in Workshop.PARTS:
 		if _orig.has(p[0]): names.append(p[0])
@@ -151,7 +151,7 @@ func _build_right() -> void:
 	var d := _cur()
 	var nm := ""
 	for p in Workshop.PARTS: if p[0] == _part: nm = p[1]
-	_right.add_child(WorkshopScreen.label("색  · " + nm, 17, FG))
+	_right.add_child(WorkshopScreen.label(Lang.t("색  · ") + Lang.t(nm), 17, FG))
 	_right.add_child(_palette(func(c: Color) -> void: _base = c; _bright = 1.0; _put("c", c); _build_right(), Color.from_string(String(d["c"]), Color.GRAY)))
 	_right.add_child(WorkshopScreen.label("밝기", 15, MUTED))
 	var br := _slider(0.35, 1.6, _bright, func(v: float) -> void:

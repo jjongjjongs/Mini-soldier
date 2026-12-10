@@ -408,7 +408,7 @@ static func _marker(id: String) -> Node3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(c.r, c.g, c.b, 0.55); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mi.material_override = m; mi.position.y = 0.04
 	n.add_child(mi)
-	var lb := Label3D.new(); lb.text = String(d["name"]); lb.font_size = 64; lb.pixel_size = 0.01; lb.outline_size = 12
+	var lb := Label3D.new(); lb.text = Lang.t(String(d["name"])); lb.font_size = 64; lb.pixel_size = 0.01; lb.outline_size = 12
 	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lb.modulate = c; lb.position = Vector3(0, 1.6, 0); lb.no_depth_test = true
 	n.add_child(lb)
 	if not id.begins_with("site_"):            # a standing soldier-height post so spawns read from far away
@@ -432,7 +432,7 @@ static func _zone_gate(o: Array, solid: bool) -> Node3D:
 	for sz in [0.09, -0.09]: box.call(Vector3(0, 1.55, sz), Vector3(3.6, 0.22, 0.04), yel)
 	for side in [1.0, -1.0]:
 		var lb := Label3D.new(); var nm := gate_name(o)
-		lb.text = "웨이브 %d 개방%s" % [gate_wave(o), ("\n" + nm) if nm != "" else ""]; lb.font_size = 44; lb.pixel_size = 0.01
+		lb.text = Lang.t("웨이브 %d 개방%s") % [gate_wave(o), ("\n" + Lang.t(nm)) if nm != "" else ""]; lb.font_size = 44; lb.pixel_size = 0.01
 		lb.modulate = Color(1, 0.95, 0.8); lb.outline_size = 8; lb.double_sided = false
 		lb.position = Vector3(0, 2.35, 0.1 * side); lb.rotation_degrees.y = 0.0 if side > 0 else 180.0; n.add_child(lb)
 	if solid:

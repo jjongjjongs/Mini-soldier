@@ -33,7 +33,7 @@ func _ready() -> void:
 	add_child(back)
 	var sub := WorkshopScreen.label("WORKSHOP · 제작", 13, DIM); sub.position = Vector2(150, 14); add_child(sub)
 	var tt := WorkshopScreen.label("제작", 30, FG); tt.position = Vector2(150, 30); add_child(tt)
-	var t2 := WorkshopScreen.label("내가 만든 스킨 · 이펙트 · 총 · 맵", 15, MUTED); t2.position = Vector2(222, 44); add_child(t2)
+	var t2 := WorkshopScreen.label("내가 만든 스킨 · 이펙트 · 총 · 맵", 15, MUTED); t2.position = Vector2(maxf(222.0, 150.0 + tt.get_minimum_size().x + 14.0), 44); add_child(t2)
 
 	var left := WorkshopScreen.panel(Vector2(24, 84), Vector2(212, 610)); add_child(left)
 	_tabs_box = VBoxContainer.new(); _tabs_box.position = Vector2(12, 12); _tabs_box.size = Vector2(188, 480)
@@ -69,7 +69,7 @@ func _refresh() -> void:
 			b.add_theme_stylebox_override(s, WorkshopScreen.sb(Color(0.118, 0.086, 0.051) if on else CARD, ACCENT if on else LINE, 2 if on else 1, 10))
 		var l1 := WorkshopScreen.label(t[1], 21, FG); l1.position = Vector2(14, 8); b.add_child(l1)
 		var soon := k != "" and not k in READY
-		var l2 := WorkshopScreen.label("%d개" % n + ("  · 다음 업데이트" if soon else ""), 13, MUTED); l2.position = Vector2(14, 38); b.add_child(l2)
+		var l2 := WorkshopScreen.label(Lang.t("%d개") % n + (Lang.t("  · 다음 업데이트") if soon else ""), 13, MUTED); l2.position = Vector2(14, 38); b.add_child(l2)
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _kind = k; _refresh())
 		_tabs_box.add_child(b)
 	for c in _grid.get_children(): c.queue_free()
@@ -105,12 +105,15 @@ func _card(it: Dictionary) -> Control:
 		if names.is_empty():
 			var nl := WorkshopScreen.label("스폰 없음", 12, BAD); nl.position = Vector2(10, 140); b.add_child(nl)
 		for n in names:
-			var col: Color = {"데스매치": Color(0.98, 0.78, 0.25), "팀전": Color(0.3, 0.55, 1.0), "폭파": Color(1.0, 0.55, 0.15), "점프맵": Color(0.3, 0.85, 0.45), "좀비 서바이벌": Color(0.55, 0.9, 0.3)}.get(n, Color(0.8, 0.8, 0.8))
+			var cols := {"데스매치": Color(0.98, 0.78, 0.25), "팀전": Color(0.3, 0.55, 1.0), "폭파": Color(1.0, 0.55, 0.15), "점프맵": Color(0.3, 0.85, 0.45), "좀비 서바이벌": Color(0.55, 0.9, 0.3)}
+			var col := Color(0.8, 0.8, 0.8)
+			for ck in cols: if Lang.t(ck) == n: col = cols[ck]      # mode_names() are already translated
 			var bp := Panel.new(); bp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			bp.add_theme_stylebox_override("panel", WorkshopScreen.sb(Color(0, 0, 0, 0), col, 1, 6))
-			if n == "좀비 서바이벌": n = "좀비"
+			if n == Lang.t("좀비 서바이벌"): n = Lang.t("좀비")
+			if Lang.code == "en" and n == "Deathmatch": n = "DM"
 			var bl := WorkshopScreen.label(n, 11, col); bl.position = Vector2(6, 1); bp.add_child(bl)
-			bp.size = Vector2(12 + n.length() * 11, 20); bp.position = Vector2(x, 140); b.add_child(bp); x += bp.size.x + 4
+			bp.size = Vector2(12 + n.length() * (7 if Lang.code == "en" else 11), 20); bp.position = Vector2(x, 140); b.add_child(bp); x += bp.size.x + 4
 	else:
 		var info := WorkshopScreen.label(WorkshopScreen.describe(it), 12, MUTED); info.position = Vector2(10, 138); b.add_child(info)
 	b.pressed.connect(func() -> void: Sfx.play("ui"); _sel = id; _code = ""; _refresh())
@@ -145,7 +148,7 @@ func _side_panel() -> void:
 	if _code != "":
 		var box := WorkshopScreen.panel(Vector2.ZERO, Vector2(268, 62)); box.custom_minimum_size = Vector2(268, 62); _side.add_child(box)
 		var cl := WorkshopScreen.label(_code.left(26) + "…", 15, FG); cl.position = Vector2(10, 6); box.add_child(cl)
-		var cl2 := WorkshopScreen.label("복사됨 · %d자 · 메신저에 붙여넣어 보내세요" % _code.length(), 12, OK); cl2.position = Vector2(10, 34); box.add_child(cl2)
+		var cl2 := WorkshopScreen.label(Lang.t("복사됨 · %d자 · 메신저에 붙여넣어 보내세요") % _code.length(), 12, OK); cl2.position = Vector2(10, 34); box.add_child(cl2)
 	var ld := WorkshopScreen.button("코드로 불러오기", false, 16); ld.custom_minimum_size = Vector2(268, 44); _side.add_child(ld)
 	ld.pressed.connect(func() -> void: Sfx.play("ui"); _import_dialog())
 	_side.add_child(WorkshopScreen.label("· 받은 코드를 복사한 뒤 누르면\n  붙여넣기 칸이 열려요", 13, MUTED))
@@ -177,7 +180,7 @@ func _equip(it: Dictionary) -> void:
 func _new() -> void:
 	if _kind in READY: _open_editor(_kind, ""); return
 	if _kind != "" and not _kind in READY:
-		WorkshopScreen.toast(self, "%s 편집기는 다음 업데이트에 들어가요" % Workshop.KINDS[_kind]); return
+		WorkshopScreen.toast(self, Lang.t("%s 편집기는 다음 업데이트에 들어가요") % Lang.t(Workshop.KINDS[_kind])); return
 	# 전체: what to make
 	var dim := _modal(Vector2(586, 260))
 	var p: Control = dim.get_child(0)
@@ -185,7 +188,7 @@ func _new() -> void:
 	var x := 24.0
 	for k in ["skin", "effect", "gun", "map", "model"]:
 		var ok: bool = k in READY
-		var b := WorkshopScreen.button(("모델\n불러오기" if k == "model" else Workshop.KINDS[k]) + ("" if ok else "\n준비 중"), ok, 18)
+		var b := WorkshopScreen.button(Lang.t("모델\n불러오기" if k == "model" else Workshop.KINDS[k]) + ("" if ok else Lang.t("\n준비 중")), ok, 18)
 		b.position = Vector2(x, 70); b.size = Vector2(100, 110); x += 108.0
 		b.disabled = not ok
 		b.pressed.connect(func() -> void: Sfx.play("ui"); dim.queue_free(); _open_editor(k, ""))
@@ -216,12 +219,12 @@ func _open_editor(kind: String, id: String) -> void:
 			ef.tree_exited.connect(func() -> void: if is_inside_tree(): _sel = ef.ws_id if ef.ws_id != "" else _sel; _refresh())
 			add_child(ef)
 		_:
-			WorkshopScreen.toast(self, "%s 편집기는 다음 업데이트에 들어가요" % Workshop.KINDS.get(kind, ""))
+			WorkshopScreen.toast(self, Lang.t("%s 편집기는 다음 업데이트에 들어가요") % Lang.t(Workshop.KINDS.get(kind, "")))
 
 func _confirm_delete(it: Dictionary) -> void:
 	var dim := _modal(Vector2(440, 200))
 	var p: Control = dim.get_child(0)
-	var t := WorkshopScreen.label("'%s' 를 지울까요?" % it["name"], 20, FG); t.position = Vector2(24, 24); p.add_child(t)
+	var t := WorkshopScreen.label(Lang.t("'%s' 를 지울까요?") % it["name"], 20, FG); t.position = Vector2(24, 24); p.add_child(t)
 	var t2 := WorkshopScreen.label("지운 작품은 되돌릴 수 없어요 (공유 코드가 있으면 다시 불러올 수 있어요)", 13, MUTED)
 	t2.position = Vector2(24, 64); t2.size = Vector2(392, 40); t2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; p.add_child(t2)
 	var n := WorkshopScreen.button("취소", false, 17); n.position = Vector2(200, 130); n.size = Vector2(100, 46); p.add_child(n)
@@ -253,7 +256,7 @@ func _import_dialog() -> void:
 		var id := Workshop.import_code(le.text)
 		if id == "": msg.text = "코드가 올바르지 않아요 (전부 복사됐는지 확인해 주세요)"; return
 		Sfx.play("ui"); _sel = id; _kind = ""; dim.queue_free(); _refresh()
-		WorkshopScreen.toast(self, "'%s' 를 불러왔어요" % Workshop.get_item(id).get("name", "")))
+		WorkshopScreen.toast(self, Lang.t("'%s' 를 불러왔어요") % Workshop.get_item(id).get("name", "")))
 
 func _modal(sz: Vector2) -> ColorRect:
 	var dim := ColorRect.new(); dim.color = Color(0, 0, 0, 0.6); dim.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -334,25 +337,25 @@ static func describe(it: Dictionary) -> String:
 			for k in d.get("parts", {}):
 				var pi := int(d["parts"][k].get("p", 0))
 				if pi > 0: pats[Workshop.PATTERNS[pi]] = true
-			return "%s · %s" % [CLASS_NAMES.get(String(d.get("body", "")), "?"), " ".join(pats.keys()) if pats.size() else "단색"]
+			return "%s · %s" % [Lang.t(CLASS_NAMES.get(String(d.get("body", "")), "?")), " ".join(pats.keys().map(func(x): return Lang.t(String(x)))) if pats.size() else Lang.t("단색")]
 		"model":
 			var m := ModelLib.metas().get(String(it["data"].get("mid", "")), {}) as Dictionary
 			var sz: Array = m.get("size", [0, 0, 0])
-			return "%.1f×%.1f×%.1fm · 삼각형 %s" % [float(sz[0]), float(sz[1]), float(sz[2]), _num(int(m.get("tris", 0)))] + (" · 받은 것" if it["data"].get("got", false) else "")
+			return Lang.t("%.1f×%.1f×%.1fm · 삼각형 %s") % [float(sz[0]), float(sz[1]), float(sz[2]), _num(int(m.get("tris", 0)))] + (Lang.t(" · 받은 것") if it["data"].get("got", false) else "")
 		"effect":
 			var d: Dictionary = it["data"]
 			var sh := ""
 			for x in FxCos.SHAPES: if x[0] == d.get("shape", ""): sh = x[1]
-			return "%s 이펙트 · %s" % [{"wfx": "무기", "cfx": "캐릭터", "killfx": "처치"}.get(String(d.get("type", "")), "?"), sh]
+			return "%s · %s" % [Lang.t({"wfx": "무기 이펙트", "cfx": "캐릭터 이펙트", "killfx": "처치 이펙트"}.get(String(d.get("type", "")), "? 이펙트")), Lang.t(String(sh))]
 		"map":
 			var md := MapCustom.modes(it["data"])
 			var ms := []
 			ms = MapCustom.mode_names(it["data"])
 			if String(it["data"].get("rule", "")) in ["sniper", "melee"]: ms.append(Controls.rule_name(String(it["data"]["rule"])))
-			return "%d×%dm · %s" % [MapGround.dims(it["data"]).x, MapGround.dims(it["data"]).y, " · ".join(ms) if ms.size() else "스폰 없음 · 출격 목록에 안 나와요"]
+			return "%d×%dm · %s" % [MapGround.dims(it["data"]).x, MapGround.dims(it["data"]).y, " · ".join(ms.map(func(x): return Lang.t(String(x)))) if ms.size() else Lang.t("스폰 없음 · 출격 목록에 안 나와요")]
 		"gun":
 			var b := String(it["data"].get("base", "m4"))
-			return "%s 성능" % Weapons.W.get(b, Weapons.W["m4"])["name"]
+			return Lang.t("%s 성능") % Lang.t(String(Weapons.W.get(b, Weapons.W["m4"])["name"]))
 	return Workshop.KINDS.get(String(it["kind"]), "")
 
 ## a card picture without 3D: a skin's colours in bands (patterned parts striped)

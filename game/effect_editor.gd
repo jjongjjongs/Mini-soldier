@@ -125,7 +125,7 @@ func _build() -> void:
 		b.pressed.connect(func() -> void: Sfx.play("ui"); _d["at"] = a[0]; _build(); _dirty = 0.01)
 		g2.add_child(b)
 	if _d["type"] == "cfx":
-		var mv := WorkshopScreen.button("움직일 때만  " + ("ON" if _d["move"] else "OFF"), bool(_d["move"]), 15); mv.custom_minimum_size = Vector2(252, 42)
+		var mv := WorkshopScreen.button(Lang.t("움직일 때만  ") + ("ON" if _d["move"] else "OFF"), bool(_d["move"]), 15); mv.custom_minimum_size = Vector2(252, 42)
 		mv.pressed.connect(func() -> void: Sfx.play("ui"); _d["move"] = not bool(_d["move"]); _build(); _dirty = 0.01)
 		_left.add_child(mv)
 	_left.add_child(WorkshopScreen.label("움직임 모양", 16, FG))
@@ -242,7 +242,7 @@ func _save() -> void:
 	Sfx.play("ui")
 	ws_id = Workshop.save_item("effect", _name.text, _d.duplicate(), ws_id)
 	Profile.equip_ws(ws_id)
-	WorkshopScreen.toast(get_parent(), "저장하고 %s 효과로 장착했어요" % {"wfx": "무기", "cfx": "캐릭터", "killfx": "처치"}[_d["type"]])
+	WorkshopScreen.toast(get_parent(), Lang.t({"wfx": "저장하고 무기 효과로 장착했어요", "cfx": "저장하고 캐릭터 효과로 장착했어요", "killfx": "저장하고 처치 효과로 장착했어요"}[_d["type"]]))
 	queue_free()
 
 func _exit_tree() -> void:

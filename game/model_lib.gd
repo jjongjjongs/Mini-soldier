@@ -61,13 +61,13 @@ static func scan() -> Array:
 			else:
 				var root := UnityPkg.root_of(p)
 				var sk: Dictionary = idx.get("skipped", {})
-				var warn := (" · 못 쓰는 텍스처 %d개 (%s)" % [sk.values().reduce(func(a, b): return a + b, 0), ", ".join(sk.keys()).to_upper()]) if not sk.is_empty() else ""
+				var warn := (Lang.t(" · 못 쓰는 텍스처 %d개 (%s)") % [sk.values().reduce(func(a, b): return a + b, 0), ", ".join(sk.keys()).to_upper()]) if not sk.is_empty() else ""
 				for rel in idx["models"]:
 					var mp := root + "/" + String(rel)
 					var mf := FileAccess.open(mp, FileAccess.READ)
 					out.append({"path": mp, "name": "%s › %s" % [f.get_basename(), String(rel).get_file()], "ext": String(rel).get_extension().to_lower(),
 						"bytes": mf.get_length() if mf else 0, "status": "ok", "pkg": root, "src": p,
-						"note": "유니티 패키지" + ((" · " + String(rel).get_base_dir()) if String(rel).get_base_dir() != "" else "") + warn})
+						"note": Lang.t("유니티 패키지") + ((" · " + String(rel).get_base_dir()) if String(rel).get_base_dir() != "" else "") + warn})
 				continue
 		out.append(e)
 	out.sort_custom(func(a, b) -> bool: return String(a["name"]) < String(b["name"]))
@@ -397,7 +397,7 @@ static func store_received(mid: String, json: String) -> void:
 	var j := FileAccess.open(dir() + mid + ".json", FileAccess.WRITE); j.store_string(json); j.close()
 	reload()
 	var d = JSON.parse_string(json)
-	var nm := String(d.get("name", "받은 모델")) if d is Dictionary else "받은 모델"
+	var nm := String(d.get("name", Lang.t("받은 모델"))) if d is Dictionary else Lang.t("받은 모델")
 	for it in Workshop.items("model"):
 		if String(it["data"].get("mid", "")) == mid: return
 	Workshop.save_item("model", nm, {"mid": mid, "got": true})
