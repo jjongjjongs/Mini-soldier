@@ -48,7 +48,7 @@ func scyl(c: Vector3, r: float, h: float, m: Material, collide := true) -> void:
 	sb.add_child(col); sb.position = c; nav.add_child(sb)
 
 func text(t: String, p: Vector3, size := 64, col := Color(1, 1, 1), flat_on_floor := false, yaw := 0.0, outline := true) -> Label3D:
-	var l := Label3D.new(); l.text = t; l.font_size = size; l.pixel_size = 0.01; l.modulate = col
+	var l := Label3D.new(); l.text = Lang.t(t); l.font_size = size; l.pixel_size = 0.01; l.modulate = col
 	l.outline_size = 8 if outline else 0; l.outline_modulate = Color(0, 0, 0, 0.5); l.position = p
 	l.double_sided = false
 	if flat_on_floor: l.rotation_degrees = Vector3(-90, yaw, 0)
