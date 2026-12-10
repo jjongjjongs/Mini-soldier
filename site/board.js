@@ -7,7 +7,7 @@ const ERR = { nick:'닉네임은 2~12자로 적어 주세요.', title:'제목은
   img:'사진을 올리지 못했어요.', pw:'삭제용 비밀번호는 4자 이상으로 적어 주세요.', slow:'잠시 뒤에 다시 올려 주세요 (한 시간에 5개까지).', full:'오늘은 글이 너무 많이 올라왔어요. 내일 다시 올려 주세요.', admin:'운영자 비밀번호가 달라요.' };
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; };
-let kind = '', q = '', last = 0, busy = false;
+let kind = '', q = '', last = 0, busy = false, again = false;
 
 function toast(t){ const o = $('toast'); o.textContent = t; o.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => o.hidden = true, 2200); }
 async function rpc(fn, args){
@@ -74,7 +74,8 @@ function card(p){
   return c;
 }
 async function load(reset){
-  if(busy) return; busy = true;
+  if(busy){ again = again || reset; return; }       // (asked while a page is loading: do it right after, not never)
+  busy = true;
   if(reset){ last = 0; $('grid').textContent = ''; $('state').textContent = '불러오는 중…'; $('more').hidden = true; }
   try {
     const rows = await rpc('board_list', { p_kind:kind, p_q:q, p_before:last, p_limit:24 });
@@ -83,6 +84,7 @@ async function load(reset){
     $('more').hidden = rows.length < 24;
   } catch(e){ $('state').textContent = '게시판을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.'; }
   busy = false;
+  if(again){ again = false; load(true); }
 }
 
 // ---- modal
