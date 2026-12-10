@@ -65,7 +65,8 @@ def cell():
     # watch tower in the middle of the yard: room + look-out above, windows all round
     w1 = Floor(F1, C1).open(36.5, 28.5, 47.5, 39.5).wall(45.5, 30, 47.5, 37); w2 = Floor(F2, C2).open(36.5, 28.5, 47.5, 39.5)
     m.floor(w1, False); m.floor(w2, False); m.ramp(45.5, 30, 47.5, 37, F1, F2, "n", 3.0, False); m.bld(36, 28, 48, 40, C2 + 0.8, 2)
-    m.door(41, 39.5, 43, 40, False); m.door(36, 34, 36.5, 36); m.win(36, 31.5, 36.5, 36.5, F2); m.win(39, 39.5, 45, 40, F2, False); m.win(39.5, 28, 44.5, 28.5, F2, False)
+    m.door(41, 39.5, 43, 40, False); m.door(36, 34, 36.5, 36, False); m.door(47.5, 37.3, 48, 39.3, False)   # east door at the stair foot, never in the stair's side
+    m.win(36, 31.5, 36.5, 36.5, F2); m.win(39, 39.5, 45, 40, F2, False); m.win(39.5, 28, 44.5, 28.5, F2, False)
     m.K("crate", 42, 36, F1, 0, False); m.K("sandbags", 42, 35, F2, 0, False); m.K("crate", 37.4, 38.6, F2)
     # escape tunnel: yard <-> south gap, under the tower
     m.tunnel(40.5, 27, 43.5, 52); m.ramp(40.5, 21.5, 43.5, 27, -3.0, 0.0, "n", None, False); m.ramp(40.5, 52, 43.5, 57.5, -3.0, 0.0, "s", None, False)

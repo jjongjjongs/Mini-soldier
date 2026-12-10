@@ -197,6 +197,8 @@ func _build() -> void:
 	add_child(_aim)
 
 func _set_crouch(c: bool) -> void:
+	# standing up needs head room: under something low the taller body would be pushed into the ceiling and wedged
+	if not c and crouched and is_inside_tree() and test_move(global_transform, Vector3(0, 0.75 * Soldier.WORLD, 0)): return
 	crouched = c
 	Controls.crouched = c
 	# lower hitbox while crouched (cover actually hides you)

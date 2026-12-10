@@ -39,7 +39,22 @@ class Map:
     def P(s, k, x, y, yaw=0, both=True):
         s.props.append([k, x, y, yaw])
         if both: s.props.append([k, s.W - x, y, (360 - yaw) % 360])
+    def check_stairs(s):
+        """a door / low window must never open into the SIDE of a stair (mirroring a door did that once: the body is
+        let in at stair mid-height and wedged between the steps and the wall)"""
+        for o in s.openings:
+            x0, y0, x1, y1, zb, zt, k = o[:7]
+            if k not in ("door", "vault"): continue
+            for r in s.ramps:
+                a0, b0, a1, b1, zl, zh, dr = r[:7]
+                if x1 + 0.3 < a0 or x0 - 0.3 > a1 or y1 + 0.3 < b0 or y0 - 0.3 > b1: continue
+                cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+                t = {"s": (cy - b0) / (b1 - b0), "n": (b1 - cy) / (b1 - b0), "e": (cx - a0) / (a1 - a0), "w": (a1 - cx) / (a1 - a0)}[dr]
+                h = zl + (zh - zl) * max(0.0, min(1.0, t))
+                side = (dr in "ns" and (x1 <= a0 + 0.01 or x0 >= a1 - 0.01)) or (dr in "ew" and (y1 <= b0 + 0.01 or y0 >= b1 - 0.01))
+                if side and h - zb > 0.45: raise SystemExit("%s: %s %s opens into the side of stair %s (%.2f m up)" % (s.name, k, o[:4], r[:4], h - zb))
     def save(s, spawns, ffa, mid):
+        s.check_stairs()
         for fl in s.floors: s.S += fl.rects()
         plan = {"name": s.name, "theme": s.theme, "mode": "dm", "W": s.W, "H": s.H,
                 "_note": "written by tools/blender/maps/paint_dm4.py + dmkit.py (metres; x east, y south; east half mirrored)",
