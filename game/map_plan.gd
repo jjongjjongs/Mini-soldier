@@ -51,8 +51,12 @@ func build_plan(file: String) -> Dictionary:
 	Radar.overview = _overview()
 	var bomb := plan.has("siteA") and plan.has("siteB")
 	if bomb:
-		_site_mark("A", _wp(_centroid(plan["siteA"])) + Vector3(0, 0.06, 0), Vector2(0, 0))
-		_site_mark("B", _wp(_centroid(plan["siteB"])) + Vector3(0, 0.06, 0), Vector2(0, 0))
+		for k in ["A", "B"]:
+			var pr := _plant(k)                        # the marked rectangle is the plant zone (the yard round it is only tinted)
+			var pc: Vector3 = _wp(_centroid(pr))
+			var fill := Color(0.78, 0.40, 0.15) if k == "A" else Color(0.74, 0.56, 0.16)   # (stands out from the yard's tint)
+			box(pc + Vector3(0, 0.035, 0), Vector3(float(pr[1][0]) - float(pr[0][0]), 0.01, float(pr[2][1]) - float(pr[1][1])), fill, 0.0, false, false)
+			_site_mark(k, _wp(_centroid(pr)) + Vector3(0, 0.06, 0), Vector2(float(pr[1][0]) - float(pr[0][0]), float(pr[2][1]) - float(pr[1][1])))
 	if not String(plan.get("name", "")) in ["zombie_reststop", "zombie_school"] and not MapBuilder.backdrop: _auto_routes()
 	_bake_colliders()
 	if not MapBuilder.backdrop:
@@ -71,8 +75,8 @@ func build_plan(file: String) -> Dictionary:
 		"player": att[0] if bomb else ffa[0], "bounds": Rect2(-_hw, -_hh, _hw * 2.0, _hh * 2.0),
 		"mid": _wp(plan["mid"]) + Vector3(0, 0.5, 0)}
 	if bomb:
-		out["site_a"] = _rect_of(plan["siteA"]); out["site_b"] = _rect_of(plan["siteB"])
-		out["site_a_poly"] = _poly(plan["siteA"]); out["site_b_poly"] = _poly(plan["siteB"])
+		out["site_a"] = _rect_of(_plant("A")); out["site_b"] = _rect_of(_plant("B"))
+		out["site_a_poly"] = _poly(_plant("A")); out["site_b_poly"] = _poly(_plant("B"))
 	return out
 
 # readable top-down map for the radar / full map: drawn from the plan, not rendered
@@ -428,6 +432,24 @@ func _poly(pts: Array) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for p in pts: out.append(Vector2(float(p[0]) - _hw, float(p[1]) - _hh))
 	return out
+
+## the plant zone of a site: PLANT_W x PLANT_D m (long side along the yard's long side) in the middle of the site yard
+## ("siteA" / "siteB" = the whole yard, far too big to plant anywhere in), or the plan's own "plantA" / "plantB"
+## [centre x, centre y, width, depth]. Returned as 4 corners in plan coordinates.
+const PLANT_W := 10.0
+const PLANT_D := 9.0
+func _plant(k: String) -> Array:
+	var c: Array; var w := PLANT_W; var d := PLANT_D
+	if plan.has("plant" + k):
+		var q: Array = plan["plant" + k]; c = [q[0], q[1]]; w = float(q[2]); d = float(q[3])
+	else:
+		var yard: Array = plan["site" + k]
+		c = _centroid(yard)
+		var x0 := INF; var x1 := -INF; var y0 := INF; var y1 := -INF
+		for p in yard: x0 = minf(x0, float(p[0])); x1 = maxf(x1, float(p[0])); y0 = minf(y0, float(p[1])); y1 = maxf(y1, float(p[1]))
+		if y1 - y0 > x1 - x0: w = PLANT_D; d = PLANT_W
+	var cx := float(c[0]); var cy := float(c[1])
+	return [[cx - w * 0.5, cy - d * 0.5], [cx + w * 0.5, cy - d * 0.5], [cx + w * 0.5, cy + d * 0.5], [cx - w * 0.5, cy + d * 0.5]]
 
 func _centroid(pts: Array) -> Array:
 	var cx := 0.0; var cy := 0.0

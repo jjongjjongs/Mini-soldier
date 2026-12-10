@@ -63,19 +63,25 @@ func build_temple() -> Dictionary:
 		cs.shape = bx; sb.add_child(cs); sb.position = Vector3(c.x, 15.0, c.y); sb.rotation.y = -atan2(dir.y, dir.x); nav.add_child(sb)
 	Radar.overview = load("res://assets/maps/temple_overview.png")
 	var ac: Array = d["site_a_c"]; var bc: Array = d["site_b_c"]
-	_site_mark("A", Vector3(ac[0], float(ac[1]) + 0.06, ac[2]), Vector2(14, 10))
-	_site_mark("B", Vector3(bc[0], float(bc[1]) + 0.06, bc[2]), Vector2(16, 12))
+	_site_mark("A", Vector3(ac[0], float(ac[1]) + 0.06, ac[2]), PLANT)
+	_site_mark("B", Vector3(bc[0], float(bc[1]) + 0.06, bc[2]), PLANT)
 	_bake_colliders()
 	if not MapBuilder.backdrop:
 		MapIntel.analyze(nav.get_world_3d(), Rect2(-_hw, -_hh, _hw * 2.0, _hh * 2.0))
 	var att: Array[Vector3] = []; for p in d["att"]: att.append(Vector3(p[0], p[1], p[2]))
 	var def: Array[Vector3] = []; for p in d["def"]: def.append(Vector3(p[0], p[1], p[2]))
-	var pa := PackedVector2Array(); for p in d["site_a"]: pa.append(Vector2(p[0], p[1]))
-	var pb := PackedVector2Array(); for p in d["site_b"]: pb.append(Vector2(p[0], p[1]))
+	# plant zones: the marked PLANT rectangle round each site centre (temple.json's "site_a" / "site_b" outline the
+	# whole terrace - far too big to plant anywhere in)
+	var pa := _plant_poly(d["site_a_c"]); var pb := _plant_poly(d["site_b_c"])
 	var mid: Array = d["mid"]
 	return {"att": att, "def": def, "red": att, "blue": def, "ffa": att + def, "zombie": att + def, "player": att[0],
 		"bounds": Rect2(-_hw, -_hh, _hw * 2.0, _hh * 2.0), "mid": Vector3(mid[0], mid[1], mid[2]),
 		"site_a": _rect_poly(pa), "site_b": _rect_poly(pb), "site_a_poly": pa, "site_b_poly": pb}
+
+const PLANT := Vector2(11.0, 9.0)
+func _plant_poly(c: Array) -> PackedVector2Array:
+	var x := float(c[0]); var z := float(c[2]); var h := PLANT * 0.5
+	return PackedVector2Array([Vector2(x - h.x, z - h.y), Vector2(x + h.x, z - h.y), Vector2(x + h.x, z + h.y), Vector2(x - h.x, z + h.y)])
 
 func _rect_poly(p: PackedVector2Array) -> Rect2:
 	var r := Rect2(p[0], Vector2.ZERO)
