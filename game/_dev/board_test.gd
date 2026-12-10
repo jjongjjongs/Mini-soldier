@@ -87,6 +87,38 @@ func _run() -> void:
 		_press("내 글 삭제"); await _wait(0.3); _press("한 번 더 누르기"); await _wait(6.0); await _shot("live_deleted")
 		print("live after delete: mine ", Board.mine().size(), " cards ", bl._grid.get_child_count())
 		quit(); return
+	if OS.get_environment("MODE") == "livesort":          # the real board: two posts, the older one received -> first in 받은 순; both deleted
+		Board.set_nick("시험대원")
+		if Board.mine().is_empty():
+			for k in ["map", "effect"]:
+				ws._kind = k; ws._sel = ids[k]; ws._refresh(); await process_frame
+				_press("게시판에 올리기", ws); await _wait(2.5)
+				_press("올리기"); await _wait(8.0)
+				_press("‹ 제작"); await _wait(0.3)
+		Board._d["got"] = {}
+		_press("공유 게시판 ›", ws); await _wait(5.0)
+		var bq = _find(root, "BoardScreen")
+		var first := func() -> String:
+			for l in bq._grid.get_child(0).get_children(): if l is Label: return (l as Label).text
+			return "?"
+		print("sort ok ", bq._sort_ok, " cards ", bq._grid.get_child_count(), " newest first: ", first.call())
+		var mc: Node = null
+		for c in bq._grid.get_children():
+			for l in c.get_children(): if l is Label and (l as Label).text == String(Workshop.get_item(ids["map"])["name"]): mc = c
+		_press("받기", mc)
+		await _wait(5.0)
+		_press("최신순 ▾", bq); await _wait(5.0); await _shot("sort_top")
+		print("받은 순 first: ", first.call(), " sort ", bq._sort)
+		_press("받은 순 ▾", bq); await _wait(5.0); await _shot("sort_new")
+		print("최신순 first: ", first.call(), " sort ", bq._sort)
+		for i in 2:
+			_press("내 글", bq) if not bq._mine else null
+			await _wait(5.0)
+			if bq._grid.get_child_count() == 0: break
+			bq._grid.get_child(0).pressed.emit(); await _wait(1.0)
+			_press("내 글 삭제"); await _wait(0.3); _press("한 번 더 누르기"); await _wait(6.0)
+		print("after delete: mine ", Board.mine().size())
+		quit(); return
 	# upload one of each kind (the upload dialog comes up on the board screen)
 	for k in ["map", "skin", "gun", "effect"]:
 		ws._kind = k; ws._sel = ids[k]; ws._refresh(); await process_frame
