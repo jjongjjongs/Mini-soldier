@@ -17,7 +17,7 @@ func _run() -> void:
 	await process_frame; await process_frame
 	var C = root.get_node("Controls")
 	C.sel_map = a[0]; C.team_size = 5
-	change_scene_to_file("res://BombMode.tscn")
+	change_scene_to_file(String(sp.get("scene", "res://BombMode.tscn")))
 	for i in 240: await physics_frame
 	var sc = current_scene
 	var st: PhysicsDirectSpaceState3D = sc.get_world_3d().direct_space_state

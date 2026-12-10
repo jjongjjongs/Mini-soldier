@@ -32,7 +32,7 @@ static func build(id: String, parent: Node3D) -> Dictionary:
 			var m := MapPlan.new()
 			m.root = parent
 			return m.build_plan({"quarter": "quarter2", "dockside": "dockside2", "facility": "facility2", "range": "training", "reststop": "zombie_reststop", "school": "zombie_school",
-				"downtown": "downtown_v3", "bazaar": "bazaar_v3", "cell": "cell_v3", "harbor": "harbor_v3"}.get(id, id))
+				"downtown": "downtown4", "bazaar": "bazaar_v3", "cell": "cell_v3", "harbor": "harbor_v3"}.get(id, id))
 		"ruins":
 			var zc := MapZCity.new()
 			zc.root = parent

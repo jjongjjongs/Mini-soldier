@@ -23,7 +23,7 @@ const BOMB_MAPS := [
 	{"id": "facility", "plan": "facility2", "name": "연구 시설", "en": "FACILITY", "size": "120×104m", "tag": "아트리움 2층 다리 · 연구동 실내 · 낮은 창", "ready": true, "ground": Color("2a2d31")},
 ]
 const MAPS := [
-	{"id": "downtown", "plan": "downtown_v3", "name": "다운타운", "en": "DOWNTOWN", "size": "82×67m · 6–12명", "tag": "주차 데크 · 실내 로비 · 지하철 터널", "ready": true, "ground": Color("2a2d31")},
+	{"id": "downtown", "plan": "downtown4", "name": "다운타운", "en": "DOWNTOWN", "size": "84×68m · 6–12명", "tag": "로비 2층 회랑 · 상점 2층 · 낮은 창 · 지하도", "ready": true, "ground": Color("2a2d31")},
 	{"id": "bazaar", "plan": "bazaar_v3", "name": "사막 시장", "en": "BAZAAR", "size": "82×67m · 6–12명", "tag": "덮인 시장 · 분수 광장 테라스 · 수로", "ready": true, "ground": Color("3a3226")},
 	{"id": "cell", "plan": "cell_v3", "name": "교도소", "en": "CELLBLOCK", "size": "82×67m · 6–12명", "tag": "감방 복도 · 감시탑 운동장 · 탈옥 터널", "ready": true, "ground": Color("2a2e33")},
 	{"id": "snipe", "plan": "snipe", "name": "협곡 전초기지", "en": "CANYON OUTPOST · 스나전", "size": "106×72m", "tag": "스나전 · 저격총만 · 발코니 · 능선 · 터널", "ready": true, "ground": Color("3a3226")},

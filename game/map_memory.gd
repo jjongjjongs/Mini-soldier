@@ -24,7 +24,7 @@ static func _key(p: Vector3) -> String:
 	return "%d,%d,%d" % [floori(p.x / CELL), floori(p.z / CELL), floori(p.y / 3.0)]
 
 ## a remade map keeps its id but gets a new file: what was learnt on the old layout points at walls now
-const REV := {"quarter": "quarter_r2", "dockside": "dockside_r2", "facility": "facility_r2", "temple": "temple_r2"}
+const REV := {"quarter": "quarter_r2", "dockside": "dockside_r2", "facility": "facility_r2", "temple": "temple_r2", "downtown": "downtown_r2"}
 static func _path(id: String) -> String:
 	return DIR + String(REV.get(id, id)).validate_filename() + ".json"
 
