@@ -58,6 +58,17 @@ language sql stable security definer set search_path = public, extensions as $$
   order by p.id desc limit least(greatest(coalesce(p_limit, 24), 1), 48);
 $$;
 
+-- list for the game: p_sort 'new' (newest first) or 'top' (most received first), pages by offset
+create or replace function public.board_list2(p_kind text default '', p_q text default '', p_sort text default 'new', p_offset int default 0, p_limit int default 24)
+returns table (id bigint, kind text, sub text, title text, nick text, img text, created_at timestamptz, copies int)
+language sql stable security definer set search_path = public, extensions as $$
+  select p.id, p.kind, p.sub, p.title, p.nick, p.img, p.created_at, p.copies from board_posts p
+  where not p.hidden and (coalesce(p_kind, '') = '' or p.kind = p_kind)
+    and (coalesce(p_q, '') = '' or p.title ilike '%' || replace(replace(p_q, '%', ''), '_', '') || '%' or p.nick ilike '%' || replace(replace(p_q, '%', ''), '_', '') || '%')
+  order by (case when p_sort = 'top' then p.copies else 0 end) desc, p.id desc
+  offset least(greatest(coalesce(p_offset, 0), 0), 5000) limit least(greatest(coalesce(p_limit, 24), 1), 48);
+$$;
+
 -- one post with its code
 create or replace function public.board_get(p_id bigint)
 returns table (id bigint, kind text, sub text, title text, nick text, img text, created_at timestamptz, copies int, code text)
@@ -131,7 +142,7 @@ begin
 end $$;
 
 revoke all on function public.board_ip(), public.board_is_admin(text), public.board_set_admin(text) from public, anon, authenticated;
-grant execute on function public.board_list(text, text, bigint, int), public.board_get(bigint), public.board_copied(bigint),
+grant execute on function public.board_list(text, text, bigint, int), public.board_list2(text, text, text, int, int), public.board_get(bigint), public.board_copied(bigint),
   public.board_post(text, text, text, text, text, text, text), public.board_delete(bigint, text), public.board_report(bigint),
   public.board_admin_list(text), public.board_admin_hide(bigint, text, boolean) to anon, authenticated;
 

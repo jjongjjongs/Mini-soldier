@@ -35,6 +35,10 @@ func _ready() -> void:
 	var tt := WorkshopScreen.label("제작", 30, FG); tt.position = Vector2(150, 30); add_child(tt)
 	var t2 := WorkshopScreen.label("내가 만든 스킨 · 이펙트 · 총 · 맵", 15, MUTED); t2.position = Vector2(maxf(222.0, 150.0 + tt.get_minimum_size().x + 14.0), 44); add_child(t2)
 
+	var bd := WorkshopScreen.button("공유 게시판 ›", false, 19); add_child(bd)
+	WorkshopScreen.fit(bd, Vector2(1066, 18), Vector2(190, 46), "right")
+	bd.pressed.connect(func() -> void: Sfx.play("ui"); _open_board(""))
+
 	var left := WorkshopScreen.panel(Vector2(24, 84), Vector2(212, 610)); add_child(left)
 	_tabs_box = VBoxContainer.new(); _tabs_box.position = Vector2(12, 12); _tabs_box.size = Vector2(188, 480)
 	_tabs_box.add_theme_constant_override("separation", 8); left.add_child(_tabs_box)
@@ -138,6 +142,13 @@ func _side_panel() -> void:
 		dl.pressed.connect(func() -> void: Sfx.play("ui"); _confirm_delete(it))
 	_side.add_child(HSeparator.new())
 	_side.add_child(WorkshopScreen.label("공유", 18, FG))
+	var up := WorkshopScreen.button("게시판에 올리기", true, 17); up.custom_minimum_size = Vector2(268, 46); _side.add_child(up)
+	up.disabled = it.is_empty() or String(it.get("kind", "")) == "model"
+	up.pressed.connect(func() -> void:
+		Sfx.play("ui")
+		var why := Board.cannot(it)
+		if why != "": WorkshopScreen.toast(self, why); return
+		_open_board(_sel))
 	var mk := WorkshopScreen.button("공유 코드 만들기 (복사)", false, 16); mk.custom_minimum_size = Vector2(268, 44)
 	mk.disabled = it.is_empty() or String(it.get("kind", "")) == "model"; _side.add_child(mk)
 	if String(it.get("kind", "")) == "model":
@@ -151,10 +162,16 @@ func _side_panel() -> void:
 		var cl2 := WorkshopScreen.label(Lang.t("복사됨 · %d자 · 메신저에 붙여넣어 보내세요") % _code.length(), 12, OK); cl2.position = Vector2(10, 34); box.add_child(cl2)
 	var ld := WorkshopScreen.button("코드로 불러오기", false, 16); ld.custom_minimum_size = Vector2(268, 44); _side.add_child(ld)
 	ld.pressed.connect(func() -> void: Sfx.play("ui"); _import_dialog())
-	_side.add_child(WorkshopScreen.label("· 받은 코드를 복사한 뒤 누르면\n  붙여넣기 칸이 열려요", 13, MUTED))
 	_side.add_child(HSeparator.new())
 	_side.add_child(WorkshopScreen.label("협동 · 대전 방", 16, FG))
 	_side.add_child(WorkshopScreen.label("· 내가 쓰는 제작 스킨·이펙트는 같은 방\n  친구 화면에도 그대로 보여요", 13, MUTED))
+
+## the share board (upload_id: straight into the upload dialog for that item)
+func _open_board(upload_id: String) -> void:
+	var bs := BoardScreen.new(); bs.upload_id = upload_id
+	bs.picked.connect(func(id: String) -> void: _sel = id; _kind = ""; _code = "")
+	bs.tree_exited.connect(func() -> void: if is_inside_tree(): _refresh())
+	add_child(bs)
 
 func _equip(it: Dictionary) -> void:
 	match String(it["kind"]):

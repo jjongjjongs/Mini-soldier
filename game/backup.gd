@@ -6,7 +6,7 @@ extends RefCounted
 ## read the old app's private files) or to another phone.
 
 const FILE := "minisoldier_backup.zip"
-const FILES := ["reborn_save.json", "profile.json", "missions.json", "workshop.json"]
+const FILES := ["reborn_save.json", "profile.json", "missions.json", "workshop.json", "board.json"]
 const DIRS := ["models", "memory"]
 const OLD_ID := "com.reborn.specialsoldier"
 
@@ -81,7 +81,7 @@ static func import_all() -> Dictionary:
 	z.close()
 	if n == 0: return {"ok": false, "err": "notbackup"}
 	# drop what is cached in memory so everything is read again from the new files
-	Profile._loaded = false; Missions._loaded = false; Workshop._loaded = false
+	Profile._loaded = false; Missions._loaded = false; Workshop._loaded = false; Board._loaded = false
 	ModelLib.reload()
 	Controls._load_best()
 	Lang.use(Controls.lang)
