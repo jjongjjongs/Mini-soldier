@@ -263,6 +263,7 @@ func _process(dt: float) -> void:
 		_client_tick(dt); return
 	if _lanes_v != Lanes.version and state in ["prep", "live"] and bomb_state == "carried": _assign_objectives()   # (the routes just came in)
 	if state == "live" and bomb_state == "carried": _regroup(dt)
+	if state == "live": _bot_ai(dt)
 	if _net:
 		_sync_t -= dt
 		if _sync_t <= 0.0:
@@ -468,13 +469,20 @@ func _assign_objectives() -> void:
 	var db: Array = _members(def_team).filter(func(n): return n is BotPlayer)
 	match bomb_state:
 		"planted":
-			var i := 0
-			for b in ab + db: b.set_route(PackedVector3Array()); b.post_look = Vector3.INF
-			for b in ab:
-				var a := TAU * float(i) / maxf(1.0, ab.size())
-				b.objective = bomb_pos + Vector3(cos(a), 0, sin(a)) * 6.0; i += 1
-				b.post_look = bomb_pos + Vector3(cos(a), 0, sin(a)) * 30.0          # guarding the bomb: face out
-			for b in db: b.objective = bomb_pos
+			for b in ab + db: b.set_route(PackedVector3Array()); b.post_look = Vector3.INF; b.post_looks = []
+			_ai = {}
+			# attackers: covered spots round the bomb that see it, watching the ways the defenders come (they move between them)
+			var gp := _guard_posts()
+			for i in ab.size():
+				_post(ab[i], gp, i % gp.size(), _jit(1.0) if i >= gp.size() else Vector3.ZERO)
+			# defenders: they know the SITE (the call), not the spot: each sweeps the site until one of them sees the bomb
+			bomb_known = false
+			var pts := _search_points(_site_at(bomb_pos))
+			for i in db.size():
+				var b: BotPlayer = db[i]
+				var mine: Array = _tour(pts, b.global_position, i)
+				_ai[b.get_instance_id()] = {"search": mine}
+				b.objective = mine[0] if mine.size() else _site_center(_site_at(bomb_pos))
 		_:
 			var i := 0
 			var to_site: Array = Lanes.sets.get(plan_site, []); var to_other: Array = Lanes.sets.get(other, [])
@@ -498,22 +506,68 @@ func _assign_objectives() -> void:
 
 func _defense(db: Array, mid: Vector3) -> void:
 	# posts: two per site, picked from the map analysis (a covered spot near the site that sees the ways the attackers
-	# come in), each facing the way in it watches; the 5th holds the middle
+	# come in), each watching those ways in turn; the 5th holds the middle. They change posts now and then (_bot_ai).
 	var pa := _posts("A"); var pb := _posts("B")
-	var spots := [pa[0], pb[0], pa[1], pb[1], [mid, Vector3.INF]]
+	var pm := [[mid, Vector3.INF, _looks_from(mid, _ways_near(mid, 8.0, 34.0))]]
+	var spots := [[pa, 0], [pb, 0], [pa, 1], [pb, 1], [pm, 0]]
 	# learnt: people's side keeps going for one site -> the middle defender sits there instead (3 on it, 1 on the other)
 	var fav := MapMemory.fav_site() if att_team == player.team and MapMemory.active(Controls.bot_diff) else ""
 	if fav != "":
 		var pf := _posts(fav)
-		spots[4] = pf[2] if pf.size() > 2 else pf[0]
+		spots[4] = [pf, 2 if pf.size() > 2 else 0]
+	_ai = {}
 	for i in db.size():
 		var sp: Array = spots[i % spots.size()]
-		db[i].objective = (sp[0] as Vector3) + (_jit(1.0) if i >= spots.size() else Vector3.ZERO)
-		db[i].post_look = sp[1]
+		_post(db[i], sp[0], sp[1], _jit(1.0) if i >= spots.size() else Vector3.ZERO)
 
-## [[post, the point it watches], ...] for a site: map-analysis spots 3..14 m from the site centre, scored by how many
-## of the attackers' ways in (route points 12..36 m out from the site) they can see; spread at least 4 m apart; not
-## facing a wall. Falls back to fixed offsets while the routes are not worked out yet.
+# ---------------------------------------------------------------- what bots do once they are in place
+var _ai := {}                   # bot id -> {posts, i, home, since, stay, inv (bool), inv_until, inv_cd} / {search: [points]}
+var _ai_t := 0.0
+var _clock := 0.0
+var bomb_known := false         # the defenders have seen where the planted bomb is
+const BEEP_R := 18.0            # this close a defender hears where the bomb is beeping
+
+## put a bot on post i of a list ([[post, look, looks], ...])
+func _post(b: BotPlayer, posts: Array, i: int, off := Vector3.ZERO) -> void:
+	var sp: Array = posts[i]
+	b.objective = (sp[0] as Vector3) + off
+	b.post_look = sp[1]
+	b.post_looks = sp[2] if sp.size() > 2 else []
+	_ai[b.get_instance_id()] = {"posts": posts, "i": i, "home": b.objective, "since": -1.0, "stay": randf_range(15.0, 25.0) / b.pace(),
+		"inv": false, "inv_until": 0.0, "inv_cd": 0.0}
+
+func _sees(a: Vector3, b: Vector3, ha := 1.4, hb := 1.2) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(a + Vector3(0, ha, 0), b + Vector3(0, hb, 0)); q.collision_mask = 1
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+## the attackers' route points between r0 and r1 metres from p
+func _ways_near(p: Vector3, r0: float, r1: float) -> Array:
+	var out: Array = []
+	for k in Lanes.sets:
+		for r in Lanes.sets[k]:
+			for w in (r as PackedVector3Array):
+				var d := Vector2(w.x - p.x, w.z - p.z).length()
+				if d >= r0 and d <= r1: out.append(w)
+	return out
+
+## up to 3 of `ways` that p can see, at least 25 degrees apart (what a bot standing on p looks at in turn)
+func _looks_from(p: Vector3, ways: Array) -> Array:
+	var out: Array = []
+	for w in ways:
+		if not _sees(p, w): continue
+		var d: Vector3 = (w as Vector3) - p; d.y = 0.0
+		if d.length() < 3.0: continue
+		var ok := true
+		for o in out:
+			var e: Vector3 = (o as Vector3) - p; e.y = 0.0
+			if absf(d.normalized().signed_angle_to(e.normalized(), Vector3.UP)) < deg_to_rad(25.0): ok = false; break
+		if ok: out.append(w)
+		if out.size() >= 3: break
+	return out
+
+## [[post, the point it watches, the points it watches in turn], ...] (up to 5) for a site: map-analysis spots 3..14 m
+## from the site centre, scored by how many of the attackers' ways in (route points 12..36 m out from the site) they can
+## see; spread at least 4 m apart; not facing a wall. Falls back to fixed offsets while the routes are not worked out yet.
 var _post_cache := {}
 func _posts(site: String) -> Array:
 	var c := _site_center(site)
@@ -524,31 +578,198 @@ func _posts(site: String) -> Array:
 		var wp: PackedVector3Array = r
 		for back in [2, 3, 4]:
 			if wp.size() > back: ways.append(wp[wp.size() - 1 - back])
-	var space := get_world_3d().direct_space_state
-	var sees := func(a: Vector3, b: Vector3) -> bool:
-		var q := PhysicsRayQueryParameters3D.create(a + Vector3(0, 1.4, 0), b + Vector3(0, 1.2, 0)); q.collision_mask = 1
-		return space.intersect_ray(q).is_empty()
 	var cands: Array = []
 	if not ways.is_empty():
 		for q in MapIntel.points:
 			var p: Vector3 = q["p"]
 			var d := Vector2(p.x - c.x, p.z - c.z).length()
 			if d < 3.0 or d > 14.0 or absf(p.y - c.y) > 2.5: continue
-			var seen := ways.filter(func(w): return sees.call(p, w))
+			var seen := ways.filter(func(w): return _sees(p, w))
 			if seen.is_empty(): continue
 			var score := float(seen.size()) + (0.5 if int(q["cover"]) != 0 or q["peek"] else 0.0) - d * 0.03
-			cands.append([score, p, seen[0]])
+			cands.append([score, p, seen[0], seen])
 	cands.sort_custom(func(a, b): return a[0] > b[0])
 	var out: Array = []
 	for cd in cands:
 		var ok := true
 		for o in out: if (o[0] as Vector3).distance_to(cd[1]) < 4.0: ok = false; break
-		if ok: out.append([cd[1], cd[2]])
-		if out.size() >= 3: break
-	var fall := [[c + Vector3(-3, 0, -3), Vector3.INF], [c + Vector3(4, 0, 2), Vector3.INF], [c + Vector3(0, 0, 4), Vector3.INF]]
+		if ok: out.append([cd[1], cd[2], _looks_from(cd[1], cd[3])])
+		if out.size() >= 5: break
+	var fall := [[c + Vector3(-3, 0, -3), Vector3.INF, []], [c + Vector3(4, 0, 2), Vector3.INF, []], [c + Vector3(0, 0, 4), Vector3.INF, []]]
 	while out.size() < 3: out.append(fall[out.size()])
 	if not routes.is_empty(): _post_cache[site] = [Lanes.version, out]
 	return out
+
+## covered spots 4..11 m from the planted bomb that see it (the attackers guard from these; the defenders cover the
+## one defusing from them) -> [[post, look, looks], ...]; a ring when the map analysis has nothing there
+func _guard_posts() -> Array:
+	var from: Array = [Lanes.mid(info["def"]), _site_center("B" if _site_at(bomb_pos) == "A" else "A"), info.get("mid", bomb_pos)]
+	var cands: Array = []
+	for q in MapIntel.points:
+		var p: Vector3 = q["p"]
+		var d := Vector2(p.x - bomb_pos.x, p.z - bomb_pos.z).length()
+		if d < 4.0 or d > 11.0 or absf(p.y - bomb_pos.y) > 2.5 or not _sees(p, bomb_pos, 1.4, 0.3): continue
+		cands.append([(1.0 if int(q["cover"]) != 0 or q["peek"] else 0.0) - absf(d - 7.0) * 0.1, p])
+	cands.sort_custom(func(a, b): return a[0] > b[0])
+	var out: Array = []
+	for cd in cands:
+		var ok := true
+		for o in out: if (o[0] as Vector3).distance_to(cd[1]) < 3.5: ok = false; break
+		if not ok: continue
+		var p: Vector3 = cd[1]
+		var away := p + (p - bomb_pos).normalized() * 25.0
+		var lk: Array = from.filter(func(w): return Vector2(w.x - p.x, w.z - p.z).length() > 4.0)
+		lk.append(away)
+		out.append([p, away, lk])
+		if out.size() >= 7: break
+	var k := 0
+	while out.size() < 5:
+		var a := TAU * float(k) / 5.0; k += 1
+		var p := bomb_pos + Vector3(cos(a), 0, sin(a)) * 6.0
+		out.append([p, bomb_pos + Vector3(cos(a), 0, sin(a)) * 30.0, []])
+	return out
+
+## places to look for a planted bomb on a site: a 3 m grid over it, on the navmesh
+func _search_points(site: String) -> Array:
+	var out: Array = []
+	if site == "": return out
+	var r: Rect2 = info["site_a"] if site == "A" else info["site_b"]
+	if info.has("site_a_poly"):
+		var poly: PackedVector2Array = info["site_a_poly"] if site == "A" else info["site_b_poly"]
+		r = Rect2(poly[0], Vector2.ZERO)
+		for v in poly: r = r.expand(v)
+	var c := _site_center(site)
+	var map := get_world_3d().navigation_map
+	var x := r.position.x + 1.5
+	while x < r.end.x:
+		var z := r.position.y + 1.5
+		while z < r.end.y:
+			var p := Vector3(x, c.y, z)
+			if _site_at(p) == site:
+				var np := NavigationServer3D.map_get_closest_point(map, p)
+				if Vector2(np.x - p.x, np.z - p.z).length() < 1.2 and absf(np.y - c.y) < 3.0:
+					var ok := true
+					for o in out: if (o as Vector3).distance_to(np) < 2.5: ok = false; break
+					if ok: out.append(np + Vector3(0, 0.3, 0))
+			z += 3.0
+		x += 3.0
+	if out.is_empty(): out.append(c)
+	return out
+
+## a walk over the points: nearest first from `from`, bot k starting k places further along (they do not all take the same one)
+func _tour(pts: Array, from: Vector3, k: int) -> Array:
+	var left := pts.duplicate(); var out: Array = []; var at := from
+	while not left.is_empty():
+		var bi := 0
+		for i in left.size(): if (left[i] as Vector3).distance_to(at) < (left[bi] as Vector3).distance_to(at): bi = i
+		at = left[bi]; out.append(at); left.remove_at(bi)
+	for i in mini(k * 2, out.size() - 1) if out.size() > 1 else 0: out.append(out.pop_front())
+	return out
+
+## a few steps towards a noise: the first point of the way there that sees it (the corner), at most `reach` m of walking
+func _peek_point(b: BotPlayer, h: Vector3, reach := 16.0) -> Vector3:
+	var map := get_world_3d().navigation_map
+	var path := NavigationServer3D.map_get_path(map, b.global_position, NavigationServer3D.map_get_closest_point(map, h), true)
+	if path.size() < 2: return Vector3.INF
+	var L := 0.0
+	for i in range(1, path.size()):
+		var a: Vector3 = path[i - 1]; var c: Vector3 = path[i]
+		var n := maxi(1, int(ceil(a.distance_to(c) / 1.5)))
+		for k in range(1, n + 1):
+			var p := a.lerp(c, float(k) / n)
+			L += a.distance_to(c) / n
+			if L > reach: return p if L > 4.0 else Vector3.INF
+			if p.distance_to(h) < 6.0: return Vector3.INF                 # (never walk onto the noise itself)
+			if _sees(p, h): return p if L > 2.0 else Vector3.INF          # (already in sight from here: turning is enough)
+	return Vector3.INF
+
+func _bot_ai(dt: float) -> void:
+	_clock += dt
+	_ai_t -= dt
+	if _ai_t > 0.0: return
+	_ai_t = 0.3
+	var def_team := 1 - att_team
+	var off := OS.get_environment("MS_AI_OFF")         # dev: switch behaviours off to compare ("2", "3", "4")
+	if off.contains("4") and bomb_state == "planted" and not bomb_known: _bomb_found()
+	var someone_out := off.contains("3")                           # one defender at a time leaves its post for a noise
+	var moving := {}                                   # posts list -> a bot of it is between posts
+	for b in bots:
+		if not b.alive or not _ai.has(b.get_instance_id()): continue
+		var st: Dictionary = _ai[b.get_instance_id()]
+		if st.get("inv", false): someone_out = true
+		if st.has("posts") and not b.at_post(): moving[st["posts"]] = true
+	if bomb_state == "planted" and bomb_known:           # the one who went to defuse fell: the next nearest goes
+		var going := false
+		for b in bots:
+			if b.alive and b.team == def_team and b.objective.distance_to(bomb_pos) < 0.5: going = true
+		if not going: _bomb_found()
+	for b in bots:
+		if not b.alive or b.busy: continue
+		var st: Dictionary = _ai.get(b.get_instance_id(), {})
+		# --- 4: the defenders look for the planted bomb
+		if bomb_state == "planted" and b.team == def_team and not bomb_known:
+			var d: float = b.global_position.distance_to(bomb_pos)
+			# seen, or close enough to tell where the beeping comes from
+			if (d < BEEP_R and absf(b.global_position.y - bomb_pos.y) < 4.0) or (d < 30.0 and _sees(b.global_position, bomb_pos, 1.4, 0.3)): _bomb_found(); return
+			var tour: Array = st.get("search", [])
+			if not tour.is_empty() and b.at_post() and not b.in_fight():
+				tour.append(tour.pop_front()); b.objective = tour[0]
+			continue
+		if not st.has("posts"): continue
+		if b.in_fight():
+			st["since"] = -1.0
+			continue
+		# --- 3: a noise: look that way; a close one -> one bot walks to the corner and peeks, then comes back
+		if st["inv"]:
+			if _clock > st["inv_until"]:
+				st["inv"] = false; st["since"] = -1.0
+				_repost(b, st)
+			continue
+		var h: Vector3 = b.heard(2.0)
+		if h != Vector3.INF:
+			b.alert_look = h; b.alert_t = 4.0
+			var hd: float = b.global_position.distance_to(h)
+			if bomb_state == "carried" and b.team == def_team and b.pace() >= 0.95 and not someone_out and _clock > st["inv_cd"] and hd < 28.0 and b.at_post():
+				var pp := _peek_point(b, h)
+				if pp != Vector3.INF:
+					st["inv"] = true; st["inv_until"] = _clock + randf_range(8.0, 12.0) + b.global_position.distance_to(pp) / 4.0
+					st["inv_cd"] = _clock + 25.0
+					b.objective = pp; b.post_look = h; b.post_looks = [h]
+					someone_out = true
+			continue
+		# --- 2: after a while on a post, on to another one near by (one bot of a group at a time)
+		if not b.at_post(): continue
+		if st["since"] < 0.0: st["since"] = _clock
+		var posts: Array = st["posts"]
+		if off.contains("2") or posts.size() < 2 or _clock - st["since"] < st["stay"] or moving.has(posts): continue
+		var taken := {}
+		for o in bots:
+			var so: Dictionary = _ai.get(o.get_instance_id(), {})
+			if o != b and o.alive and so.get("posts", null) == posts: taken[int(so["i"])] = true
+		for k in range(1, posts.size()):
+			var ni := (int(st["i"]) + k) % posts.size()
+			if taken.has(ni): continue
+			st["i"] = ni; st["since"] = -1.0; st["stay"] = randf_range(15.0, 25.0) / b.pace()
+			_repost(b, st); st["home"] = b.objective
+			moving[posts] = true
+			break
+
+## back onto (or on to) the post its state says
+func _repost(b: BotPlayer, st: Dictionary) -> void:
+	var sp: Array = st["posts"][int(st["i"])]
+	b.objective = sp[0]; b.post_look = sp[1]; b.post_looks = sp[2] if sp.size() > 2 else []
+
+## a defender saw the bomb: the nearest one goes to defuse it, the others cover it from the spots round it
+func _bomb_found() -> void:
+	bomb_known = true
+	var db: Array = _members(1 - att_team).filter(func(n): return n is BotPlayer and n.alive)
+	db.sort_custom(func(a, b): return a.global_position.distance_to(bomb_pos) < b.global_position.distance_to(bomb_pos))
+	var gp := _guard_posts()
+	for i in db.size():
+		var b: BotPlayer = db[i]
+		_ai.erase(b.get_instance_id())
+		if i < 2: b.objective = bomb_pos; b.post_look = Vector3.INF; b.post_looks = []      # (two go: one may not make it)
+		else: _post(b, gp, (i - 2) % gp.size())
 
 func _jit(r: float) -> Vector3:
 	return Vector3(randf_range(-r, r), 0, randf_range(-r, r))

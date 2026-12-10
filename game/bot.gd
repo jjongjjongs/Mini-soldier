@@ -55,6 +55,9 @@ var busy := false              # planting / defusing: stand still
 var objective := Vector3.INF   # where to go when not fighting
 var obj_route := PackedVector3Array()   # optional: walk these first (in order), then to the objective
 var post_look := Vector3.INF            # at the objective: face this (the way enemies come); INF = the most open way
+var post_looks: Array = []              # at the objective: the ways in to watch in turn (Vector3 points; empty = post_look only)
+var alert_look := Vector3.INF           # a noise from there: look that way first while alert_t > 0
+var alert_t := 0.0
 var _obj_i := 0
 var hold_i := -1                # wait at this point of the route until `route_go` (the team goes in together)
 var route_go := true
@@ -893,8 +896,17 @@ func _ledge_ahead(dir: Vector3) -> bool:
 ## direction (or a wall in that way) the most open of 8 directions, checked once a second.
 var _post_cd := 0.0
 var _post_dir := Vector3.ZERO
+var _look_i := 0
+var _look_t := 0.0
+## how often a waiting bot does things, by difficulty (신병 0.72 ... 엘리트 1.32)
+func pace() -> float: return 0.6 + 0.4 * D("tactics")
 func _face_post(delta: float) -> void:
 	_post_cd -= delta
+	alert_t = maxf(0.0, alert_t - delta)
+	_look_t -= delta
+	if _look_t <= 0.0:                               # on to the next way in
+		_look_t = randf_range(3.2, 5.8) / pace()
+		_look_i += 1; _post_cd = 0.0
 	if _post_cd <= 0.0:
 		_post_cd = 1.0
 		var space := get_world_3d().direct_space_state
@@ -904,9 +916,14 @@ func _face_post(delta: float) -> void:
 			var h := space.intersect_ray(q)
 			return 20.0 if h.is_empty() else eye.distance_to(h["position"])
 		_post_dir = Vector3.ZERO
-		if post_look != Vector3.INF:
-			var d := post_look - global_position; d.y = 0.0
-			if d.length() > 0.5 and open_len.call(d.normalized()) > 3.0: _post_dir = d.normalized()
+		var cands: Array = []
+		if alert_t > 0.0 and alert_look != Vector3.INF: cands.append(alert_look)
+		for k in post_looks.size(): cands.append(post_looks[(_look_i + k) % post_looks.size()])
+		if post_look != Vector3.INF and post_looks.is_empty(): cands.append(post_look)
+		for c in cands:
+			var d: Vector3 = (c as Vector3) - global_position; d.y = 0.0
+			if d.length() > 0.5 and (open_len.call(d.normalized()) > 3.0 or (alert_t > 0.0 and c == alert_look)):
+				_post_dir = d.normalized(); break
 		if _post_dir == Vector3.ZERO:
 			var best := 0.0
 			for i in 8:
@@ -915,7 +932,27 @@ func _face_post(delta: float) -> void:
 				if L > best + 0.5: best = L; _post_dir = d
 	if _post_dir != Vector3.ZERO:
 		var want := atan2(-_post_dir.x, -_post_dir.z)
-		rotation.y = rotate_toward(rotation.y, want, deg_to_rad(240.0) * delta)
+		rotation.y = rotate_toward(rotation.y, want, deg_to_rad(260.0 if alert_t > 0.0 else 130.0) * delta)   # (a calm sweep; a noise snaps)
+
+## standing on its objective (not walking there any more)
+func at_post() -> bool:
+	if objective == Vector3.INF or not alive: return false
+	var d := objective - global_position; d.y = 0.0
+	return d.length() < 2.0 or (d.length() < 3.2 and _agent.is_navigation_finished())
+
+## where it last HEARD an enemy it cannot see (within `age` seconds); INF = nothing
+func heard(age: float) -> Vector3:
+	var best := Vector3.INF; var bt := -1.0
+	for k in _mem:
+		var e: Dictionary = _mem[k]
+		if e.get("vis", false) or not is_instance_valid(e["n"]) or not _alive_of(e["n"]): continue
+		var t: float = e["t"]
+		if _now() - t <= age and t > bt: bt = t; best = e["pos"]
+	return best
+
+## fighting (or just hit): leave it alone
+func in_fight() -> bool:
+	return _engaged() or _hit_t < 2.5
 
 ## nothing solid (wall, door leaf, glass) between here and `to` at knee and chest height
 ## on the player's screen (inside the camera's view, nothing solid between): no sudden moves then
