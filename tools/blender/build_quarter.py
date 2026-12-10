@@ -180,6 +180,7 @@ MATS = [
     mat_tex("stairs", "T_Concrete_BaseColor.png", (0.80, 0.78, 0.74, 1)),
     mat_tex("room_floor", "T_MarbleFloor_BaseColor.png", (0.70, 0.66, 0.60, 1)),
     mat_tex("ceiling", "T_Concrete_BaseColor.png", (0.55, 0.55, 0.56, 1)),
+    mat_tex("ceil_in", "T_Concrete_BaseColor.png", (0.96, 0.95, 0.90, 1)),
     mat_tex("tunnel", "T_Concrete_BaseColor.png", (0.52, 0.54, 0.58, 1)),
     mat_tex("att", "T_Concrete_BaseColor.png", (0.95, 0.62, 0.55, 1)),
     mat_tex("def", "T_Concrete_BaseColor.png", (0.58, 0.74, 0.95, 1)),
@@ -210,6 +211,9 @@ MATS = [
     mat_tex("sill", "T_Concrete_BaseColor.png", (0.88, 0.87, 0.84, 1)),
     mat_tex("acunit", "T_MetalConcrete_BaseColor.png", (0.80, 0.82, 0.85, 1), 0.5),
     mat_tex("inwall", "T_Concrete_BaseColor.png", (0.90, 0.86, 0.78, 1)),
+    mat_tex("inwall0", "T_Concrete_BaseColor.png", (1.0, 0.86, 0.56, 1)),      # plan "buildings": painted plaster inside, one colour per look
+    mat_tex("inwall1", "T_Concrete_BaseColor.png", (0.62, 0.92, 0.72, 1)),
+    mat_tex("inwall2", "T_Concrete_BaseColor.png", (1.0, 0.68, 0.50, 1)),
     mat_tex("wood", "T_Concrete_BaseColor.png", (0.42, 0.30, 0.20, 1), 0.6),
     mat_tex("awning_red", MT + "awning_red.png"),
     mat_tex("awning_green", MT + "awning_green.png"),
@@ -260,7 +264,7 @@ for j in range(NY):
             tun = any(k == "tunnel" for _, _, k in encl[j][i])
             for a, b in solid_of(i, j):
                 keys.add(("t", b, top_mat(i, j, b)))
-                if a > BOTTOM + 0.01: keys.add(("b", a, "tunnel" if tun else "ceiling"))
+                if a > BOTTOM + 0.01: keys.add(("b", a, "tunnel" if tun else ("ceil_in" if bld_at(i, j) else "ceiling")))
         for key in list(runs.keys()):
             if key in keys: continue
             i0 = runs.pop(key); up, z, mat = key
@@ -405,7 +409,8 @@ for axis in ("x", "y"):
                             for gf, gc, gk in encl[nj][ni]:
                                 if gf - 0.01 <= zm <= gc + 0.01 and gk in ("room", "stairs"):
                                     riser = gk == "stairs" and any(k2 == "stairs" for _, _, k2 in encl[cj][ci])
-                                    sm = "stairs" if riser else "inwall"
+                                    qb = bld_at(ni, nj)
+                                    sm = "stairs" if riser else ("inwall%d" % (int(qb[5]) % 3) if qb else "inwall")
                                     break
                         keys.add((fd, z0, z1, sm, nf, nk, roof))
             for key in list(runs.keys()):

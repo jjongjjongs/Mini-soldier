@@ -23,8 +23,10 @@ static func enabled() -> bool:
 static func _key(p: Vector3) -> String:
 	return "%d,%d,%d" % [floori(p.x / CELL), floori(p.z / CELL), floori(p.y / 3.0)]
 
+## a remade map keeps its id but gets a new file: what was learnt on the old layout points at walls now
+const REV := {"quarter": "quarter_r2"}
 static func _path(id: String) -> String:
-	return DIR + id.validate_filename() + ".json"
+	return DIR + String(REV.get(id, id)).validate_filename() + ".json"
 
 static func load_map(id: String) -> Dictionary:
 	if not FileAccess.file_exists(_path(id)): return {"n": 0, "s": {}, "d": {}, "site": {}, "pos": {}}

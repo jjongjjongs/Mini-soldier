@@ -57,5 +57,5 @@ plan = {"name": "testhouse", "theme": "old", "mode": "dm", "W": W, "H": H,
         "spaces": spaces, "ramps": ramps, "blocks": blocks, "openings": openings, "kit": kit, "props": [], "auto_routes": False,
         "att_spawns": [[6, 30], [8, 31], [10, 30], [12, 31], [14, 30]], "def_spawns": [[34, 5], [32, 4], [30, 5], [28, 4], [26, 5]],
         "ffa_spawns": [[6, 30], [34, 5], [34, 30], [6, 5], [20, 30], [20, 4]], "mid": [20, 26]}
-json.dump(plan, open(OUT, "w"))
-print("wrote", OUT)
+if __name__ == "__main__": json.dump(plan, open(OUT, "w"))
+if __name__ == "__main__": print("wrote", OUT)

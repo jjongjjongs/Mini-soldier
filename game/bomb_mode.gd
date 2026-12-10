@@ -595,6 +595,9 @@ func _posts(site: String) -> Array:
 		for o in out: if (o[0] as Vector3).distance_to(cd[1]) < 4.0: ok = false; break
 		if ok: out.append([cd[1], cd[2], _looks_from(cd[1], cd[3])])
 		if out.size() >= 5: break
+	# the map's own overwatch spots (an upstairs window over the site): the second defender of the site starts there
+	var ex: Array = info.get("posts_" + site.to_lower(), [])
+	for k in ex.size(): out.insert(mini(1 + k, out.size()), [ex[k][0], ex[k][1], [ex[k][1]]])
 	var fall := [[c + Vector3(-3, 0, -3), Vector3.INF, []], [c + Vector3(4, 0, 2), Vector3.INF, []], [c + Vector3(0, 0, 4), Vector3.INF, []]]
 	while out.size() < 3: out.append(fall[out.size()])
 	if not routes.is_empty(): _post_cache[site] = [Lanes.version, out]

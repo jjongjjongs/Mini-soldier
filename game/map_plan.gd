@@ -90,6 +90,12 @@ func build_plan(file: String) -> Dictionary:
 	if bomb:
 		out["site_a"] = _rect_of(_plant("A")); out["site_b"] = _rect_of(_plant("B"))
 		out["site_a_poly"] = _poly(_plant("A")); out["site_b_poly"] = _poly(_plant("B"))
+		# overwatch posts written into the plan (an upstairs window over a site): {"A": [[x, y, z, look x, look y], ...]}
+		for k in ["A", "B"]:
+			var ps: Array = []
+			for q in (plan.get("posts", {}) as Dictionary).get(k, []):
+				ps.append([Vector3(float(q[0]) - _hw, float(q[2]), float(q[1]) - _hh), Vector3(float(q[3]) - _hw, 0.5, float(q[4]) - _hh)])
+			out["posts_" + k.to_lower()] = ps
 	return out
 
 # readable top-down map for the radar / full map: drawn from the plan, not rendered
