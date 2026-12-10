@@ -8,7 +8,7 @@ extends CanvasLayer
 
 signal checked(has_update: bool, latest: int)
 
-const API := "https://api.github.com/repos/jjongjjongs/Reborn/releases/tags/game-latest"
+const API := "https://api.github.com/repos/jjongjjongs/Mini-soldier/releases/tags/game-latest"
 const APK_PATH := "user://update.apk"
 
 var _http: HTTPRequest

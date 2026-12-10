@@ -50,7 +50,7 @@ func _ready() -> void:
 
 # ---- the app id changed: an install with the old id is told how to carry its data to the new app (once per launch)
 static var _moved_seen := false
-const SITE := "https://jjongjjongs.github.io/Reborn/"
+const SITE := "https://jjongjjongs.github.io/Mini-soldier/"
 func _moved_notice() -> void:
 	_moved_seen = true
 	var dim := ColorRect.new(); dim.color = Color(0.02, 0.03, 0.04, 0.86)

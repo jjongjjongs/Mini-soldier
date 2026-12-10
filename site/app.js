@@ -1,6 +1,6 @@
 // 다운로드 버튼에 최신 APK 주소 · 버전 · 크기 · 날짜를 채워요 (GitHub 릴리스 "game-latest").
 // 실패하면 버튼은 릴리스 페이지로 그대로 연결돼요.
-const REPO = "jjongjjongs/Reborn";
+const REPO = "jjongjjongs/Mini-soldier";
 const TAG = "game-latest";
 (async () => {
   try {
