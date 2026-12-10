@@ -38,6 +38,10 @@ for k, x0, y0, x1, y1, fl, ce in P["spaces"]:
             sky[j][i] = fl; skind[j][i] = k
         else:
             encl[j][i].append((fl, ce, k))
+# openings through walls (real doors / windows): [x0, y0, x1, y1, z_bottom, z_top, kind door|window|vault]
+for x0, y0, x1, y1, zb_, zt_, _k in P.get("openings", []):
+    for i, j in cells_in(x0, y0, x1, y1):
+        encl[j][i].append((zb_, zt_, "room"))
 for x0, y0, x1, y1, zl, zh, d, ce in P["ramps"]:
     for i, j in cells_in(x0, y0, x1, y1):
         cx, cy = (i + .5) * S, (j + .5) * S
@@ -107,17 +111,28 @@ DETAIL = {   # ground floor dressing per theme: shop fronts and awnings
     "base": dict(shop="shutter", awn=[]), "dusk": dict(shop="shutter", awn=["awning_red"]),
 }[P.get("theme", "old")]
 MT = "/home/user/Reborn/game/assets/maps/tex/"
+# buildings with their own height / wall look (houses with real rooms): [x0, y0, x1, y1, top z, look 0-5]
+BLD = P.get("buildings", [])
+def bld_at(i, j):
+    x, y = (i + .5) * S, (j + .5) * S
+    for q in BLD:
+        if q[0] <= x < q[2] and q[1] <= y < q[3]: return q
+    return None
 def parcel_top(i, j):
+    q = bld_at(i, j)
+    if q: return q[4]
     pi, pj = int(i * S // 6), int(j * S // 6)
     return TH["base"] + int(hsh(pi, pj) * TH["steps"]) * 2.0 + (2.0 if hsh(pi + 9, pj + 1) > 0.88 else 0.0)
 def parcel_look(i, j):
+    q = bld_at(i, j)
+    if q: return int(q[5])
     return int(hsh(int(i * S // 6) + 3, int(j * S // 6) + 7) * 6)
 
 SOLID = [[None] * NX for _ in range(NY)]
 def solid_of(i, j):
     if SOLID[j][i] is not None: return SOLID[j][i]
     top = sky[j][i] if sky[j][i] is not None else parcel_top(i, j)
-    if sky[j][i] is None and encl[j][i]:
+    if sky[j][i] is None and encl[j][i] and not bld_at(i, j):
         top = max(top, max(c for _, c, _ in encl[j][i]) + 2.0)
     iv = [(BOTTOM, top)]
     for fl, ce, _ in encl[j][i]:
@@ -194,6 +209,8 @@ MATS = [
     mat_tex("frame", None, (0.20, 0.20, 0.22, 1)),
     mat_tex("sill", "T_Concrete_BaseColor.png", (0.88, 0.87, 0.84, 1)),
     mat_tex("acunit", "T_MetalConcrete_BaseColor.png", (0.80, 0.82, 0.85, 1), 0.5),
+    mat_tex("inwall", "T_Concrete_BaseColor.png", (0.90, 0.86, 0.78, 1)),
+    mat_tex("wood", "T_Concrete_BaseColor.png", (0.42, 0.30, 0.20, 1), 0.6),
     mat_tex("awning_red", MT + "awning_red.png"),
     mat_tex("awning_green", MT + "awning_green.png"),
     mat_tex("awning_blue", MT + "awning_blue.png"),
@@ -292,6 +309,15 @@ def side_mat(i, j, z0, z1):
     if any(k == "tunnel" for _, _, k in encl[j][i]) and z1 <= 0.01:
         return "tunnel"
     return "wall%d" % parcel_look(i, j)
+def room_behind(axis, e, fd, al, z):
+    """a real room within 2 m behind this wall face at height z (then no painted door / window on it)"""
+    q = int(al / S)
+    for d in range(4):
+        c = (e - 1 - d) if fd == 1 else (e + d)
+        i, j = (c, q) if axis == "x" else (q, c)
+        if not (0 <= i < NX and 0 <= j < NY): return False
+        if any(gf - 0.5 <= z <= gc + 0.5 for gf, gc, _ in encl[j][i]): return True
+    return False
 def emit_wall(axis, e, k0, k1, fd, z0, z1, mat, nf, nk, roof):
     global nwin
     c = e * S; a0, a1 = k0 * S, k1 * S; L = a1 - a0
@@ -322,6 +348,7 @@ def emit_wall(axis, e, k0, k1, fd, z0, z1, mat, nf, nk, roof):
             if hsh(e * 1.31 + q * 3.1, k0 * 0.71 + fd * 0.37) > (0.6 if L < 6 else 0.85): continue
             span = L / nd
             mid = a0 + span * (q + 0.5) + (hsh(q + 0.5, e * 0.9) - 0.5) * max(0.0, span - 3.4)
+            if room_behind(axis, e, fd, mid, z0 + 1.0): continue
             shop = DETAIL["shop"] and span >= 4.0 and hsh(e * 0.37, q + k0 * 0.13) > 0.5
             w = 2.6 if shop else 1.3
             zt = z0 + (2.4 if shop else 2.3); zb = z0 + (0.5 if shop else 0.0)
@@ -345,6 +372,7 @@ def emit_wall(axis, e, k0, k1, fd, z0, z1, mat, nf, nk, roof):
         n = int((L - 1.0) // 3.0)
         for q in range(max(0, n)):
             s0 = a0 + (L - n * 3.0) / 2 + q * 3.0 + 0.9; s1 = s0 + 1.2
+            if room_behind(axis, e, fd, (s0 + s1) / 2, zb + 0.8): continue
             lit = hsh(s0 * 0.37 + zb, e * 0.11 + fd) > 0.8
             wquad(win, axis, c, fd, s0 - 0.12, s1 + 0.12, 0.03, zb - 0.12, zb + 1.72, "frame", nrm)
             wquad(win, axis, c, fd, s0, s1, 0.045, zb, zb + 1.6, "window_lit" if lit else "window", nrm)
@@ -371,7 +399,15 @@ for axis in ("x", "y"):
                     own = solid_of(ci, cj)
                     for z0, z1 in minus(own, solid_of(ni, nj)):
                         roof = sky[cj][ci] is None and abs(z1 - own[-1][1]) < 1e-6
-                        keys.add((fd, z0, z1, side_mat(ci, cj, z0, z1), nf, nk, roof))
+                        sm = side_mat(ci, cj, z0, z1)
+                        if nf is None or (z0 + z1) / 2 < nf:          # the open side is an enclosed gap: a room / stair wall
+                            zm = (z0 + z1) / 2
+                            for gf, gc, gk in encl[nj][ni]:
+                                if gf - 0.01 <= zm <= gc + 0.01 and gk in ("room", "stairs"):
+                                    riser = gk == "stairs" and any(k2 == "stairs" for _, _, k2 in encl[cj][ci])
+                                    sm = "stairs" if riser else "inwall"
+                                    break
+                        keys.add((fd, z0, z1, sm, nf, nk, roof))
             for key in list(runs.keys()):
                 if key in keys: continue
                 k0 = runs.pop(key)
@@ -392,6 +428,20 @@ def tank(m, cx, cy, z0, r, h, mat):
         mx, my = (ax + bx) / 2 - cx, -((ay + by) / 2 - cy)
         m.quad(V(ax, ay, z0), V(bx, by, z0), V(bx, by, z0 + h), V(ax, ay, z0 + h), [(q / 8, 0), ((q + 1) / 8, 0), ((q + 1) / 8, 1), (q / 8, 1)], mat, (mx, my, 0))
         m.quad(V(cx, cy, z0 + h), V(ax, ay, z0 + h), V(bx, by, z0 + h), V(cx, cy, z0 + h), [(0.5, 0.5), (0, 0), (1, 0), (0.5, 0.5)], mat, (0, 0, 1))
+def box6(m, x0, y0, x1, y1, z0, z1, mat):
+    box(m, x0, y0, x1, y1, z0, z1, mat)
+    m.quad(V(x0, y0, z0), V(x1, y0, z0), V(x1, y1, z0), V(x0, y1, z0), [(0, 0), (1, 0), (1, 1), (0, 1)], mat, (0, 0, -1))
+for x0, y0, x1, y1, zb_, zt_, kind in P.get("openings", []):
+    alongy = (x1 - x0) < (y1 - y0)            # the wall runs along y: its faces are at x0 / x1
+    pr = 0.07; t = 0.07
+    if alongy:
+        box6(det, x0 - pr, y0, x1 + pr, y0 + t, zb_, zt_, "wood"); box6(det, x0 - pr, y1 - t, x1 + pr, y1, zb_, zt_, "wood")
+        box6(det, x0 - pr, y0, x1 + pr, y1, zt_ - t, zt_, "wood")
+        if kind != "door": box6(det, x0 - 0.14, y0 - 0.08, x1 + 0.14, y1 + 0.08, zb_ - 0.02, zb_ + 0.05, "sill")
+    else:
+        box6(det, x0, y0 - pr, x0 + t, y1 + pr, zb_, zt_, "wood"); box6(det, x1 - t, y0 - pr, x1, y1 + pr, zb_, zt_, "wood")
+        box6(det, x0, y0 - pr, x1, y1 + pr, zt_ - t, zt_, "wood")
+        if kind != "door": box6(det, x0 - 0.08, y0 - 0.14, x1 + 0.08, y1 + 0.14, zb_ - 0.02, zb_ + 0.05, "sill")
 nprops = 0
 for pj in range(int(H // 6) + 1):
     for pi in range(int(W // 6) + 1):

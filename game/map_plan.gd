@@ -46,6 +46,18 @@ func build_plan(file: String) -> Dictionary:
 	solid(-w, -h, w, -_hh, 30); solid(-w, _hh, w, h, 30)
 	solid(-w, -_hh, -_hw, _hh, 30); solid(_hw, -_hh, w, _hh, 30)
 	_plan_props()
+	# low windows to climb through ("vault" openings): a two-way jump link over the sill for the bots
+	# opening = [x0, y0, x1, y1, z bottom, z top, kind, floor z (optional, 0)]
+	for o in plan.get("openings", []):
+		if String(o[6]) != "vault": continue
+		var x0 := float(o[0]); var y0 := float(o[1]); var x1 := float(o[2]); var y1 := float(o[3]); var fz := float(o[7]) if o.size() > 7 else 0.0
+		var c := Vector3((x0 + x1) * 0.5 - _hw, float(o[4]), (y0 + y1) * 0.5 - _hh)
+		var n := Vector3(1, 0, 0) if (x1 - x0) < (y1 - y0) else Vector3(0, 0, 1)        # through the wall
+		var half := minf(x1 - x0, y1 - y0) * 0.5 + 0.9
+		JumpLinks.add_link(nav, Vector3(c.x, fz, c.z) - n * half, Vector3(c.x, fz, c.z) + n * half, "up", [c], true)
+	# furniture / cover from the 제작 · 맵 catalogue: [id, x, y, floor z, yaw] in plan metres
+	for o in plan.get("kit", []):
+		nav.add_child(MapKit.make([String(o[0]), float(o[1]) - _hw, float(o[3]), float(o[2]) - _hh, float(o[4]), 1.0, "", 1]))
 	if String(plan.get("name", "")) == "zombie_reststop": _reststop_props()
 	if String(plan.get("name", "")) == "zombie_school": _school_lights()
 	Radar.overview = _overview()
@@ -57,7 +69,8 @@ func build_plan(file: String) -> Dictionary:
 			var fill := Color(0.78, 0.40, 0.15) if k == "A" else Color(0.74, 0.56, 0.16)   # (stands out from the yard's tint)
 			box(pc + Vector3(0, 0.035, 0), Vector3(float(pr[1][0]) - float(pr[0][0]), 0.01, float(pr[2][1]) - float(pr[1][1])), fill, 0.0, false, false)
 			_site_mark(k, _wp(_centroid(pr)) + Vector3(0, 0.06, 0), Vector2(float(pr[1][0]) - float(pr[0][0]), float(pr[2][1]) - float(pr[1][1])))
-	if not String(plan.get("name", "")) in ["zombie_reststop", "zombie_school"] and not MapBuilder.backdrop: _auto_routes()
+	# (a plan with hand-made buildings says "auto_routes": false - no crate staircases put up against their walls / windows)
+	if not String(plan.get("name", "")) in ["zombie_reststop", "zombie_school"] and not MapBuilder.backdrop and bool(plan.get("auto_routes", true)): _auto_routes()
 	_bake_colliders()
 	if not MapBuilder.backdrop:
 		MapIntel.analyze(nav.get_world_3d(), Rect2(-_hw, -_hh, _hw * 2.0, _hh * 2.0))
