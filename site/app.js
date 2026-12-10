@@ -24,7 +24,7 @@ const TAG = "game-latest";
 })();
 
 // 문의 양식 (구글 설문지) 주소. 비어 있으면 버튼이 "준비 중"으로 보여요.
-const INQUIRY_FORM_URL = '';
+const INQUIRY_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSeMplXmfuDh-Q40MkcNpikEpTNV84_nyirVIwIizUKGMc2w8Q/viewform';
 (function(){
   const b = document.getElementById('iq-btn'); if(!b) return;
   if(INQUIRY_FORM_URL){ b.href = INQUIRY_FORM_URL; }
