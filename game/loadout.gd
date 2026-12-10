@@ -132,7 +132,7 @@ func _refresh() -> void:
 	var w := Weapons.get_w(Controls.loadout[0] if nade else _pick)
 	_soldier.set_weapon(Controls.loadout[0] if nade else _pick)
 	_name_lbl.text = Grenade.kind_name(_pick.substr(5)) if nade else String(w["name"])
-	_cls_lbl.text = "투척 · 한 판에 %d개" % Controls.NADE_MAX if nade else String(w["cls"])
+	_cls_lbl.text = Lang.t("투척 · 한 판에 %d개") % Controls.NADE_MAX if nade else String(w["cls"])
 	for i in _tabs.size():
 		_tabs[i].add_theme_stylebox_override("normal", _sb(Color(0.16, 0.11, 0.05) if i == _tab else PANEL, ACCENT if i == _tab else LINE, 2 if i == _tab else 1, 10))
 		_tabs[i].add_theme_stylebox_override("hover", _tabs[i].get_theme_stylebox("normal"))
@@ -142,7 +142,7 @@ func _refresh() -> void:
 	for c in _slots_box.get_children(): c.queue_free()
 	var slot_txt := ["주무기", "보조", "근접", "투척"]
 	for i in 4:
-		var nm: String = "%s ×%d" % [Grenade.kind_name(Controls.nade_kind()), Controls.NADE_MAX] if i == 3 else str(Weapons.get_w(Controls.loadout[i])["name"])
+		var nm: String = "%s ×%d" % [Lang.t(Grenade.kind_name(Controls.nade_kind())), Controls.NADE_MAX] if i == 3 else str(Weapons.get_w(Controls.loadout[i])["name"])
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", _sb(Color(0.08, 0.10, 0.12), ACCENT if i == _tab else LINE, 1, 8))
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -166,7 +166,7 @@ func _refresh() -> void:
 		var eq: bool = id == Controls.loadout[_tab]
 		var st := _sb(Color(0.16, 0.11, 0.05) if sel else PANEL, ACCENT if sel else LINE, 2 if sel else 1, 10)
 		for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, st)
-		b.text = "%s\n%s" % [cw["name"], ("장착 중" if eq else (("좀비 전용 · " if Weapons.is_zombie(id) else "") + String(cw["cls"])))]
+		b.text = "%s\n%s" % [Lang.t(str(cw["name"])), (Lang.t("장착 중") if eq else ((Lang.t("좀비 전용 · ") if Weapons.is_zombie(id) else "") + Lang.t(String(cw["cls"]))))]
 		b.add_theme_font_size_override("font_size", 22 if _cards.columns == 3 else (18 if _cards.columns == 4 else 15))
 		b.add_theme_color_override("font_color", FG)
 		b.add_theme_color_override("font_hover_color", FG)
@@ -207,7 +207,7 @@ func _nade_cards() -> void:
 		var sel: bool = "nade:" + k == _pick
 		var st := _sb(Color(0.16, 0.11, 0.05) if sel else PANEL, ACCENT if sel else LINE, 2 if sel else 1, 10)
 		for kk in ["normal", "hover", "pressed", "disabled"]: b.add_theme_stylebox_override(kk, st)
-		b.text = "%s\n%s" % [Grenade.kind_name(k), "장착 중" if k == cur else ("기본" if k == "frag" else ("대전 전술 투척" if k in Grenade.PVP_ONLY else "좀비 전용 투척") if own else ( "상점 ◆ %d" % int(Grenade.KINDS[k]["price"])))]
+		b.text = "%s\n%s" % [Lang.t(Grenade.kind_name(k)), Lang.t("장착 중") if k == cur else (Lang.t("기본" if k == "frag" else ("대전 전술 투척" if k in Grenade.PVP_ONLY else "좀비 전용 투척")) if own else ( Lang.t("상점 ◆ %d") % int(Grenade.KINDS[k]["price"])))]
 		b.add_theme_font_size_override("font_size", 19 if ks.size() > 6 else 22)
 		b.add_theme_color_override("font_color", FG if own else DIM)
 		b.add_theme_color_override("font_hover_color", FG if own else DIM)
@@ -216,7 +216,7 @@ func _nade_cards() -> void:
 		_cards.add_child(b)
 	var pk := _pick.substr(5)
 	var own_p: bool = Grenade.owned(pk)
-	_desc_lbl.text = String(Grenade.KINDS[pk]["desc"]) + ("" if own_p else "\n상점 · 좀비 투척에서 구매")
+	_desc_lbl.text = Lang.t(String(Grenade.KINDS[pk]["desc"])) + ("" if own_p else Lang.t("\n상점 · 좀비 투척에서 구매"))
 	for c in _cmp.get_children(): c.queue_free()
 	var eq_now := pk == cur
 	_equip_btn.text = "장착 중" if eq_now else ("장착" if own_p else "미보유")
@@ -229,21 +229,21 @@ func _rows(w: Dictionary, cur: Dictionary) -> Array:
 	var same: bool = w["name"] == cur["name"]
 	if w.get("melee", false):
 		var d0 := int(w["dmg"][0]); var bk := int(w.get("back", d0))
-		return [["데미지", int(w["bars"][0]), ("%d (뒤 %d)" % [d0, bk]) if bk != d0 else ("%d · %d마리까지" % [d0, int(w.get("hits", 1))]), ["", FG], false],
-			["공격 속도", int(w["bars"][1]), "%.1f초" % float(w["interval"]), ["", FG], false],
-			["사거리", int(float(w["range"]) * 1.2), "%.1fm" % float(w["range"]), ["", FG], false], ["무게", 0, "이동 %+d%%" % roundi((float(w["speed"]) - 1.0) * 100.0), ["", FG], true]]
+		return [["데미지", int(w["bars"][0]), (Lang.t("%d (뒤 %d)") % [d0, bk]) if bk != d0 else (Lang.t("%d · %d마리까지") % [d0, int(w.get("hits", 1))]), ["", FG], false],
+			["공격 속도", int(w["bars"][1]), Lang.t("%.1f초") % float(w["interval"]), ["", FG], false],
+			["사거리", int(float(w["range"]) * 1.2), "%.1fm" % float(w["range"]), ["", FG], false], ["무게", 0, Lang.t("이동 %+d%%") % roundi((float(w["speed"]) - 1.0) * 100.0), ["", FG], true]]
 	if w.get("medic", false):                  # 메디 펄스: heal / radius / charges instead of gun numbers
-		return [["회복량", int(w["dmg"][0]) / 6, "+%d · 나와 팀원" % int(w["dmg"][0]), ["", FG], false],
+		return [["회복량", int(w["dmg"][0]) / 6, Lang.t("+%d · 나와 팀원") % int(w["dmg"][0]), ["", FG], false],
 			["회복 범위", int(w["area"]), "%.0fm" % float(w["area"]), ["", FG], false],
-			["충전", int(w["mag"]) * 2, "%d칸 · 1칸 %.0f초" % [int(w["mag"]), float(w["recharge"])], ["", FG], false],
-			["좀비 밀치기", 4, "%.0fm (피해 없음)" % float(w.get("push", 2.0)), ["", FG], false],
-			["무게", 0, "이동 %+d%%" % roundi((float(w["speed"]) - 1.0) * 100.0), ["", FG], true]]
+			["충전", int(w["mag"]) * 2, Lang.t("%d칸 · 1칸 %.0f초") % [int(w["mag"]), float(w["recharge"])], ["", FG], false],
+			["좀비 밀치기", 4, Lang.t("%.0fm (피해 없음)") % float(w.get("push", 2.0)), ["", FG], false],
+			["무게", 0, Lang.t("이동 %+d%%") % roundi((float(w["speed"]) - 1.0) * 100.0), ["", FG], true]]
 	var out := []
 	var dmg_txt := "%d–%d" % [w["dmg"][0], w["dmg"][1]]
-	if w.has("pellets"): dmg_txt = "%d×%d발" % [w["dmg"][0], w["pellets"]]
-	var vals := [dmg_txt, ("%d/분" % w["rpm"]) if w.get("auto", false) else ("탭 · %d/분" % w["rpm"]),
-		("조준경 %.1f°" % w["spread_scoped"]) if w.has("spread_scoped") else ("%.1f°" % w["spread"][0]), "%.1f°" % w["kick"], "%+d%% 속도" % roundi((w["speed"] - 1.0) * 100.0),
-		"%d발 · %.1f초" % [w["mag"], w["reload"]]]
+	if w.has("pellets"): dmg_txt = Lang.t("%d×%d발") % [w["dmg"][0], w["pellets"]]
+	var vals := [dmg_txt, (Lang.t("%d/분") % w["rpm"]) if w.get("auto", false) else (Lang.t("탭 · %d/분") % w["rpm"]),
+		(Lang.t("조준경 %.1f°") % w["spread_scoped"]) if w.has("spread_scoped") else ("%.1f°" % w["spread"][0]), "%.1f°" % w["kick"], Lang.t("%+d%% 속도") % roundi((w["speed"] - 1.0) * 100.0),
+		Lang.t("%d발 · %.1f초") % [w["mag"], w["reload"]]]
 	for k in 6:
 		var lower: bool = k == 3 or k == 4
 		var d: int = int(w["bars"][k]) - int(cur["bars"][k])

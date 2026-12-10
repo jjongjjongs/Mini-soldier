@@ -85,7 +85,7 @@ func _ready() -> void:
 				h.add_child(g)
 		if h.get_child_count() > 0: v.add_child(h)
 	if Controls.rule != "":
-		v.add_child(_lbl("%s 맵 · %s · 수류탄 없음" % [Controls.rule_name(Controls.rule), "저격총 + 근접무기만" if Controls.rule == "sniper" else "근접무기만"], 16, ACCENT))
+		v.add_child(_lbl(Lang.t("%s 맵 · %s · 수류탄 없음") % [Lang.t(Controls.rule_name(Controls.rule)), Lang.t("저격총 + 근접무기만" if Controls.rule == "sniper" else "근접무기만")], 16, ACCENT))
 	v.add_child(_lbl("고른 무기는 바로 적용 · 탄창은 가득 찬 상태 · 출격 장비에도 저장", 14, MUTED))
 	_chip = Button.new(); _chip.focus_mode = Control.FOCUS_NONE
 	_chip.add_theme_font_size_override("font_size", 22)
@@ -103,7 +103,7 @@ func _card(id: String, slot: int) -> Control:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 2); v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.position = Vector2(10, 6); b.add_child(v)
 	v.add_child(_lbl(w["name"], 18, FG))
-	v.add_child(_lbl(w["cls"] + (" · %d발" % int(w["mag"]) if int(w.get("mag", 0)) > 0 else ""), 12, MUTED))
+	v.add_child(_lbl(Lang.t(str(w["cls"])) + (Lang.t(" · %d발") % int(w["mag"]) if int(w.get("mag", 0)) > 0 else ""), 12, MUTED))
 	var bars: Array = w.get("bars", [5, 5])
 	for k in 2:
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 4); row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -160,7 +160,7 @@ func _process(_dt: float) -> void:
 		_was_dead = dead
 		if dead:
 			_bar.max_value = float(mode.RESPAWN_DELAY); _bar.value = maxf(0.0, float(mode._player_resp))
-			_time_lbl.text = "부활까지 %d초 · 고른 장비로 부활" % ceili(mode._player_resp)
+			_time_lbl.text = Lang.t("부활까지 %d초 · 고른 장비로 부활") % ceili(mode._player_resp)
 		return
 	var st: String = mode.state
 	var prep: bool = st == "prep" and mode.player != null and mode.player.alive
@@ -172,8 +172,8 @@ func _process(_dt: float) -> void:
 	if prep:
 		var left := maxf(0.0, float(mode.t))
 		_bar.max_value = float(mode.PREP); _bar.value = left
-		_time_lbl.text = "라운드 시작까지 %d초" % ceili(left)
-		_chip.text = "장비 교체  %d초" % ceili(left)
+		_time_lbl.text = Lang.t("라운드 시작까지 %d초") % ceili(left)
+		_chip.text = Lang.t("장비 교체  %d초") % ceili(left)
 
 func _exit_tree() -> void:
 	Controls.shop_open = false

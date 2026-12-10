@@ -85,7 +85,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	var acc := 100.0 * Controls.hits / maxf(Controls.shots, 1.0)
 	if _lbl:
-		_lbl.text = "명중 %d · 명중률 %d%% · 헤드샷 %d · 쓰러뜨림 %d" % [Controls.hits, roundi(acc) if Controls.shots > 0 else 0, Controls.headshots, Controls.kills]
+		_lbl.text = Lang.t("명중 %d · 명중률 %d%% · 헤드샷 %d · 쓰러뜨림 %d") % [Controls.hits, roundi(acc) if Controls.shots > 0 else 0, Controls.headshots, Controls.kills]
 	if _rail_t:
 		var r: Array = _info["rail"]
 		_rail_t.global_position = (r[0] as Vector3).lerp(r[1], 0.5 + 0.5 * sin(_t * 0.45))
@@ -97,9 +97,9 @@ func _process(dt: float) -> void:
 	_killhouse(dt)
 	_course(dt)
 	if _board:
-		_board.text = "오늘의 기록\n명중률 %s\n헤드샷 %d\n킬하우스 최고 %s\n이동 코스 최고 %s" % [
+		_board.text = Lang.t("오늘의 기록\n명중률 %s\n헤드샷 %d\n킬하우스 최고 %s\n이동 코스 최고 %s") % [
 			("%d%%" % roundi(acc)) if Controls.shots > 0 else "-", Controls.headshots,
-			("%.1f초" % _kh_best) if _kh_best > 0.0 else "-", ("%.1f초" % _co_best) if _co_best > 0.0 else "-"]
+			(Lang.t("%.1f초") % _kh_best) if _kh_best > 0.0 else "-", (Lang.t("%.1f초") % _co_best) if _co_best > 0.0 else "-"]
 
 # ---- armory: walk up to a weapon on the shelf -> centre button swaps it in
 func _armory() -> void:
@@ -116,16 +116,17 @@ func _armory() -> void:
 		_swap_btn.visible = best != ""
 		if best.begins_with("nade:"):
 			var nk := best.substr(5)
-			var ntag := "" if nk == "frag" or nk in Grenade.PVP_ONLY else (" · 좀비 투척" + ("" if Profile.owns("zt_" + nk) else " (체험)"))
-			_swap_btn.text = "%s%s 교체\n투척 · %d개%s" % [Grenade.kind_name(nk), _ro(Grenade.kind_name(nk)), Controls.NADE_MAX, ntag]
+			var ntag := "" if nk == "frag" or nk in Grenade.PVP_ONLY else (Lang.t(" · 좀비 투척") + ("" if Profile.owns("zt_" + nk) else Lang.t(" (체험)")))
+			_swap_btn.text = Lang.t("%s%s 교체\n투척 · %d개%s") % [Lang.t(Grenade.kind_name(nk)), _ro(Grenade.kind_name(nk)), Controls.NADE_MAX, ntag]
 		elif best != "":
 			var w := Weapons.get_w(best)
 			var tag := ""
-			if w.get("zombie", false): tag = " · 좀비 무기" + ("" if Profile.owns("zw_" + best) else " (체험)")
-			_swap_btn.text = "%s%s 교체\n%s · %s%s" % [w["name"], _ro(String(w["name"])), ["주무기", "보조무기", "근접"][int(w["slot"])], w["cls"], tag]
+			if w.get("zombie", false): tag = Lang.t(" · 좀비 무기") + ("" if Profile.owns("zw_" + best) else Lang.t(" (체험)"))
+			_swap_btn.text = Lang.t("%s%s 교체\n%s · %s%s") % [Lang.t(String(w["name"])), _ro(String(w["name"])), Lang.t(["주무기", "보조무기", "근접"][int(w["slot"])]), Lang.t(String(w["cls"])), tag]
 
 ## 로 / 으로: 받침이 있으면 (ㄹ 빼고) 으로; a name ending in a digit / latin letter reads like its Korean sound
 static func _ro(name: String) -> String:
+	if TranslationServer.get_locale() != "ko": return ""          # (a Korean particle: no English counterpart)
 	var c := name.unicode_at(name.length() - 1) if name.length() > 0 else 0
 	if c >= 0xAC00 and c <= 0xD7A3:
 		var jong := (c - 0xAC00) % 28
@@ -166,14 +167,14 @@ func _killhouse(dt: float) -> void:
 	_kh_t += dt
 	for t in _kh:
 		if t._down_t > 0.0: _kh_down[t.get_instance_id()] = true
-	_timer_lbl.text = "킬하우스 %.1f초  (%d / %d)%s" % [_kh_t + _kh_pen, _kh_down.size(), _kh.size(), ("  +%d초" % int(_kh_pen)) if _kh_pen > 0.0 else ""]
+	_timer_lbl.text = Lang.t("킬하우스 %.1f초  (%d / %d)%s") % [_kh_t + _kh_pen, _kh_down.size(), _kh.size(), (Lang.t("  +%d초") % int(_kh_pen)) if _kh_pen > 0.0 else ""]
 	_timer_lbl.visible = true
 	if _kh_down.size() >= _kh.size():
 		var total := _kh_t + _kh_pen
 		var rec := _kh_best <= 0.0 or total < _kh_best
 		if rec: _kh_best = total
 		_kh_t = -1.0
-		_flash_timer("킬하우스 완료 %.1f초%s" % [total, "  · 최고 기록!" if rec else ""], 4.0)
+		_flash_timer(Lang.t("킬하우스 완료 %.1f초%s") % [total, Lang.t("  · 최고 기록!") if rec else ""], 4.0)
 
 # ---- movement course: START pad -> finish pad on the high walkway
 func _course(dt: float) -> void:
@@ -185,12 +186,12 @@ func _course(dt: float) -> void:
 		return
 	_co_t += dt
 	if _kh_t < 0.0:
-		_timer_lbl.text = "이동 코스 %.1f초" % _co_t; _timer_lbl.visible = true
+		_timer_lbl.text = Lang.t("이동 코스 %.1f초") % _co_t; _timer_lbl.visible = true
 	var e: Vector3 = _info["course_end"]
 	if Vector2(p.x - e.x, p.z - e.z).length() < 0.9 and p.y > e.y - 0.5:
 		var rec := _co_best <= 0.0 or _co_t < _co_best
 		if rec: _co_best = _co_t
-		_flash_timer("이동 코스 완료 %.1f초%s" % [_co_t, "  · 최고 기록!" if rec else ""], 4.0)
+		_flash_timer(Lang.t("이동 코스 완료 %.1f초%s") % [_co_t, Lang.t("  · 최고 기록!") if rec else ""], 4.0)
 		_co_t = -1.0
 	elif _co_t > 90.0:
 		_co_t = -1.0

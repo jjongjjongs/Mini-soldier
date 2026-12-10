@@ -130,8 +130,8 @@ func _draw() -> void:
 		if key == _sel:
 			draw_arc(c, r + 7.0, 0.0, TAU, 48, Color(1.0, 0.61, 0.24), 2.5, true)
 		var fs := 30 if BASE[key] > 60.0 else 24
-		var sz := _font.get_string_size(LABELS[key], HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-		draw_string(_font, c - Vector2(sz.x * 0.5, -fs * 0.35), LABELS[key],
+		var sz := _font.get_string_size(Lang.t(LABELS[key]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+		draw_string(_font, c - Vector2(sz.x * 0.5, -fs * 0.35), Lang.t(LABELS[key]),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.95))
 
 func _build_bar() -> void:

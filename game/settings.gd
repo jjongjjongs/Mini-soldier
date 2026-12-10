@@ -5,6 +5,8 @@ extends CanvasLayer
 var _sheet: Control
 var _sens_val: Label
 var _ssens_val: Label
+var _lang_btns: Array = []
+var _ver: Label
 
 func _ready() -> void:
 	layer = 95
@@ -53,6 +55,20 @@ func _build() -> void:
 	head.add_child(x)
 	v.add_child(head)
 	v.add_child(_sep())
+
+	# language: 한국어 / English (applies at once; the menu is rebuilt so assembled texts follow)
+	var lrow := HBoxContainer.new(); lrow.add_theme_constant_override("separation", 8)
+	var ll := Label.new(); ll.text = "언어"; ll.add_theme_font_size_override("font_size", 24)
+	ll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lrow.add_child(ll)
+	for lg in Lang.LANGS:
+		var lb := Button.new(); lb.text = lg[1]; lb.focus_mode = Control.FOCUS_NONE; lb.toggle_mode = true
+		lb.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		lb.button_pressed = Controls.lang == lg[0]; lb.custom_minimum_size = Vector2(120, 44)
+		lb.add_theme_font_size_override("font_size", 22)
+		lb.pressed.connect(_set_lang.bind(lg[0]))
+		lrow.add_child(lb); _lang_btns.append([lg[0], lb])
+	v.add_child(lrow)
 
 	v.add_child(_toggle("효과음", "총성·피격·UI 사운드", Controls.sfx_on, func(on: bool) -> void:
 		Controls.sfx_on = on; Controls.save_settings()
@@ -106,14 +122,22 @@ func _build() -> void:
 	he.pressed.connect(_open_hud_editor)
 	v.add_child(he)
 
-	var ver := Label.new()
-	ver.text = "버전 %s" % _app_version()
+	var ver := Label.new(); _ver = ver
 	ver.add_theme_font_size_override("font_size", 18)
 	ver.add_theme_color_override("font_color", Color(0.45, 0.52, 0.58))
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(ver)
 
 	add_child(_sheet)
+
+func _set_lang(c: String) -> void:
+	Sfx.play("ui")
+	for b in _lang_btns: (b[1] as Button).button_pressed = b[0] == c
+	if Controls.lang == c: return
+	Controls.lang = c; Controls.save_settings(); Lang.use(c)
+	var scene := get_tree().current_scene
+	if scene and scene.scene_file_path.ends_with("Menu.tscn"):      # (texts put together in code are made again)
+		get_tree().reload_current_scene()
 
 func _open_hud_editor() -> void:
 	Sfx.play("ui")
@@ -132,6 +156,8 @@ func _open_hud_editor() -> void:
 	get_tree().root.add_child(cl)
 
 func _sync() -> void:
+	if _ver: _ver.text = Lang.t("버전 %s") % _app_version()
+	for b in _lang_btns: (b[1] as Button).button_pressed = b[0] == Controls.lang
 	if _sens_val:
 		_sens_val.text = "%.1f×" % Controls.look_sens
 	if _ssens_val:

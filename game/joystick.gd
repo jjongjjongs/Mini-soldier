@@ -298,12 +298,12 @@ func _draw_chip() -> void:
 		var w := Weapons.get_w(id)
 		var x := r.position.x + 12.0
 		if not Controls.slot_ok(i):          # 저격전 / 칼전: this slot is off for the match
-			draw_string(_font, Vector2(x, r.position.y + 24.0), Weapons.SLOT_NAMES[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.35, 0.38, 0.42))
-			draw_string(_font, Vector2(x, r.position.y + 56.0), "사용 불가", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0.42, 0.45, 0.5))
-			draw_string(_font, Vector2(x, r.position.y + 78.0), Controls.rule_name(Controls.rule), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.6, 0.45, 0.3))
+			draw_string(_font, Vector2(x, r.position.y + 24.0), Lang.t(Weapons.SLOT_NAMES[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.35, 0.38, 0.42))
+			draw_string(_font, Vector2(x, r.position.y + 56.0), Lang.t("사용 불가"), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0.42, 0.45, 0.5))
+			draw_string(_font, Vector2(x, r.position.y + 78.0), Lang.t(Controls.rule_name(Controls.rule)), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.6, 0.45, 0.3))
 			continue
-		draw_string(_font, Vector2(x, r.position.y + 24.0), Weapons.SLOT_NAMES[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.55, 0.62, 0.69))
-		var nm: String = w["name"]
+		draw_string(_font, Vector2(x, r.position.y + 24.0), Lang.t(Weapons.SLOT_NAMES[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.55, 0.62, 0.69))
+		var nm: String = Lang.t(str(w["name"]))
 		var fs := 24
 		while fs > 14 and _font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > r.size.x - 20.0:
 			fs -= 1
@@ -313,7 +313,7 @@ func _draw_chip() -> void:
 			am = "%d / %d" % [int(Controls.slot_ammo[i]), int(Controls.slot_mag[i])]
 			if id == "medic":                    # charges as pips + seconds to the next one
 				var n := int(Controls.slot_ammo[i]); var m := int(Controls.slot_mag[i])
-				am = "●".repeat(n) + "○".repeat(maxi(0, m - n)) + ("  %d초" % ceili(Controls.medic_left) if Controls.medic_left > 0.0 else "")
+				am = "●".repeat(n) + "○".repeat(maxi(0, m - n)) + (Lang.t("  %d초") % ceili(Controls.medic_left) if Controls.medic_left > 0.0 else "")
 			if on and Controls.reloading: am = "재장전…"
 		if on and Controls.swapping: am = "교체 중…"
 		draw_string(_font, Vector2(x, r.position.y + 76.0), am, HORIZONTAL_ALIGNMENT_LEFT, -1, 18,
@@ -323,6 +323,8 @@ func _draw_btn(center: Vector2, radius: float, label: String, pressed: bool, tin
 	var fill := Color(tint.r, tint.g, tint.b, 0.35 if pressed else 0.16)
 	draw_circle(center, radius, fill)
 	draw_arc(center, radius, 0.0, TAU, 40, Color(tint.r, tint.g, tint.b, 0.8), 3.0, true)
+	label = Lang.t(label)
+	while fsize > 14 and _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x > radius * 1.75: fsize -= 2      # (longer English words still fit the circle)
 	var sz := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize)
 	draw_string(_font, center - Vector2(sz.x * 0.5, -fsize * 0.35), label,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, Color(1, 1, 1, 0.95))

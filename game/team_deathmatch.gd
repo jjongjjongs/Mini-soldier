@@ -55,9 +55,9 @@ func _ready() -> void:
 
 func _spawn_bots() -> void:
 	for i in Controls.team_size - 1:          # team size picked on the sortie screen (3..6)
-		_make_bot(RED, "아군 %d" % (i + 1), Color(0.86, 0.40, 0.33))
+		_make_bot(RED, Lang.t("아군 %d") % (i + 1), Color(0.86, 0.40, 0.33))
 	for i in Controls.team_size:
-		_make_bot(BLUE, "적군 %d" % (i + 1), Color(0.33, 0.55, 0.88))
+		_make_bot(BLUE, Lang.t("적군 %d") % (i + 1), Color(0.33, 0.55, 0.88))
 
 func _make_bot(team: int, nm: String, tint: Color, net_id := 0) -> BotPlayer:
 	var b := BotPlayer.new()
@@ -131,12 +131,12 @@ func _process(dt: float) -> void:
 	if _hp_fill:
 		_hp_fill.size.x = 360.0 * float(Controls.hp) / float(Controls.hp_max)
 	if _top_lbl and not _over:
-		_top_lbl.text = "팀전 · 레드 %d : %d 블루 · 목표 %d" % [_score[RED], _score[BLUE], TEAM_TARGET]
+		_top_lbl.text = Lang.t("팀전 · 레드 %d : %d 블루 · 목표 %d") % [_score[RED], _score[BLUE], TEAM_TARGET]
 	if _respawn_lbl:
 		var dead: bool = player != null and not player.alive and not _over
 		if dead:
 			_player_resp = maxf(0.0, _player_resp - dt)
-			_respawn_lbl.text = "부활까지 %d" % ceili(_player_resp)
+			_respawn_lbl.text = Lang.t("부활까지 %d") % ceili(_player_resp)
 		_respawn_lbl.visible = dead and not Controls.shop_open   # the loadout panel shows the countdown
 
 func _end_match(winner_team: int) -> void:
@@ -151,10 +151,10 @@ func _end_match(winner_team: int) -> void:
 	(v.get_node("t") as Label).text = "승리!" if winner_team == mine else "패배"
 	Missions.add("match")
 	if winner_team == mine: Missions.add("win")
-	Missions.record("팀 데스매치", SortieScreen.map_name(Controls.sel_map), "%s %d : %d · 처치 %d" % ["승리" if winner_team == mine else "패배", _score[RED], _score[BLUE], Controls.kills], winner_team == mine, "",
+	Missions.record("팀 데스매치", SortieScreen.map_name(Controls.sel_map), Lang.t("%s %d : %d · 처치 %d") % ["승리" if winner_team == mine else "패배", _score[RED], _score[BLUE], Controls.kills], winner_team == mine, "",
 		Missions.match_reward(20, Controls.kills, 50, winner_team == mine))
-	(v.get_node("s") as Label).text = "레드 %d : %d 블루\n내 처치 %d\n목표 %d 선취" % [
-		_score[RED], _score[BLUE], Controls.kills, TEAM_TARGET] + "\n획득 코인 +%d" % Missions.last_reward
+	(v.get_node("s") as Label).text = Lang.t("레드 %d : %d 블루\n내 처치 %d\n목표 %d 선취") % [
+		_score[RED], _score[BLUE], Controls.kills, TEAM_TARGET] + Lang.t("\n획득 코인 +%d") % Missions.last_reward
 
 func _build_world() -> void:
 	var info := MapBuilder.build(Controls.sel_map, self)

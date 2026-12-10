@@ -25,7 +25,7 @@ static func cards() -> Array:
 	var out := []
 	for id in LIST:
 		var m: Dictionary = LIST[id]; var d := def(id)
-		out.append({"id": id, "name": m["name"], "en": m["en"], "size": "%d×%dm · 4–10명" % [int(m["w"]), int(m["h"])], "tag": m["tag"],
+		out.append({"id": id, "name": m["name"], "en": m["en"], "size": Lang.t("%d×%dm · 4–10명") % [int(m["w"]), int(m["h"])], "tag": m["tag"],
 			"ready": true, "ground": Color("3a3b3d"), "rects": MapCustom.card_rects(d)})
 	return out
 

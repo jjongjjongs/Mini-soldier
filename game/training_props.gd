@@ -28,7 +28,7 @@ func _ready() -> void:
 	_bar = MeshInstance3D.new(); var bm2 := BoxMesh.new(); bm2.size = Vector3(1.2, 0.1, 0.03); _bar.mesh = bm2
 	var rm := StandardMaterial3D.new(); rm.albedo_color = Color(0.92, 0.28, 0.22); rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_bar.material_override = rm; _bar.position = Vector3(0, top, -0.01); add_child(_bar)
-	var l := Label3D.new(); l.text = ["정지", "좌우 이동", "앉음"][mode]; l.font_size = 44; l.pixel_size = 0.01
+	var l := Label3D.new(); l.text = Lang.t(["정지", "좌우 이동", "앉음"][mode]); l.font_size = 44; l.pixel_size = 0.01
 	l.outline_size = 8; l.position = Vector3(0, top + 0.3, 0); l.rotation_degrees.y = 180.0; l.double_sided = false; add_child(l)
 
 func hit(dmg: int, is_head: bool = false, _attacker = null) -> void:

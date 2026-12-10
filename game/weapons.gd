@@ -159,12 +159,12 @@ const UPG_LABEL := {"interval": ["휘두르기", "%.2f초"], "hits": ["한 번�
 	"spin": ["총열 회전", "%.1f초"], "pin": ["묶어두기", "%.1f초"], "chain": ["연쇄", "%d마리"], "stun": ["감전", "%.1f초"], "burn": ["화상", "%s"],
 	"area": ["회복 범위", "%.0fm"], "recharge": ["1칸 충전", "%.0f초"], "guard": ["회복 후 3초 받는 피해", "%s"], "revive": ["쓰러진 팀원 일으키기", "%s"]}
 static func _fmt(key: String, v) -> String:
-	if key == "burn": return "%.0f초 · 초당 %.0f" % [float(v[0]), float(v[1])]
-	if key == "speed": return UPG_LABEL[key][1] % int(round(float(v) * 100.0))
-	if key == "slow" and float(v) <= 0.0: return "없음"
-	if key == "guard": return "-%d%%" % int(round(float(v) * 100.0)) if float(v) > 0.0 else "없음"
-	if key == "revive": return "웨이브당 1번" if int(v) > 0 else "없음"
-	return UPG_LABEL[key][1] % v
+	if key == "burn": return Lang.t("%.0f초 · 초당 %.0f") % [float(v[0]), float(v[1])]
+	if key == "speed": return Lang.t(UPG_LABEL[key][1]) % int(round(float(v) * 100.0))
+	if key == "slow" and float(v) <= 0.0: return Lang.t("없음")
+	if key == "guard": return "-%d%%" % int(round(float(v) * 100.0)) if float(v) > 0.0 else Lang.t("없음")
+	if key == "revive": return Lang.t("웨이브당 1번" if int(v) > 0 else "없음")
+	return Lang.t(UPG_LABEL[key][1]) % v
 static func _dmg_txt(w: Dictionary) -> String:
 	var a := float(w["dmg"][0]); var b := float(w["dmg"][1])
 	var f := func(x: float) -> String: return ("%.0f" % x) if absf(x - round(x)) < 0.05 else ("%.1f" % x)
@@ -173,17 +173,17 @@ static func upg_lines(id: String, lv: int) -> Array:
 	if lv >= UPG_MAX: return []
 	var cur: Dictionary = W[id] if lv <= 0 else leveled(id, lv)
 	var nxt := leveled(id, lv + 1)
-	var out := ["%s  %s → %s" % ["회복량" if id == "medic" else "피해량", _dmg_txt(cur), _dmg_txt(nxt)]]
+	var out := ["%s  %s → %s" % [Lang.t("회복량" if id == "medic" else "피해량"), _dmg_txt(cur), _dmg_txt(nxt)]]
 	if id == "medic" and _dmg_txt(cur) == _dmg_txt(nxt): out.clear()
 	for key in UPG.get(id, {}).get(lv + 1, {}):
 		if key == "dmg": continue
 		if key == "mag" and id == "medic":
-			out.append("충전 칸  %d → %d" % [int(cur["mag"]), int(nxt["mag"])]); continue
+			out.append(Lang.t("충전 칸  %d → %d") % [int(cur["mag"]), int(nxt["mag"])]); continue
 		if key in ["guard", "revive"] and not cur.has(key):
-			out.append("%s  없음 → %s" % [UPG_LABEL[key][0], _fmt(key, nxt[key])]); continue
+			out.append(Lang.t("%s  없음 → %s") % [Lang.t(UPG_LABEL[key][0]), _fmt(key, nxt[key])]); continue
 		var a = cur.get(key, 0.0 if key == "slow" else (1.0 if key == "frozen_mult" else null))
 		if key == "frozen_mult" and a == null: a = 2.0
-		out.append("%s  %s → %s" % [UPG_LABEL[key][0], _fmt(key, a) if a != null else "-", _fmt(key, nxt[key])])
+		out.append("%s  %s → %s" % [Lang.t(UPG_LABEL[key][0]), _fmt(key, a) if a != null else "-", _fmt(key, nxt[key])])
 	return out
 
 ## the concept weapon behind an id (a 제작 gun -> its base) for sounds / bolt-action / pump

@@ -88,7 +88,7 @@ func _spawn_bots() -> void:
 		Color(0.30, 0.70, 0.45), Color(0.80, 0.60, 0.25)]
 	for i in (Controls.dm_count - 1 if MapEditor.test_bots < 0 else MapEditor.test_bots):           # players picked on the sortie screen (6..12, incl. you)
 		var b := BotPlayer.new()
-		b.bot_name = "봇 %d" % (i + 1)
+		b.bot_name = Lang.t("봇 %d") % (i + 1)
 		b.tint = tints[i % tints.size()]
 		b.position = _free_spawn()
 		b.died.connect(_on_died.bind(b))
@@ -163,15 +163,15 @@ func _process(dt: float) -> void:
 		var dead: bool = player != null and not player.alive and not _over
 		if dead:
 			_player_resp = maxf(0.0, _player_resp - dt)
-			_respawn_lbl.text = "부활까지 %d" % ceili(_player_resp)
+			_respawn_lbl.text = Lang.t("부활까지 %d") % ceili(_player_resp)
 		_respawn_lbl.visible = dead and not Controls.shop_open   # the loadout panel shows the countdown
 	if _hp_fill:
 		_hp_fill.size.x = 360.0 * float(Controls.hp) / float(Controls.hp_max)
 	if _score_lbl:
-		_score_lbl.text = "나 %d" % Controls.kills
+		_score_lbl.text = Lang.t("나 %d") % Controls.kills
 	if _top_lbl and not _over:
 		var ld := _leader()
-		_top_lbl.text = "데스매치 · 목표 %d · 1위 %s %d" % [KILL_TARGET, ld[0], ld[1]]
+		_top_lbl.text = Lang.t("데스매치 · 목표 %d · 1위 %s %d") % [KILL_TARGET, ld[0], ld[1]]
 
 func _end_match(winner, wkey := 0) -> void:
 	_over = true
@@ -181,15 +181,15 @@ func _end_match(winner, wkey := 0) -> void:
 	var win: bool = (winner == player) or (_net != null and wkey == Net.me())
 	Missions.add("match")
 	if win: Missions.add("win")
-	Missions.record("데스매치", SortieScreen.map_name(Controls.sel_map), "%s · 처치 %d" % ["1위" if win else "패배", Controls.kills], win, "1위" if win else "패배",
+	Missions.record("데스매치", SortieScreen.map_name(Controls.sel_map), Lang.t("%s · 처치 %d") % ["1위" if win else "패배", Controls.kills], win, "1위" if win else "패배",
 		Missions.match_reward(20, Controls.kills, 50, win))
 	Controls.hide_play_hud()
 	_result.visible = true
 	var r := _result.get_node("v")
 	(r.get_node("t") as Label).text = "승리!" if win else "패배"
 	var ld := _leader()
-	(r.get_node("s") as Label).text = "최종 처치 — 나 %d\n1위 %s · %d킬\n목표 %d 선취" % [
-		Controls.kills, ld[0], ld[1], KILL_TARGET] + "\n획득 코인 +%d" % Missions.last_reward
+	(r.get_node("s") as Label).text = Lang.t("최종 처치 — 나 %d\n1위 %s · %d킬\n목표 %d 선취") % [
+		Controls.kills, ld[0], ld[1], KILL_TARGET] + Lang.t("\n획득 코인 +%d") % Missions.last_reward
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new(); add_child(layer)

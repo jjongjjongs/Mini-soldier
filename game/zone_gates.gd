@@ -115,7 +115,7 @@ func open_for_wave(wave: int) -> void:
 		get_tree().create_timer(0.9).timeout.connect(func() -> void:
 			if is_instance_valid(_nav): _nav.bake_navigation_mesh(true))
 		Sfx.play("ui")
-		_toast.text = "새 구역 개방" + (" · " + " · ".join(names) if not names.is_empty() else "")
+		_toast.text = Lang.t("새 구역 개방") + (" · " + " · ".join(names) if not names.is_empty() else "")
 		_toast.visible = true; _toast_t = 3.5
 		return
 	var zi := wave - 1
@@ -132,7 +132,7 @@ func open_for_wave(wave: int) -> void:
 	get_tree().create_timer(0.9).timeout.connect(func() -> void:
 		if is_instance_valid(_nav): _nav.bake_navigation_mesh(true))
 	Sfx.play("ui")
-	_toast.text = "새 구역 개방 · %s" % zones[zi]["name"]
+	_toast.text = Lang.t("새 구역 개방 · %s") % Lang.t(String(zones[zi]["name"]))
 	_toast.visible = true; _toast_t = 3.5
 
 func _process(dt: float) -> void:
@@ -171,7 +171,7 @@ func _gate(g: Array, zi: int) -> Node3D:
 	box.call(Vector3(0, 1.55, 0.09), Vector3(span * 0.9, 0.22, 0.04), yel)
 	box.call(Vector3(0, 1.55, -0.09), Vector3(span * 0.9, 0.22, 0.04), yel)
 	for side in [1.0, -1.0]:
-		var lb := Label3D.new(); lb.text = "웨이브 %d 개방" % (zi + 1); lb.font_size = 44; lb.pixel_size = 0.01
+		var lb := Label3D.new(); lb.text = Lang.t("웨이브 %d 개방") % (zi + 1); lb.font_size = 44; lb.pixel_size = 0.01
 		lb.modulate = Color(1, 0.95, 0.8); lb.outline_size = 8; lb.double_sided = false
 		var off := Vector3(0, 2.35, 0.1 * side)
 		lb.position = off if along_x else Vector3(off.z, off.y, off.x)

@@ -107,7 +107,7 @@ func _block(top: Vector3, size: Vector3, c: Color, body: PhysicsBody3D = null, g
 	return [b, mi]
 
 func _sign(p: Vector3, text: String, c := Color.WHITE, size := 54) -> Label3D:
-	var l := Label3D.new(); l.text = text; l.font_size = size; l.pixel_size = 0.012; l.modulate = c
+	var l := Label3D.new(); l.text = Lang.t(text); l.font_size = size; l.pixel_size = 0.012; l.modulate = c
 	l.outline_size = 14; l.outline_modulate = Color(0, 0, 0, 0.7); l.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	l.position = p; add_child(l); return l
 
@@ -306,7 +306,7 @@ func _from_pieces() -> void:
 	var half := func(p: JumpPiece) -> Vector2: return Vector2.ONE * 1.5 * p.global_transform.basis.get_scale().x
 	_cps.append([top.call(start), half.call(start), "출발"])
 	_start_r = (half.call(start) as Vector2).x + 0.5
-	for i in checks.size(): _cps.append([top.call(checks[i]), half.call(checks[i]), "체크포인트 %d" % (i + 1)])
+	for i in checks.size(): _cps.append([top.call(checks[i]), half.call(checks[i]), Lang.t("체크포인트 %d") % (i + 1)])
 	_goal = top.call(goal)
 	_ground_fall = (_cps[0][0] as Vector3).y >= 1.0
 	# how long the course is: start -> each checkpoint (nearest next) -> goal
@@ -327,13 +327,13 @@ const JC_DAY_CAP := 400
 var _course_len := 0.0
 func _custom_reward(first: bool, new_best: bool) -> Array:
 	if _course_len < JC_MIN_LEN or _t < JC_MIN_TIME:
-		return [0, "코스가 짧아서 코인 없음 (%dm 이상 · %d초 이상 걸리는 코스부터)" % [int(JC_MIN_LEN), int(JC_MIN_TIME)]]
+		return [0, Lang.t("코스가 짧아서 코인 없음 (%dm 이상 · %d초 이상 걸리는 코스부터)") % [int(JC_MIN_LEN), int(JC_MIN_TIME)]]
 	var day := Time.get_date_string_from_system()
 	if String(Profile._d.get("jc_day", "")) != day: Profile._d["jc_day"] = day; Profile._d["jc_coins"] = 0; Profile._d["jc_runs"] = {}
 	var runs: Dictionary = Profile._d["jc_runs"]
 	var n := int(runs.get(_custom, 0)) + 1; runs[_custom] = n
 	var r := clampi(roundi(8.0 + _course_len * 0.25 + 4.0 * (_cps.size() - 1)), 10, 45)
-	var why := "코스 %dm · 체크포인트 %d" % [roundi(_course_len), _cps.size() - 1]
+	var why := Lang.t("코스 %dm · 체크포인트 %d") % [roundi(_course_len), _cps.size() - 1]
 	# 골 보상 등급: what the maker chose, as far as the course's difficulty backs it (and a real run: 20 s or more)
 	var tier := 0
 	var objs: Array = MapCustom.def_of(_custom).get("objs", [])
@@ -343,12 +343,12 @@ func _custom_reward(first: bool, new_best: bool) -> Array:
 	tier = mini(tier, int(dif["max"]))
 	if _t < 20.0: tier = 0
 	var mult: float = JumpPiece.TIERS[tier][1]
-	if tier > 0: r = roundi(r * mult); why += " · %s ×%s" % [JumpPiece.TIERS[tier][0], str(mult)]
-	if n > 3: r = maxi(1, r / 5); why += " · 오늘 %d번째 완주 (4번째부터 1/5)" % n
-	if first: r += roundi(30 * mult); why += " · 첫 완주 +%d" % roundi(30 * mult)
-	elif new_best: r += 10; why += " · 기록 경신 +10"
+	if tier > 0: r = roundi(r * mult); why += " · %s ×%s" % [Lang.t(JumpPiece.TIERS[tier][0]), str(mult)]
+	if n > 3: r = maxi(1, r / 5); why += Lang.t(" · 오늘 %d번째 완주 (4번째부터 1/5)") % n
+	if first: r += roundi(30 * mult); why += Lang.t(" · 첫 완주 +%d") % roundi(30 * mult)
+	elif new_best: r += 10; why += Lang.t(" · 기록 경신 +10")
 	var room := JC_DAY_CAP - int(Profile._d.get("jc_coins", 0))
-	if r > room: r = maxi(0, room); why += " · 오늘 만든 코스 코인 한도(%d) 도달" % JC_DAY_CAP
+	if r > room: r = maxi(0, room); why += Lang.t(" · 오늘 만든 코스 코인 한도(%d) 도달") % JC_DAY_CAP
 	Profile._d["jc_coins"] = int(Profile._d.get("jc_coins", 0)) + r
 	return [r, why]
 
@@ -402,7 +402,7 @@ func _physics_process(dt: float) -> void:
 			if _reached.has(i): continue
 			var cp: Array = _cps[i]; var ct: Vector3 = cp[0]
 			if absf(p.x - ct.x) <= cp[1].x and absf(p.z - ct.z) <= cp[1].y and p.y > ct.y - 0.3 and p.y < ct.y + 2.0:
-				_reached[i] = true; _cp = i; _show_toast("✓ " + String(cp[2])); Sfx.play("reload")
+				_reached[i] = true; _cp = i; _show_toast("✓ " + Lang.t(String(cp[2]))); Sfx.play("reload")
 		if _ground_fall and on_floor and p.y < 0.4 and _t >= 0.0:      # (course in the air: the ground is "fallen")
 			_falls += 1; _respawn()
 	# checkpoints (checked by position every frame, so a fast run can't skip one)
@@ -410,7 +410,7 @@ func _physics_process(dt: float) -> void:
 		var cp: Array = _cps[i]
 		var ct: Vector3 = cp[0]
 		if absf(p.x - ct.x) <= cp[1].x and absf(p.z - ct.z) <= cp[1].y and p.y > ct.y - 0.3 and p.y < ct.y + 2.0:
-			_cp = i; _show_toast("✓ " + String(cp[2]).split(" · ")[0]); Sfx.play("reload")
+			_cp = i; _show_toast("✓ " + Lang.t(String(cp[2])).split(" · ")[0]); Sfx.play("reload")
 			for j in range(1, i + 1):           # signs of reached checkpoints go away (no overlap with the next)
 				if (_cps[j] as Array).size() > 3: (_cps[j][3] as Node3D).visible = false
 	# 빨간 바닥 / fall -> last checkpoint
@@ -436,11 +436,11 @@ func _process(_dt: float) -> void:
 	var stage := clampi(_cp + 1, 1, 5)
 	var best := float(Profile._d.get(_best_key(), 0.0))
 	if _hud and (_custom != "" or _tower):
-		_hud.text = "%s  ·  체크포인트 %d / %d  ·  낙하 %d" % [_fmt(maxf(_t, 0.0)), _reached.size(), _cps.size() - 1, _falls]
-		_sub.text = "최고 기록 %s  ·  떨어지면 마지막 체크포인트에서 다시 시작" % (_fmt(best) if best > 0.0 else "-")
+		_hud.text = Lang.t("%s  ·  체크포인트 %d / %d  ·  낙하 %d") % [_fmt(maxf(_t, 0.0)), _reached.size(), _cps.size() - 1, _falls]
+		_sub.text = Lang.t("최고 기록 %s  ·  떨어지면 마지막 체크포인트에서 다시 시작") % (_fmt(best) if best > 0.0 else "-")
 	elif _hud:
-		_hud.text = "%s  ·  %d / 5 %s  ·  낙하 %d" % [_fmt(maxf(_t, 0.0)), stage, STAGES[stage - 1], _falls]
-		_sub.text = "최고 기록 %s  ·  떨어지면 마지막 체크포인트에서 다시 시작" % (_fmt(best) if best > 0.0 else "-")
+		_hud.text = Lang.t("%s  ·  %d / 5 %s  ·  낙하 %d") % [_fmt(maxf(_t, 0.0)), stage, Lang.t(STAGES[stage - 1]), _falls]
+		_sub.text = Lang.t("최고 기록 %s  ·  떨어지면 마지막 체크포인트에서 다시 시작") % (_fmt(best) if best > 0.0 else "-")
 	if _toast_t > 0.0:
 		_toast_t -= _dt
 		_toast.modulate.a = clampf(_toast_t, 0.0, 1.0)
@@ -464,24 +464,24 @@ func _finish() -> void:
 	# coins: 30 for a finish, +50 the first time, +20 for beating your best (시계탑: 60 / +150 / +40, +100 once with no fall)
 	var reward := 30 + (50 if first else 0) + (20 if new_best and not first else 0)
 	var why := ""
-	var bonus_txt := ("  (첫 완주 +50)" if first else ("  (기록 경신 +20)" if new_best else ""))
+	var bonus_txt := Lang.t("  (첫 완주 +50)" if first else ("  (기록 경신 +20)" if new_best else ""))
 	if _tower:
 		reward = 60 + (150 if first else 0) + (40 if new_best and not first else 0)
-		bonus_txt = ("  (첫 완주 +150)" if first else ("  (기록 경신 +40)" if new_best else ""))
+		bonus_txt = Lang.t("  (첫 완주 +150)" if first else ("  (기록 경신 +40)" if new_best else ""))
 		if _falls == 0 and not bool(Profile._d.get("jump2_clean", false)):
 			Profile._d["jump2_clean"] = true; reward += 100; why = "한 번도 안 떨어지고 완주 +100"
 		Profile.save()
 	if _custom != "":
 		var cr := _custom_reward(first, new_best); reward = int(cr[0]); why = String(cr[1]); Profile.save()
-	Missions.record("미니게임 · 점프맵", ("시계탑" if _tower else "구름 계단") if _custom == "" else String(Workshop.get_item(_custom).get("name", "내 코스")), "완주 %s · 낙하 %d" % [_fmt(_t), _falls], true, "", reward)
+	Missions.record("미니게임 · 점프맵", ("시계탑" if _tower else "구름 계단") if _custom == "" else String(Workshop.get_item(_custom).get("name", "내 코스")), Lang.t("완주 %s · 낙하 %d") % [_fmt(_t), _falls], true, "", reward)
 	Sfx.play("reload")
 	var layer := CanvasLayer.new(); layer.layer = 40; add_child(layer)
 	var bg := ColorRect.new(); bg.color = Color(0.02, 0.03, 0.05, 0.72); bg.set_anchors_preset(Control.PRESET_FULL_RECT); layer.add_child(bg)
 	var v := VBoxContainer.new(); v.set_anchors_preset(Control.PRESET_CENTER); v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.position = Vector2(-260, -170); v.size = Vector2(520, 340); v.add_theme_constant_override("separation", 14); layer.add_child(v)
-	for row in [["완주!", 56, Color("ffd36b")], ["기록 %s%s" % [_fmt(_t), "  · 최고 기록!" if new_best else ""], 32, Color.WHITE],
-			["낙하 %d회 · 최고 %s" % [_falls, _fmt(minf(_t, best) if best > 0.0 else _t)], 24, Color(1, 1, 1, 0.7)],
-			["획득 코인 ◆%d%s" % [reward, "" if _custom != "" else bonus_txt], 28, Color("ffd36b")],
+	for row in [["완주!", 56, Color("ffd36b")], [Lang.t("기록 %s%s") % [_fmt(_t), Lang.t("  · 최고 기록!") if new_best else ""], 32, Color.WHITE],
+			[Lang.t("낙하 %d회 · 최고 %s") % [_falls, _fmt(minf(_t, best) if best > 0.0 else _t)], 24, Color(1, 1, 1, 0.7)],
+			[Lang.t("획득 코인 ◆%d%s") % [reward, "" if _custom != "" else bonus_txt], 28, Color("ffd36b")],
 			[why, 18, Color(1, 1, 1, 0.6)]]:
 		var l := Label.new(); l.text = row[0]; l.add_theme_font_size_override("font_size", row[1]); l.add_theme_color_override("font_color", row[2])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)

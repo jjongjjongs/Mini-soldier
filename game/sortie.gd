@@ -128,7 +128,7 @@ func _ready() -> void:
 	back.pressed.connect(func() -> void: Sfx.play("ui"); queue_free())
 	add_child(back)
 	var eyebrow := _label("SOLO · 출격 준비", 13, ACCENT); eyebrow.position = Vector2(158, 14); add_child(eyebrow)
-	var tl := _label(title, 28, FG); tl.position = Vector2(156, 30); add_child(tl)
+	var tl := _label(Lang.t(title), 28, FG); tl.position = Vector2(156, 30); add_child(tl)
 	var tabs := HBoxContainer.new(); tabs.add_theme_constant_override("separation", 6)
 	var tab_w := 0.0
 	for m in MODES:
@@ -147,7 +147,7 @@ func _ready() -> void:
 	tabs.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	add_child(tabs)
 	tab_w = tabs.get_combined_minimum_size().x
-	var sl := _label(subtitle, 16, MUTED); sl.position = Vector2(166 + tl.get_minimum_size().x, 42)
+	var sl := _label(Lang.t(subtitle), 16, MUTED); sl.position = Vector2(166 + tl.get_minimum_size().x, 42)
 	sl.visible = 166 + tl.get_minimum_size().x + sl.get_minimum_size().x + 20 < vs.x - 28 - tab_w
 	add_child(sl)
 
@@ -214,8 +214,8 @@ static func custom_maps(k: String) -> Array:
 	for it in Workshop.items("map"):
 		var d: Dictionary = it["data"]
 		if not MapCustom.modes(d).get(key, false): continue
-		out.append({"id": it["id"], "name": it["name"], "en": "제작 맵", "size": "%d×%dm · 내 맵" % [MapGround.dims(d).x, MapGround.dims(d).y],
-			"tag": " · ".join(MapCustom.mode_names(d) + ([Controls.rule_name(String(d.get("rule", "")))] if k not in ["minigame", "survival"] and String(d.get("rule", "")) in ["sniper", "melee"] else [])), "ready": true, "ground": Color("3a3b3d"), "rects": MapCustom.card_rects(d)})
+		out.append({"id": it["id"], "name": it["name"], "en": "제작 맵", "size": Lang.t("%d×%dm · 내 맵") % [MapGround.dims(d).x, MapGround.dims(d).y],
+			"tag": " · ".join((MapCustom.mode_names(d) + ([Controls.rule_name(String(d.get("rule", "")))] if k not in ["minigame", "survival"] and String(d.get("rule", "")) in ["sniper", "melee"] else [])).map(func(x): return Lang.t(String(x)))), "ready": true, "ground": Color("3a3b3d"), "rects": MapCustom.card_rects(d)})
 	return out
 
 ## the same map card the sortie screen shows (for the multiplayer room): `on_pick` gets the map id
@@ -236,24 +236,24 @@ func _map_ready(id: String) -> bool:
 static func record_txt(k: String, map_id := "") -> String:
 	match k:
 		"survival":
-			return ("최고 웨이브 %d · 처치 %d" % [Controls.best_wave, Controls.best_kills]) if Controls.best_wave > 0 else ""
+			return (Lang.t("최고 웨이브 %d · 처치 %d") % [Controls.best_wave, Controls.best_kills]) if Controls.best_wave > 0 else ""
 		"dm":
 			var n := int(Profile.stat("m_데스매치"))
-			return ("%d판 · 1위 %d" % [n, int(Profile.stat("w_데스매치"))]) if n > 0 else ""
+			return (Lang.t("%d판 · 1위 %d") % [n, int(Profile.stat("w_데스매치"))]) if n > 0 else ""
 		"team":
 			var n2 := int(Profile.stat("m_팀 데스매치")); var w2 := int(Profile.stat("w_팀 데스매치"))
-			return ("승 %d · 패 %d" % [w2, n2 - w2]) if n2 > 0 else ""
+			return (Lang.t("승 %d · 패 %d") % [w2, n2 - w2]) if n2 > 0 else ""
 		"bomb":
 			var d := int(Profile.stat("defuse")); var p := int(Profile.stat("plant"))
-			return ("해체 %d · 설치 %d" % [d, p]) if d + p > 0 else ""
+			return (Lang.t("해체 %d · 설치 %d") % [d, p]) if d + p > 0 else ""
 		"training":
 			var t := int(Profile.stat("target"))
-			return ("표적 %d개 맞힘" % t) if t > 0 else ""
+			return (Lang.t("표적 %d개 맞힘") % t) if t > 0 else ""
 		"minigame":
 			Profile.stat("matches")                        # (loads the profile)
 			var key := "best_jump2" if map_id == "jump2" else ("best_jump1" if map_id in ["", "jump1"] else "best_jump_" + map_id)
 			var b := float(Profile._d.get(key, 0.0))
-			return ("최고 %d:%04.1f" % [int(b) / 60, fmod(b, 60.0)]) if b > 0.0 else ""
+			return (Lang.t("최고 %d:%04.1f") % [int(b) / 60, fmod(b, 60.0)]) if b > 0.0 else ""
 	return ""
 
 ## a map thumbnail drawn from its plan, any size
@@ -278,8 +278,8 @@ static func build_map_col(p: Control, w: float, h: float, maps: Array, sel: Stri
 	var cur: Dictionary = maps[0] if not maps.is_empty() else {}
 	for m in maps:
 		if m["id"] == sel: cur = m
-	var hl := _slabel("맵", 18, FG); hl.position = Vector2(18, 12); p.add_child(hl)
-	var hc := _slabel("%d개" % maps.size(), 12, MUTED); hc.position = Vector2(44, 17); p.add_child(hc)
+	var hl := _slabel(Lang.t("맵"), 18, FG); hl.position = Vector2(18, 12); p.add_child(hl)
+	var hc := _slabel(Lang.t("%d개") % maps.size(), 12, MUTED); hc.position = Vector2(26 + hl.get_minimum_size().x, 17); p.add_child(hc)
 	if cur.is_empty(): return
 	var hero_h := clampf(h * 0.32, 150.0, 200.0)
 	var hero := Panel.new(); hero.position = Vector2(18, 44); hero.size = Vector2(w - 36, hero_h); hero.clip_contents = true
@@ -290,7 +290,7 @@ static func build_map_col(p: Control, w: float, h: float, maps: Array, sel: Stri
 	gt.gradient = g; gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(0, 1); gt.width = 8; gt.height = 64
 	gr.texture = gt; gr.stretch_mode = TextureRect.STRETCH_SCALE; gr.position = Vector2(2, hero_h - 90); gr.size = Vector2(w - 40, 88)
 	gr.mouse_filter = Control.MOUSE_FILTER_IGNORE; hero.add_child(gr)
-	var nm := _slabel(String(cur["name"]), 24, FG); nm.position = Vector2(16, hero_h - 64); hero.add_child(nm)
+	var nm := _slabel(Lang.t(String(cur["name"])), 24, FG); nm.position = Vector2(16, hero_h - 64); hero.add_child(nm)
 	var sz := _slabel(String(cur["size"]), 13, SOFT); sz.position = Vector2(26 + nm.get_minimum_size().x, hero_h - 54); hero.add_child(sz)
 	var tg := _slabel(String(cur["tag"]), 13, Color(0.8, 0.84, 0.88)); tg.position = Vector2(16, hero_h - 30); hero.add_child(tg)
 	if badge != "":
@@ -414,7 +414,7 @@ func _refresh() -> void:
 		_mid.add_child(diff_grid(Controls.bot_diff, true, func(d: String) -> void: Controls.bot_diff = d; _refresh()))
 		_mid.add_child(sec("AI 대원", "쓰러지면 살려주고 같이 싸워요 · 좀비도 그만큼 늘어요"))
 		var ms := []
-		for n in 6: ms.append(["없음" if n == 0 else "%d명" % n])
+		for n in 6: ms.append(["없음" if n == 0 else Lang.t("%d명") % n])
 		_mid.add_child(chips(ms, Controls.ai_mates, func(i: int) -> void: Controls.ai_mates = i; _refresh(), true, 44))
 		var ad: Dictionary = Difficulty.L[Controls.ai_diff]
 		_mid.add_child(sec("AI 난이도", String(ad["short"]).split(" · ")[0] if Controls.ai_mates > 0 else "AI 대원을 넣으면 고를 수 있어요"))
@@ -424,9 +424,9 @@ func _refresh() -> void:
 		var wm2: int = Controls.wave_mode
 		_mid.add_child(sec("보상", "끝까지 버티기" if wm2 == 0 else "중간에 쓰러지면 완주 보너스 없음"))
 		if wm2 == 0:
-			_mid.add_child(kv("1–15 웨이브", "최대 ◆%d · 16부터 +40↑" % Controls.wave_reward(15, 15, 9999, true)))
+			_mid.add_child(kv("1–15 웨이브", Lang.t("최대 ◆%d · 16부터 +40↑") % Controls.wave_reward(15, 15, 9999, true)))
 		else:
-			_mid.add_child(kv("클리어 +12 · 처치 +1 · 완주 +%d" % int(Controls.WAVE_CLEAR_BONUS[wm2]), "◆%d" % Controls.wave_reward(wm2, wm2, 9999, true), GOLD))
+			_mid.add_child(kv(Lang.t("클리어 +12 · 처치 +1 · 완주 +%d") % int(Controls.WAVE_CLEAR_BONUS[wm2]), "◆%d" % Controls.wave_reward(wm2, wm2, 9999, true), GOLD))
 	elif kind in ["dm", "team", "bomb"]:
 		_mid.add_child(sec("봇 난이도"))
 		_mid.add_child(diff_grid(Controls.bot_diff, false, func(d: String) -> void: Controls.bot_diff = d; _refresh()))
@@ -434,7 +434,7 @@ func _refresh() -> void:
 		var opts := [6, 8, 10, 12] if kind == "dm" else [3, 4, 5, 6]
 		var cur: int = Controls.dm_count if kind == "dm" else Controls.team_size
 		var items := []
-		for n in opts: items.append([("%d명" % n) if kind == "dm" else ("%d vs %d" % [n, n])])
+		for n in opts: items.append([(Lang.t("%d명") % n) if kind == "dm" else ("%d vs %d" % [n, n])])
 		_mid.add_child(chips(items, opts.find(cur), func(i: int) -> void:
 			if kind == "dm": Controls.dm_count = opts[i]
 			else: Controls.team_size = opts[i]
@@ -443,7 +443,7 @@ func _refresh() -> void:
 		var sm := MapMemory.summary(Controls.sel_map)
 		var lr := HBoxContainer.new(); lr.add_theme_constant_override("separation", 8)
 		var tb := Button.new(); tb.focus_mode = Control.FOCUS_NONE; tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tb.custom_minimum_size = Vector2(0, 40)
-		tb.text = ("봇 학습 켜짐 · %d판 기억" % sm[0]) if Controls.bot_learn else "봇 학습 꺼짐"
+		tb.text = (Lang.t("봇 학습 켜짐 · %d판 기억") % sm[0]) if Controls.bot_learn else "봇 학습 꺼짐"
 		if Controls.bot_learn and sm[0] > 0 and Controls.bot_diff == "rook": tb.text = "봇 학습 · 신병은 안 씀"
 		tb.add_theme_font_size_override("font_size", 14); tb.add_theme_color_override("font_color", FG)
 		for k in ["normal", "hover", "pressed"]: tb.add_theme_stylebox_override(k, _sb(SEL_BG if Controls.bot_learn else CARD, ACCENT if Controls.bot_learn else LINE2, 2 if Controls.bot_learn else 1, 10))
@@ -457,7 +457,7 @@ func _refresh() -> void:
 		lr.add_child(wb)
 		_mid.add_child(lr)
 		var cd := Difficulty.cur()
-		_mid.add_child(kv("반응 속도", "%.2f초" % cd["react"]))
+		_mid.add_child(kv("반응 속도", Lang.t("%.2f초") % cd["react"]))
 		_mid.add_child(kv("명중 퍼짐", "%.1f°" % cd["spread"]))
 		_mid.add_child(kv("봇 화력", "%d%%" % roundi(cd["dmg"] * 100.0)))
 		_mid.add_child(kv("수류탄·칼", String(cd["tactics_txt"])))
@@ -481,12 +481,12 @@ func _refresh() -> void:
 	# right: loadout (minigame: my records instead - no weapons there)
 	for c in _right.get_children(): c.queue_free()
 	var pr := "" if surv or kind in ["training", "minigame"] else MapCustom.rule_of(Controls.sel_map)    # 저격전 / 칼전 map
-	var rn := Controls.rule_name(pr)
+	var rn := Lang.t(Controls.rule_name(pr))
 	if kind == "minigame":
 		_right.add_child(sec("내 기록"))
 		for m in _maps():
 			var r := record_txt("minigame", String(m["id"]))
-			_right.add_child(kv(String(m["name"]), r.substr(3) if r != "" else "—", GOLD if r != "" else MUTED))
+			_right.add_child(kv(String(m["name"]), r.substr(r.find(" ") + 1) if r != "" else "—", GOLD if r != "" else MUTED))
 		var nt := _slabel("미니게임은 총 없이 달리고 점프만 해요", 12, MUTED); _right.add_child(nt)
 	else:
 		_right.add_child(sec("장비", "지금 들고 나가는 것"))
@@ -496,24 +496,25 @@ func _refresh() -> void:
 			var sub := ""
 			var off := pr != "" and (i == 3 or (pr == "sniper" and i == 1) or (pr == "melee" and i < 2))
 			if off:
-				nm = "사용 불가"; sub = "%s 맵" % rn
+				nm = "사용 불가"; sub = Lang.t("%s 맵") % rn
 			elif pr == "sniper" and i == 0:
-				nm = Weapons.get_w("sniper")["name"]; sub = "%s 맵 · 고정" % rn
+				nm = Weapons.get_w("sniper")["name"]; sub = Lang.t("%s 맵 · 고정") % rn
 			elif i == 2 and pr != "" and not (Controls.loadout[2] in Weapons.ORDER_MELEE):
-				nm = Weapons.get_w("knife")["name"]; sub = "%s 맵" % rn
+				nm = Weapons.get_w("knife")["name"]; sub = Lang.t("%s 맵") % rn
 			elif i == 3:
 				var nk := Controls.nade_kind()
-				nm = "%s ×%d" % [Grenade.kind_name(nk), Controls.NADE_MAX]; sub = "반경 4m" if nk == "frag" else ("대전 투척" if nk in Grenade.PVP_ONLY else "좀비 투척")
+				nm = "%s ×%d" % [Lang.t(Grenade.kind_name(nk)), Controls.NADE_MAX]; sub = "반경 4m" if nk == "frag" else ("대전 투척" if nk in Grenade.PVP_ONLY else "좀비 투척")
 			else:
 				var w := Weapons.get_w(Controls.loadout[i])
 				nm = w["name"]
-				sub = "뒤에서 한 방" if w.get("melee", false) else "%s · %d발" % [w["cls"], w["mag"]]
+				sub = "뒤에서 한 방" if w.get("melee", false) else Lang.t("%s · %d발") % [Lang.t(String(w["cls"])), w["mag"]]
 			var row := Panel.new(); row.custom_minimum_size = Vector2(0, 46)
 			row.add_theme_stylebox_override("panel", _sb(CARD, LINE2, 1, 10))
-			var k := _label(names[i], 12, MUTED); k.position = Vector2(12, 14); row.add_child(k)
-			var v1 := _label(nm, 17, MUTED if off else FG); v1.position = Vector2(64, 11); row.add_child(v1)
+			var k := _label(Lang.t(names[i]), 12, MUTED); k.position = Vector2(12, 14); row.add_child(k)
+			var vx := maxf(64.0, 20.0 + k.get_minimum_size().x)     # (longer slot names in English)
+			var v1 := _label(Lang.t(String(nm)), 17, MUTED if off else FG); v1.position = Vector2(vx, 11); row.add_child(v1)
 			var v2 := _label(sub, 11, ACCENT if pr != "" and (off or (pr == "sniper" and i == 0)) else MUTED)
-			v2.position = Vector2(74 + v1.get_minimum_size().x, 16); row.add_child(v2)
+			v2.position = Vector2(vx + 10 + v1.get_minimum_size().x, 16); row.add_child(v2)
 			_right.add_child(row)
 		var chg := Button.new(); chg.text = "장비 변경 ›"; chg.focus_mode = Control.FOCUS_NONE; chg.custom_minimum_size = Vector2(0, 42)
 		chg.add_theme_font_size_override("font_size", 16); chg.add_theme_color_override("font_color", Color(1.0, 0.6, 0.3))
@@ -533,8 +534,8 @@ func _refresh() -> void:
 	var mname := ""
 	for m in _maps():
 		if m["id"] == Controls.sel_map: mname = m["name"]
-	var who := ("혼자 · %s" % ("직접 만든 코스" if MapCustom.def_of(Controls.sel_map).size() > 0 else ("6 구간" if Controls.sel_map == "jump2" else "5 스테이지"))) if kind == "minigame" else "혼자 · 기록 측정" if kind == "training" else (("무한 웨이브" if Controls.wave_mode == 0 else "%d 웨이브" % Controls.wave_mode) + (" · AI %d명(%s)" % [Controls.ai_mates, Difficulty.L[Controls.ai_diff]["name"]] if Controls.ai_mates > 0 else "")) if surv else ("%d vs %d" % [Controls.team_size, Controls.team_size] if kind == "team" else ("%d vs %d · 7승" % [Controls.team_size, Controls.team_size] if kind == "bomb" else "개인전 %d명" % Controls.dm_count))
-	_summary.text = ("%s · %s" % [mname, who]) if kind in ["training", "minigame"] else ("%s · %s · %s" % [mname, Difficulty.cur()["name"], who]) + (" · %s" % rn if pr != "" else "")
+	var who := (Lang.t("혼자 · %s") % Lang.t("직접 만든 코스" if MapCustom.def_of(Controls.sel_map).size() > 0 else ("6 구간" if Controls.sel_map == "jump2" else "5 스테이지"))) if kind == "minigame" else Lang.t("혼자 · 기록 측정") if kind == "training" else ((Lang.t("무한 웨이브") if Controls.wave_mode == 0 else Lang.t("%d 웨이브") % Controls.wave_mode) + (Lang.t(" · AI %d명(%s)") % [Controls.ai_mates, Lang.t(String(Difficulty.L[Controls.ai_diff]["name"]))] if Controls.ai_mates > 0 else "")) if surv else ("%d vs %d" % [Controls.team_size, Controls.team_size] if kind == "team" else (Lang.t("%d vs %d · 7승") % [Controls.team_size, Controls.team_size] if kind == "bomb" else Lang.t("개인전 %d명") % Controls.dm_count))
+	_summary.text = ("%s · %s" % [Lang.t(mname), who]) if kind in ["training", "minigame"] else ("%s · %s · %s" % [Lang.t(mname), Lang.t(String(Difficulty.cur()["name"])), who]) + (" · %s" % rn if pr != "" else "")
 
 const GOLD := Color("ffd166")
 
@@ -563,7 +564,7 @@ func _map_card(m: Dictionary) -> Button:
 	var sz := _label(m["size"], 12 if String(m["size"]).length() <= 12 else 11, MUTED); sz.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	sz.custom_minimum_size = Vector2(120, 0); b.add_child(sz); sz.position = Vector2(110, 102)
 	# tag line: wraps to a second line inside the card (it used to run past the card's edge)
-	var tg := _label(_wrap_dots(String(m["tag"]), 12, 216.0), 12, SOFT if ready else MUTED)
+	var tg := _label(_wrap_dots(Lang.t(String(m["tag"])), 12, 216.0), 12, SOFT if ready else MUTED)
 	b.add_child(tg); tg.position = Vector2(12, 121)
 	var mid: String = m["id"]
 	b.disabled = not ready

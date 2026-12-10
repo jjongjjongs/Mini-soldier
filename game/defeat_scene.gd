@@ -58,7 +58,7 @@ func _ui() -> void:
 	_title.add_theme_color_override("font_color", Color(0.95, 0.22, 0.18))
 	_title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85)); _title.add_theme_constant_override("outline_size", 14)
 	_sub = Label.new()
-	_sub.text = "웨이브 %d에서 쓰러졌다  ·  처치 %d" % [Controls.wave, Controls.kills]
+	_sub.text = Lang.t("웨이브 %d에서 쓰러졌다  ·  처치 %d") % [Controls.wave, Controls.kills]
 	_sub.add_theme_font_size_override("font_size", 34)
 	_sub.add_theme_color_override("font_color", Color(0.92, 0.86, 0.82))
 	_sub.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8)); _sub.add_theme_constant_override("outline_size", 8)

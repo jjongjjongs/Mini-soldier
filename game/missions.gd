@@ -76,6 +76,9 @@ static func add(id: String, n := 1) -> void:
 
 static func today() -> Array:
 	_load()
+	for m in _data["list"]:      # the text in the current language (the saved one is the day's draw)
+		for t in TEMPLATES:
+			if t["id"] == m["id"]: m["text"] = Lang.t(String(t["text"])) % int(m["goal"])
 	return _data["list"]
 
 static func coins() -> int:

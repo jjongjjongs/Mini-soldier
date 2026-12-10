@@ -80,7 +80,7 @@ func _fail(code: int) -> void:
 	_done = true; _latest = 0; _has = false; _url = ""
 	if _dialog.visible:
 		_title.text = "확인 실패"
-		_body.text = "네트워크를 확인하고 다시 시도해 주세요. (%d)" % code
+		_body.text = Lang.t("네트워크를 확인하고 다시 시도해 주세요. (%d)") % code
 		_getbtn.visible = false
 	checked.emit(false, 0)
 
@@ -113,13 +113,13 @@ func _render() -> void:
 	_bar.visible = false
 	_permbtn.visible = false
 	if _has:
-		_title.text = "새 버전 v%d 있음" % _latest
-		_body.text = "현재 v%d → 최신 v%d\n지금 업데이트를 누르면 앱 안에서 받아 바로 설치합니다." % [inst, _latest]
+		_title.text = Lang.t("새 버전 v%d 있음") % _latest
+		_body.text = Lang.t("현재 v%d → 최신 v%d\n지금 업데이트를 누르면 앱 안에서 받아 바로 설치합니다.") % [inst, _latest]
 		_getbtn.text = "지금 업데이트"
 		_getbtn.visible = _url != ""
 	else:
 		_title.text = "최신 버전"
-		_body.text = "현재 v%d 가 최신입니다." % inst
+		_body.text = Lang.t("현재 v%d 가 최신입니다.") % inst
 		_getbtn.visible = false
 
 # ---- download + install ----
@@ -137,11 +137,11 @@ func _on_get() -> void:
 	var err := _dl.request(_url, PackedStringArray(["User-Agent: RebornGame"]))
 	if err != OK:
 		_title.text = "다운로드 실패"
-		_body.text = "다시 시도해 주세요. (%d)" % err
+		_body.text = Lang.t("다시 시도해 주세요. (%d)") % err
 		return
 	_downloading = true
 	_title.text = "다운로드 중…"
-	_body.text = "v%d 받는 중" % _latest
+	_body.text = Lang.t("v%d 받는 중") % _latest
 	_bar.value = 0.0
 	_bar.visible = true
 	_getbtn.visible = false
@@ -152,13 +152,13 @@ func _process(_dt: float) -> void:
 		var got := _dl.get_downloaded_bytes()
 		if total > 0:
 			_bar.value = 100.0 * float(got) / float(total)
-			_body.text = "v%d 받는 중  %.1f / %.1f MB" % [_latest, got / 1048576.0, total / 1048576.0]
+			_body.text = Lang.t("v%d 받는 중  %.1f / %.1f MB") % [_latest, got / 1048576.0, total / 1048576.0]
 
 func _on_downloaded(result: int, code: int, _h: PackedStringArray, _b: PackedByteArray) -> void:
 	_downloading = false
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		_title.text = "다운로드 실패"
-		_body.text = "네트워크를 확인하고 다시 시도해 주세요. (%d/%d)" % [result, code]
+		_body.text = Lang.t("네트워크를 확인하고 다시 시도해 주세요. (%d/%d)") % [result, code]
 		_bar.visible = false
 		_getbtn.text = "다시 받기"
 		_getbtn.visible = true
@@ -176,13 +176,13 @@ func _install() -> void:
 		_title.text = "설치 권한 필요"
 		_body.text = "‘이 출처의 앱 설치 허용’을 켠 뒤 돌아와서 [설치]를 눌러 주세요."
 		_permbtn.visible = true
-		_getbtn.text = "설치"
+		_getbtn.text = "Install" if Lang.code == "en" else "설치"     # ("설치" alone is the bomb "Plant" in en.json)
 		_getbtn.visible = true
 		return
 	var res: String = p.install_apk(ProjectSettings.globalize_path(APK_PATH))
 	if res != "":
 		_title.text = "설치 실패"
-		_body.text = "사유: %s" % res
+		_body.text = Lang.t("사유: %s") % res
 		_getbtn.text = "설치 다시 시도"
 		_getbtn.visible = true
 	else:

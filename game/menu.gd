@@ -16,7 +16,7 @@ func _on_update_checked(has_update: bool, latest: int) -> void:
 	if _upd_btn == null:
 		return
 	if has_update:
-		_upd_btn.text = "● 업데이트 v%d" % latest
+		_upd_btn.text = Lang.t("● 업데이트 v%d") % latest
 		_upd_btn.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))
 	else:
 		_upd_btn.text = "⟳ 최신"
@@ -148,7 +148,7 @@ func _cards() -> void:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 4); p.add_child(v)
 	var h := HBoxContainer.new()
 	var t := _label("오늘의 임무", 15, ACCENT, false); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(t)
-	h.add_child(_label("%d / %d 완료" % [done, ms.size()], 14, MUTED, false)); v.add_child(h)
+	h.add_child(_label(Lang.t("%d / %d 완료") % [done, ms.size()], 14, MUTED, false)); v.add_child(h)
 	for x in ms:
 		var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 8)
 		var nm := _label(("✓ " if x["done"] else "") + String(x["text"]), 17, Color(0.45, 0.85, 0.6) if x["done"] else FG, false)
@@ -166,11 +166,11 @@ func _cards() -> void:
 	var v2 := VBoxContainer.new(); v2.add_theme_constant_override("separation", 2); p2.add_child(v2)
 	var h2 := HBoxContainer.new()
 	var t2 := _label("최근 기록", 15, ACCENT, false); t2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h2.add_child(t2)
-	h2.add_child(_label("최고 웨이브 %d · 처치 %d" % [Controls.best_wave, Controls.best_kills], 14, MUTED, false)); v2.add_child(h2)
+	h2.add_child(_label(Lang.t("최고 웨이브 %d · 처치 %d") % [Controls.best_wave, Controls.best_kills], 14, MUTED, false)); v2.add_child(h2)
 	if last.is_empty():
 		v2.add_child(_label("아직 기록이 없습니다 — 첫 판을 시작해 보세요", 17, MUTED, false))
 	else:
-		v2.add_child(_label("%s · %s" % [last["mode"], last["map"]], 18, FG, false))
+		v2.add_child(_label("%s · %s" % [Lang.t(String(last["mode"])), Lang.t(String(last["map"]))], 18, FG, false))
 		v2.add_child(_label(String(last["result"]), 15, MUTED, false))
 
 func _card_panel() -> PanelContainer:

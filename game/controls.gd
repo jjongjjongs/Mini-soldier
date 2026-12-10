@@ -157,6 +157,7 @@ var look_sens: float = 1.0      # 0.4 .. 2.0 multiplier
 var view_fp := false            # 1인칭 (true) / 3인칭 (false), chosen on the sortie screen
 var scope_sens: float = 0.5     # 0.2 .. 1.5 extra multiplier while looking through a scope
 var left_handed: bool = false
+var lang := "ko"                # "ko" / "en" (settings; see lang.gd)
 var hud_layout: Dictionary = {}
 # default button layout (fractions of the screen + size scale), taken from the
 # arrangement the player settled on (다운타운 screenshots)
@@ -250,8 +251,8 @@ func end_run(win: bool) -> void:
 	Missions.add("match"); Missions.add("wave", wave)
 	if win: Missions.add("win")
 	var cleared := wave if win else maxi(0, wave - 1)
-	var mtxt := "무한" if wave_mode == 0 else "%d웨이브" % wave_mode
-	Missions.record("웨이브 서바이벌", SortieScreen.map_name(sel_map), "%s · %s · 웨이브 %d · 처치 %d" % [mtxt, "클리어" if win else "전멸", wave, kills], win, "클리어" if win else "전멸",
+	var mtxt := "무한" if wave_mode == 0 else Lang.t("%d웨이브") % wave_mode
+	Missions.record("웨이브 서바이벌", SortieScreen.map_name(sel_map), Lang.t("%s · %s · 웨이브 %d · 처치 %d") % [mtxt, "클리어" if win else "전멸", wave, kills], win, "클리어" if win else "전멸",
 		wave_reward(wave_mode, cleared, kills, win))
 	if wave > best_wave:
 		best_wave = wave; new_best = true
@@ -298,6 +299,7 @@ func _load_best() -> void:
 		look_sens = clampf(float(data.get("look_sens", 1.0)), 0.4, 2.0)
 		scope_sens = clampf(float(data.get("scope_sens", 0.5)), 0.2, 1.5)
 		view_fp = bool(data.get("view_fp", false))
+		lang = str(data.get("lang", "ko"))
 		left_handed = bool(data.get("left_handed", false))
 		var lo = data.get("loadout", [])
 		if typeof(lo) == TYPE_ARRAY and lo.size() == 3:
@@ -337,7 +339,7 @@ func _save_best() -> void:
 	f.store_string(JSON.stringify({
 		"best_wave": best_wave, "best_kills": best_kills, "best_time": best_time,
 		"sfx_on": sfx_on, "vibrate_on": vibrate_on, "sniper_hold": sniper_hold,
-		"look_sens": look_sens, "scope_sens": scope_sens, "view_fp": view_fp, "left_handed": left_handed,
+		"look_sens": look_sens, "scope_sens": scope_sens, "view_fp": view_fp, "left_handed": left_handed, "lang": lang,
 		"hud_layout": hud_layout, "loadout": (_pvp_loadout if zmode and _pvp_loadout.size() == 3 else (_rule_saved if _rule_saved.size() == 3 else loadout)),
 		"zloadout": (loadout if zmode else zloadout), "znade": znade, "pnade": pnade,
 		"bot_diff": bot_diff, "bot_learn": bot_learn, "ai_mates": ai_mates, "ai_diff": ai_diff, "sel_map": sel_map, "layout_v": 2, "team_size": team_size, "dm_count": dm_count, "wave_mode": wave_mode,

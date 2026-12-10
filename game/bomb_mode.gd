@@ -97,9 +97,9 @@ func _ready() -> void:
 		else: player.frozen = true                                     # until the host's first round starts
 		return
 	for i in Controls.team_size - 1:          # team size picked on the sortie screen (3..6)
-		_make_bot(RED, "아군 %d" % (i + 1), Color(0.86, 0.40, 0.33))
+		_make_bot(RED, Lang.t("아군 %d") % (i + 1), Color(0.86, 0.40, 0.33))
 	for i in Controls.team_size:
-		_make_bot(BLUE, "적군 %d" % (i + 1), Color(0.33, 0.55, 0.88))
+		_make_bot(BLUE, Lang.t("적군 %d") % (i + 1), Color(0.33, 0.55, 0.88))
 	await get_tree().physics_frame
 	_start_round()
 
@@ -137,18 +137,18 @@ func net_event(kind: String, a: Array) -> void:
 			var sp: Dictionary = a[2]
 			if sp.has(Net.me()): player.respawn_at(sp[Net.me()])
 			player.invuln_t = 0.0; player.frozen = true; player.visible = true
-			_show_banner("라운드 %d · %s" % [round_no, "공격" if att_team == player.team else "수비"], PREP)
+			_show_banner(Lang.t("라운드 %d · %s") % [round_no, Lang.t("공격" if att_team == player.team else "수비")], PREP)
 		"live":
 			state = "live"; t = ROUND_TIME; player.frozen = false
 		"rend":
 			state = "end"; t = END_DELAY; score = [int(a[2]), int(a[3])]
 			Controls.act_label = ""; Controls.act_progress = 0.0
-			_show_banner("%s 승리 — %s" % ["레드" if int(a[0]) == RED else "블루", String(a[1])], END_DELAY); Sfx.play("ui")
+			_show_banner(Lang.t("%s 승리 — %s") % [Lang.t("레드" if int(a[0]) == RED else "블루"), Lang.t(String(a[1]))], END_DELAY); Sfx.play("ui")
 		"swap": _show_banner("공수 교대!", 2.0)
 		"plant":
 			bomb_state = "planted"; bomb_t = FUSE; bomb_pos = a[1]; _bomb_skin = String(a[2])
 			if int(a[3]) == Net.me(): Missions.add("plant")
-			_place_bomb(true); _show_banner("폭탄 설치됨 — %s 사이트" % String(a[0]), 2.5)
+			_place_bomb(true); _show_banner(Lang.t("폭탄 설치됨 — %s 사이트") % String(a[0]), 2.5)
 			Sfx.play_at("armed", bomb_pos + Vector3(0, 0.3, 0)); _beep_t = 0.6
 		"defused":
 			if int(a[0]) == Net.me(): Missions.add("defuse")
@@ -213,7 +213,7 @@ func _start_round() -> void:
 	plan_site = "A" if randf() < 0.5 else "B"
 	_assign_objectives()
 	var role := "공격" if att_team == player.team else "수비"
-	_show_banner("라운드 %d · %s" % [round_no, role], PREP)
+	_show_banner(Lang.t("라운드 %d · %s") % [round_no, Lang.t(role)], PREP)
 	if _net:                                         # every phone puts its own soldier on its side's spawn
 		var sp := {}
 		var ka := 0; var kd := 0
@@ -237,7 +237,7 @@ func _end_round(winner: int, why: String) -> void:
 	for b in bots: b.busy = false
 	Controls.act_label = ""; Controls.act_progress = 0.0
 	var who := "레드" if winner == RED else "블루"
-	_show_banner("%s 승리 — %s" % [who, why], END_DELAY)
+	_show_banner(Lang.t("%s 승리 — %s") % [Lang.t(who), Lang.t(why)], END_DELAY)
 	Sfx.play("ui")
 	_bcast("rend", [winner, why, score[0], score[1]])
 
@@ -396,7 +396,7 @@ func _plant(site: String) -> void:
 	if _net: _bcast("plant", [site, bomb_pos, _bomb_skin, _net.key_of(carrier)])
 	if carrier is BotPlayer: carrier.busy = false
 	_place_bomb(true)
-	_show_banner("폭탄 설치됨 — %s 사이트" % site, 2.5)
+	_show_banner(Lang.t("폭탄 설치됨 — %s 사이트") % site, 2.5)
 	Sfx.play_at("armed", bomb_pos + Vector3(0, 0.3, 0))
 	_beep_t = 0.6
 	_assign_objectives()
@@ -573,7 +573,7 @@ func _build_bomb() -> void:
 	_bomb_screen.set_meta("col", Profile.bomb_screen_col("bomb_base"))
 	_bomb_light = OmniLight3D.new(); _bomb_light.light_color = Color(1, 0.2, 0.1); _bomb_light.light_energy = 3.0
 	_bomb_light.omni_range = 4.0; _bomb_light.position.y = 0.5; _bomb_vis.add_child(_bomb_light)
-	_bomb_tag = Label3D.new(); _bomb_tag.text = "폭탄"; _bomb_tag.font_size = 28; _bomb_tag.pixel_size = 0.0012
+	_bomb_tag = Label3D.new(); _bomb_tag.text = Lang.t("폭탄"); _bomb_tag.font_size = 28; _bomb_tag.pixel_size = 0.0012
 	_bomb_tag.fixed_size = true
 	_bomb_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _bomb_tag.no_depth_test = true
 	_bomb_tag.modulate = Color(1.0, 0.45, 0.3); _bomb_tag.position.y = 1.0
@@ -589,7 +589,7 @@ func _place_bomb(planted: bool) -> void:
 	_bomb_vis.visible = true
 	_set_bomb_model(_bomb_skin if planted else "bomb_base")
 	_bomb_tag.visible = true
-	_bomb_tag.text = "설치된 폭탄" if planted else "폭탄"
+	_bomb_tag.text = Lang.t("설치된 폭탄" if planted else "폭탄")
 	_bomb_light.visible = planted
 
 # ---------------------------------------------------------------- camera (spectate when dead)
@@ -620,9 +620,9 @@ func _show_banner(txt: String, dur: float) -> void:
 	_banner.text = txt; _banner.visible = true; _banner_t = dur
 
 func _hud(dt: float) -> void:
-	_score_lbl.text = "레드 %d  :  %d 블루" % [score[RED], score[BLUE]]
+	_score_lbl.text = Lang.t("레드 %d  :  %d 블루") % [score[RED], score[BLUE]]
 	if bomb_state == "planted" and state == "live":
-		_time_lbl.text = "폭탄 %d" % ceili(maxf(bomb_t, 0.0))
+		_time_lbl.text = Lang.t("폭탄 %d") % ceili(maxf(bomb_t, 0.0))
 		_time_lbl.add_theme_color_override("font_color", Color(1.0, 0.35, 0.3))
 	else:
 		var s := maxf(t, 0.0) if state == "live" else (ROUND_TIME if state == "prep" else 0.0)
@@ -635,12 +635,12 @@ func _hud(dt: float) -> void:
 	_alive_lbl.text = pips
 	var role := "공격" if att_team == player.team else "수비"
 	if bomb_state == "carried" and att_team == player.team and player.alive:
-		_carry_lbl.text = "%s · 폭탄 보유 — A·B 사이트 안에서 '설치'를 누르고 있기" % role
+		_carry_lbl.text = Lang.t("%s · 폭탄 보유 — A·B 사이트 안에서 '설치'를 누르고 있기") % Lang.t(role)
 	elif not player.alive and state == "live":
 		var who: String = _spec.bot_name if _spec != null and "bot_name" in _spec else ""
-		_carry_lbl.text = ("관전 중: %s · 사격 버튼으로 교체" % who) if who != "" else "관전 중 — 다음 라운드에 부활"
+		_carry_lbl.text = (Lang.t("관전 중: %s · 사격 버튼으로 교체") % who) if who != "" else "관전 중 — 다음 라운드에 부활"
 	else:
-		_carry_lbl.text = role + (" · 폭탄을 해체하세요" if bomb_state == "planted" and att_team != player.team else "")
+		_carry_lbl.text = Lang.t(role) + (Lang.t(" · 폭탄을 해체하세요") if bomb_state == "planted" and att_team != player.team else "")
 	if _banner_t > 0.0:
 		_banner_t -= dt
 		if _banner_t <= 0.0: _banner.visible = false
@@ -659,9 +659,9 @@ func _end_match() -> void:
 	(v.get_node("t") as Label).text = "승리!" if won else "패배"
 	Missions.add("match")
 	if won: Missions.add("win")
-	Missions.record("폭파미션", SortieScreen.map_name(Controls.sel_map), "%s %d : %d · 처치 %d" % ["승리" if won else "패배", score[RED], score[BLUE], Controls.kills], won, "",
+	Missions.record("폭파미션", SortieScreen.map_name(Controls.sel_map), Lang.t("%s %d : %d · 처치 %d") % [Lang.t("승리" if won else "패배"), score[RED], score[BLUE], Controls.kills], won, "",
 		Missions.match_reward(30, Controls.kills, 70, won))
-	(v.get_node("s") as Label).text = "레드 %d : %d 블루\n내 처치 %d\n획득 코인 +%d" % [score[RED], score[BLUE], Controls.kills, Missions.last_reward]
+	(v.get_node("s") as Label).text = Lang.t("레드 %d : %d 블루\n내 처치 %d\n획득 코인 +%d") % [score[RED], score[BLUE], Controls.kills, Missions.last_reward]
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new(); add_child(layer)

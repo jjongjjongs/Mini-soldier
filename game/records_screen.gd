@@ -40,7 +40,7 @@ func _ready() -> void:
 	var tops := [["총 판수", "%d" % matches], ["승률", "%d%%" % roundi(100.0 * wins / matches) if matches > 0 else "—"],
 		["처치", _num(kills)], ["K/D", "%.2f" % (kills / maxf(1.0, deaths))],
 		["헤드샷 비율", "%d%%" % roundi(100.0 * heads / hits) if hits > 0 else "—"],
-		["플레이 시간", "%d시간 %d분" % [int(secs / 3600.0), int(fmod(secs, 3600.0) / 60.0)]]]
+		["플레이 시간", Lang.t("%d시간 %d분") % [int(secs / 3600.0), int(fmod(secs, 3600.0) / 60.0)]]]
 	var top := HBoxContainer.new(); top.position = Vector2(28, 96); top.add_theme_constant_override("separation", 12); add_child(top)
 	var cw := (vs.x - 56 - 12 * 5) / 6.0
 	for st in tops:
@@ -54,11 +54,11 @@ func _ready() -> void:
 	var mv := VBoxContainer.new(); mv.add_theme_constant_override("separation", 12); mp.add_child(mv)
 	mv.add_child(_lbl("모드별", 20, FG))
 	var modes := [
-		["웨이브 서바이벌", "%d판 · 클리어 %d · 최고 웨이브 %d" % [S.call("m_웨이브 서바이벌"), S.call("w_웨이브 서바이벌"), maxf(S.call("best_wave"), Controls.best_wave)], "웨이브 서바이벌"],
-		["데스매치", "%d판 · 1위 %d" % [S.call("m_데스매치"), S.call("w_데스매치")], "데스매치"],
-		["팀 데스매치", "%d판 · 승리 %d" % [S.call("m_팀 데스매치"), S.call("w_팀 데스매치")], "팀 데스매치"],
-		["폭파미션", "%d판 · 승리 %d · 설치 %d · 해체 %d" % [S.call("m_폭파미션"), S.call("w_폭파미션"), S.call("plant"), S.call("defuse")], "폭파미션"],
-		["훈련", "쓰러뜨린 표적 %d" % S.call("target"), ""]]
+		["웨이브 서바이벌", Lang.t("%d판 · 클리어 %d · 최고 웨이브 %d") % [S.call("m_웨이브 서바이벌"), S.call("w_웨이브 서바이벌"), maxf(S.call("best_wave"), Controls.best_wave)], "웨이브 서바이벌"],
+		["데스매치", Lang.t("%d판 · 1위 %d") % [S.call("m_데스매치"), S.call("w_데스매치")], "데스매치"],
+		["팀 데스매치", Lang.t("%d판 · 승리 %d") % [S.call("m_팀 데스매치"), S.call("w_팀 데스매치")], "팀 데스매치"],
+		["폭파미션", Lang.t("%d판 · 승리 %d · 설치 %d · 해체 %d") % [S.call("m_폭파미션"), S.call("w_폭파미션"), S.call("plant"), S.call("defuse")], "폭파미션"],
+		["훈련", Lang.t("쓰러뜨린 표적 %d") % S.call("target"), ""]]
 	for r in modes:
 		var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 10)
 		var a := _lbl(r[0], 18, FG); a.custom_minimum_size = Vector2(160, 0); hb.add_child(a)
@@ -99,7 +99,7 @@ func _ready() -> void:
 		tag.add_theme_stylebox_override("panel", _sb(Color(0.13, 0.30, 0.20) if r.get("win", false) else Color(0.32, 0.13, 0.12), Color(0, 0, 0, 0), 0, 6, 4))
 		var tl := _lbl(String(r.get("tag", "")), 14, FG); tl.custom_minimum_size = Vector2(46, 0); tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tag.add_child(tl); hb.add_child(tag)
-		var a := _lbl("%s · %s" % [r.get("mode", ""), r.get("map", "")], 16, FG); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hb.add_child(a)
+		var a := _lbl("%s · %s" % [Lang.t(String(r.get("mode", ""))), Lang.t(String(r.get("map", "")))], 16, FG); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hb.add_child(a)
 		hb.add_child(_lbl(String(r.get("result", "")), 14, MUTED)); rv.add_child(hb)
 
 func _num(v: float) -> String:

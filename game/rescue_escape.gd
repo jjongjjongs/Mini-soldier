@@ -203,7 +203,7 @@ func _banner(t: String, s: String, a: float) -> void:
 	_title.modulate.a = clampf(a, 0.0, 1.0); _sub.modulate.a = clampf(a, 0.0, 1.0)
 
 func _stats() -> String:
-	return "%d 웨이브 클리어 · 처치 %d · ◆ %d" % [Controls.wave_total, Controls.kills, Controls.points]
+	return Lang.t("%d 웨이브 클리어 · 처치 %d · ◆ %d") % [Controls.wave_total, Controls.kills, Controls.points]
 
 func _finish() -> void:
 	if _phase == "done": return
