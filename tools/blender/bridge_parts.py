@@ -150,27 +150,27 @@ def guard_house(H, w=6.0, d=5.0, h=2.8):
     """a checkpoint guard house you can go into: door on -Y, a low window to climb through on +X, a look-out window on -X"""
     t = 0.25; x0, x1, y0, y1 = -w / 2, w / 2, -d / 2, d / 2
     _b(H, (0, 0, 0.06), (w - 0.1, d - 0.1, 0.12), "conc2")                                  # floor
-    _wall(H, "y", y0 + t / 2, x0, x1, 0, h, "guard", [(-0.8, 0.8, 0.0, 2.2)])               # front: door 1.6 m
+    _wall(H, "y", y0 + t / 2, x0, x1, 0, h, "guard", [(-1.0, 1.0, 0.0, 2.5)])               # front: door 2 m wide, 2.5 high (smaller and the navmesh does not pass: 0.25 m cells, 1.8 m agent)
     _wall(H, "y", y1 - t / 2, x0, x1, 0, h, "guard")
     _wall(H, "x", x1 - t / 2, y0 + t, y1 - t, 0, h, "guard", [(-1.0, 1.0, 0.9, 2.2)])       # low window (zombies climb in)
     _wall(H, "x", x0 + t / 2, y0 + t, y1 - t, 0, h, "guard", [(-0.7, 0.7, 1.0, 2.1)])       # look-out window
     _b(H, (0, 0, h + 0.09), (w + 0.5, d + 0.5, 0.18), "conc2")                              # roof
-    _v(H, _b(H, (0, y0 - 0.02, 2.45), (1.8, 0.04, 0.3), "liney"))                           # sign board over the door
+    _v(H, _b(H, (0, y0 - 0.02, 2.66), (2.2, 0.04, 0.2), "liney"))                           # sign board over the door
     _b(H, (x0 + 1.1, y1 - 0.75, 0.5), (1.5, 0.7, 0.76), "wood"); _v(H, _b(H, (x0 + 1.1, y1 - 0.75, 0.9), (0.5, 0.35, 0.04), "dark"))   # desk + radio
     _b(H, (x1 - 0.8, y1 - 0.6, 0.95), (0.9, 0.45, 1.7), "steel")                            # locker
     _b(H, (x0 + 0.75, y0 + 1.5, 0.32), (0.8, 1.9, 0.4), "tarp")                             # cot
     _v(H, _b(H, (0, 0, h - 0.03), (1.0, 0.16, 0.05), "lamp"))
 
-def service_room(H, w=5.6, d=4.7, h=2.6):
+def service_room(H, w=5.6, d=4.7, h=2.8):
     """a pier maintenance room at ground level: door on -Y, a low window on +X; pipes, a valve cabinet, a work bench"""
     t = 0.25; x0, x1, y0, y1 = -w / 2, w / 2, -d / 2, d / 2
     _b(H, (0, 0, 0.06), (w - 0.1, d - 0.1, 0.12), "conc2")
-    _wall(H, "y", y0 + t / 2, x0, x1, 0, h, "conc", [(-0.8, 0.8, 0.0, 2.2)])
+    _wall(H, "y", y0 + t / 2, x0, x1, 0, h, "conc", [(-1.0, 1.0, 0.0, 2.5)])
     _wall(H, "y", y1 - t / 2, x0, x1, 0, h, "conc")
     _wall(H, "x", x1 - t / 2, y0 + t, y1 - t, 0, h, "conc", [(-1.0, 1.0, 0.9, 2.1)])
     _wall(H, "x", x0 + t / 2, y0 + t, y1 - t, 0, h, "conc")
     _b(H, (0, 0, h + 0.1), (w, d, 0.2), "conc2")
-    _v(H, _b(H, (0, y0 - 0.02, 2.4), (1.6, 0.04, 0.25), "liney"))
+    _v(H, _b(H, (0, y0 - 0.02, 2.66), (2.2, 0.04, 0.2), "liney"))
     for k in range(3): _v(H, _c(H, (0, y1 - 0.42 - k * 0.02, 1.5 + k * 0.32), 0.09, w - 0.6, "rust", (0, math.pi / 2, 0), 8))      # pipes along the back wall
     _v(H, _c(H, (x0 + 1.2, y1 - 0.42, 1.0), 0.09, 1.8, "rust", (0, 0, 0), 8)); _v(H, _c(H, (x0 + 1.2, y1 - 0.55, 1.5), 0.2, 0.05, "flare", (math.pi / 2, 0, 0), 10))
     _b(H, (x0 + 0.6, y0 + 1.3, 0.95), (0.6, 1.3, 1.7), "steel")                             # valve / fuse cabinet

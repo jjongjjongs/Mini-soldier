@@ -37,6 +37,7 @@ func build_bridge() -> Dictionary:
 	solid(x0 - 1, z0, x0, z1, 40, -5); solid(x1, z0, x1 + 1, z1, 40, -5)
 	Radar.overview = load("res://assets/maps/zombie_bridge_overview.png") if ResourceLoader.exists("res://assets/maps/zombie_bridge_overview.png") else null
 	_room_extras(d)          # guard house / pier maintenance room: low-window climb links, room lights
+	nav.bake_finished.connect(MapZCity.drop_nav_islands.bind(nav))
 	_bake_colliders()
 	var p: Array = d["player"]
 	var z0s: Array[Vector3] = []

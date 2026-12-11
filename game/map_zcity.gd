@@ -38,6 +38,7 @@ func build_zcity() -> Dictionary:
 	for s in d.get("smoke", []): _smoke(Vector3(s[0], s[1], s[2]))
 	Radar.overview = load("res://assets/maps/zcity_overview.png")
 	_room_extras(d)
+	nav.bake_finished.connect(MapZCity.drop_nav_islands.bind(nav))
 	_bake_colliders()
 	var b: Array = d["bounds"]
 	var p: Array = d["player"]
@@ -70,6 +71,53 @@ static func _brick_tex() -> ImageTexture:
 				img.set_pixel(x, y, Color(v, v, v))
 		_brick = ImageTexture.create_from_image(img)
 	return _brick
+
+## Navmesh islands (car roofs, crate tops, ledges): a zombie that ends up on one takes it for "as close as I can get" and
+## stands there for good. Pieces under `min_area` that no climb link leads to are cut out of the baked mesh; a zombie
+## left on one is then off the mesh and its watchdog puts it back on the ground.
+## Runs after every bake (the zone gates re-bake when an area opens).
+static func drop_nav_islands(nav: NavigationRegion3D, min_area := 12.0) -> void:
+	if not is_instance_valid(nav): return
+	var nm := nav.navigation_mesh
+	if nm == null or nm.get_polygon_count() == 0: return
+	var vs := nm.get_vertices(); var par := PackedInt32Array(); par.resize(vs.size())
+	var key := {}
+	for i in vs.size():
+		var k := Vector3i(vs[i] * 20.0)
+		if key.has(k): par[i] = key[k]
+		else: key[k] = i; par[i] = i
+	var find := func(x: int) -> int:
+		while par[x] != x: par[x] = par[par[x]]; x = par[x]
+		return x
+	for p in nm.get_polygon_count():
+		var pl := nm.get_polygon(p)
+		for j in range(1, pl.size()):
+			var ra: int = find.call(pl[0]); var rb: int = find.call(pl[j])
+			if ra != rb: par[ra] = rb
+	var area := {}
+	for p in nm.get_polygon_count():
+		var pl := nm.get_polygon(p); var rt: int = find.call(pl[0]); var ar := 0.0
+		for j in range(1, pl.size() - 1): ar += (vs[pl[j]] - vs[pl[0]]).cross(vs[pl[j + 1]] - vs[pl[0]]).length() * 0.5
+		area[rt] = float(area.get(rt, 0.0)) + ar
+	var keep := {}
+	for rt in area:
+		if area[rt] >= min_area: keep[rt] = true
+	var ends: Array[Vector3] = []
+	for l in nav.find_children("*", "NavigationLink3D", true, false):
+		ends.append((l as NavigationLink3D).get_global_start_position()); ends.append((l as NavigationLink3D).get_global_end_position())
+	if not ends.is_empty():
+		for i in vs.size():
+			var rt: int = find.call(i)
+			if keep.has(rt): continue
+			for e in ends:
+				if absf(vs[i].y - e.y) < 1.0 and Vector2(vs[i].x - e.x, vs[i].z - e.z).length() < 1.5: keep[rt] = true; break
+	if keep.size() == area.size(): return
+	var out := nm.duplicate() as NavigationMesh
+	out.clear_polygons()
+	for p in nm.get_polygon_count():
+		var pl := nm.get_polygon(p)
+		if keep.has(find.call(pl[0])): out.add_polygon(pl)
+	nav.navigation_mesh = out
 
 ## rooms carved into the hand-built maps: low windows the zombies climb in through ("vaults": [inside, outside, sill])
 ## and room lights ("lights": [x, y, z]), both written by the Blender export

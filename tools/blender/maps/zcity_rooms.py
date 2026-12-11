@@ -97,6 +97,9 @@ def hospital_shell():
     kill(["Cube.6015"])                                                              # the closed ER glass doors
     kill_at(lambda c, d, mn: mn in ("glass", "frame") and abs(c.x - 21.95) < 0.2 and c.z < 3 and (abs(c.y - 10.3) < 0.3 or abs(c.y - 21.7) < 0.3))
     kill_at(lambda c, d, mn: mn in ("glass", "frame", "conc") and abs(c.x - 21.92) < 0.2 and c.z < 3 and 12.2 < c.y < 19.8 and max(d) < 2.0)   # windows where the ER doors are
+    W1 = ("glass", "frame", "conc", "lit")                                             # facade windows standing in the side door / the low window
+    kill_at(lambda c, d, mn: mn in W1 and abs(c.y - 5.95) < 0.25 and c.z < 3 and 22.5 < c.x < 27.5 and max(d) < 2.0)
+    kill_at(lambda c, d, mn: mn in W1 and abs(c.y - 26.05) < 0.25 and c.z < 3 and 25.5 < c.x < 27.5 and max(d) < 2.0)
     wall("x", HX0 + T / 2, HY0, HY1, 0, 3.2, "white", [(9.65, 10.95, 0.85, 2.55), (13.0, 19.0, 0.0, 2.9), (21.05, 22.35, 0.85, 2.55)])   # front: ER doors + two open windows
     wall("x", HX1 - T / 2, HY0, HY1, 0, 3.2, "white")
     wall("y", HY0 + T / 2, HX0 + T, HX1 - T, 0, 3.2, "white", [(24.0, 25.6, 0.0, 2.4)])                   # south: side door
